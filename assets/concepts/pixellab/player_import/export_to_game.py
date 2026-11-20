@@ -53,7 +53,8 @@ def ref_anchor(frame):
 VIEW_ATTACKS = {
     'side': [(hit, name, path, row) for hit, (name, path, row) in enumerate(b.ATTACKS, start=1)],
     # 정면 1·2·3타 PixelLab (2타 v9, 3타 찌르기는 끝 자세 지정, attack_front_final_68.png 2·3행). 후면은 보류 (2026-11-17 사용자 결정).
-    'front': [(1, 'front1', 'attack_front_final_68.png', 0), (2, 'front2', 'attack_front_final_68.png', 1),
+    # 정면 2타는 끝에 반동 4장을 붙인 10장 시트 (2026-11-20, attack_back2_pl/build_front2_ext_sheet.py)
+    'front': [(1, 'front1', 'attack_front_final_68.png', 0), (2, 'front2', 'attack_front2_ext_68.png', 0),
               (3, 'front3', 'attack_front_final_68.png', 2)],
     # 후면은 ChatGPT 8자세 (2026-11-18, build_attack_back.py 가 시트를 만든다)
     # 1타는 2차: PixelLab 이 GPT 자세 사이를 다시 그림 (build_attack_back_pl.py, 2026-11-18 사용자 요청)
@@ -64,6 +65,11 @@ VIEW_ATTACKS = {
              (3, 'backpl3', 'attack_back3_pl_68.png', 0)],  # 3타 4차 (같은 날): 2타와 같은 방법 (attack_back3_pl/build_back3_sheet.py)
 }
 
+
+# 후드를 서기 후드로 바꿔 끼우지 않는 후면 공격 (2026-11-20): PixelLab 2타 5차는 장마다 후드가 고르고, 웅크리며 후드가
+# 기울고 내려앉는 것이 동작의 일부라 서기 후드로 바꾸면 안 됨. (처음엔 바꿔 끼우는 함수가 8장만 가정해 10장 시트의 장 경계가
+# 어긋나 머리가 옆 장으로 잘려 붙었음.)
+KEEP_BACK_HOOD = {'backpl2'}
 
 # 정면 3타 찌르기는 칼끝이 발 아래 13픽셀까지 내려와 6픽셀 올려 담는다 (2026-11-17)
 RAISE = {'front3': 6}
@@ -111,7 +117,7 @@ def export_attacks(view='side'):
     """view 방향의 공격 시트를 내보내고 칼 위치표 {타 번호: [(손 x, 손 y, 각도, 몸 뒤), ...]} 를 돌려준다."""
     tables = {}
     for hit, name, path, row in VIEW_ATTACKS[view]:
-        frames = b.cells(path, row)
+        frames = b.cells(path, row, count=1 + max(b.FRAME_PICK.get(name, [8])))  # 타마다 장 수가 다를 수 있음 (2026-11-20)
         cx, foot, _ = ref_anchor(frames[0])
         # RAISE: 발끝 아래로 길게 내민 칼이 잘리지 않게 그림을 위로 올린다 (게임은 PLAYER_ATTACK_FRAME_SHIFTS_FRONT 로 되돌림)
         dx, dy = ATTACK_W // 2 - cx, ATTACK_FOOT_ROW - foot - RAISE.get(name, 0)
@@ -130,10 +136,10 @@ def export_attacks(view='side'):
             hx, hy, angle, behind, *rest = layer['sword']
             table.append((round(hx + dx), round(hy + dy), round(angle), behind) + tuple(rest))
         body.save(os.path.join(OUT, 'sword_attack', f'{view}_{hit}.png'))
-        if view == 'back':
+        if view == 'back' and name not in KEEP_BACK_HOOD:
             # 후면은 장마다 따로 그려 후드가 꿈틀거림 → 서기 그림 후드로 바꿔 끼움 (2026-11-19, stabilize_back.py)
             import stabilize_back
-            stabilize_back.apply_sheet(os.path.join(OUT, 'sword_attack', f'{view}_{hit}.png'))
+            stabilize_back.apply_sheet(os.path.join(OUT, 'sword_attack', f'{view}_{hit}.png'), frames=len(layers))
         hand.save(os.path.join(OUT, 'sword_attack', f'{view}_{hit}_hand.png'))
         if art_frames:
             # 찌르기용 칼 그림 (무기마다 하나, 공격 시트와 같은 칸): weapons/<무기>_<방향>_<타>.png

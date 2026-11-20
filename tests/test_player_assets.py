@@ -234,14 +234,17 @@ class PlayerAssetTest(unittest.TestCase):
             hit = index + 1
             ends = config.PLAYER_ATTACK_FRAME_ENDS_BACK[index]
             with self.subTest(hit=hit):
-                self.assertEqual(len(frames), config.PLAYER_ATTACK_FRAMES)
+                # 타마다 장 수가 다를 수 있음 (2026-11-20: 2타는 끝 반동 4장을 붙여 10장). 칼 표·프레임 표·시트 장 수가 같아야 함.
+                count = len(frames)
+                self.assertGreaterEqual(count, config.PLAYER_ATTACK_FRAMES)
                 if ends is not None:
-                    self.assertEqual(len(ends), config.PLAYER_ATTACK_FRAMES)
+                    self.assertEqual(len(ends), count)
                     self.assertEqual(list(ends), sorted(ends))
                     self.assertEqual(ends[-1], 1.0)
+                self.assertEqual(len(config.PLAYER_ATTACK_FRAME_SHIFTS_BACK[index]), count)
                 for path in (attack_sheet_path(hit, "back"), attack_hand_sheet_path(hit, "back")):
                     signature, width, height, color_type = read_png_header(path)
-                    self.assertEqual((width, height), (w * config.PLAYER_ATTACK_FRAMES, h))
+                    self.assertEqual((width, height), (w * count, h))
                 for k, (hand_x, hand_y, angle, behind, *rest) in enumerate(frames):
                     self.assertTrue(0 <= hand_x < w and 0 <= hand_y < h)
                     self.assertEqual(behind, (hit, k) not in in_front)
