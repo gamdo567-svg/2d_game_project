@@ -226,7 +226,9 @@ class PlayerAssetTest(unittest.TestCase):
                     self.assertTrue(all(0 < length <= 1.0 for length in rest))
 
     def test_back_attack_sheets_and_tables(self):
-        # 후면 공격 (2026-11-18): 타마다 8프레임, 칼은 늘 몸 뒤. 다섯째 값 0 은 칼을 그리지 않는 장.
+        # 후면 공격 (2026-11-18): 타마다 8프레임, 칼은 몸 뒤. 다섯째 값 0 은 칼을 그리지 않는 장.
+        # 예외 (2026-11-20 2타 4차): 2타 6~8번째는 왼쪽 어깨 위로 쳐든 칼날이 후드 위로 지나가 몸 앞.
+        in_front = {(2, 5), (2, 6), (2, 7)}
         w, h = config.PLAYER_ATTACK_SPRITE_WIDTH, config.PLAYER_ATTACK_SPRITE_HEIGHT
         for index, frames in enumerate(config.PLAYER_ATTACK_SWORD_BACK):
             hit = index + 1
@@ -240,9 +242,9 @@ class PlayerAssetTest(unittest.TestCase):
                 for path in (attack_sheet_path(hit, "back"), attack_hand_sheet_path(hit, "back")):
                     signature, width, height, color_type = read_png_header(path)
                     self.assertEqual((width, height), (w * config.PLAYER_ATTACK_FRAMES, h))
-                for hand_x, hand_y, angle, behind, *rest in frames:
+                for k, (hand_x, hand_y, angle, behind, *rest) in enumerate(frames):
                     self.assertTrue(0 <= hand_x < w and 0 <= hand_y < h)
-                    self.assertTrue(behind)
+                    self.assertEqual(behind, (hit, k) not in in_front)
                     self.assertTrue(all(0 <= length <= 1.0 for length in rest))
 
     def test_front_big_swing_frame_starts_at_hit_time(self):
