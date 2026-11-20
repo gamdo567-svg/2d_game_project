@@ -61,7 +61,7 @@ VIEW_ATTACKS = {
     # 2·3타 2차 (같은 날): 1타와 같은 방법 (build_attack_back_v3.py)
     # 2타 4차 (2026-11-20 사용자: 2타 후면 동작 제대로): PixelLab 시작·끝 자세 + pixminimax 사이 동작 (attack_back2_pl/build_back2_sheet.py)
     'back': [(1, 'backv2_1', 'attack_back_v2_68.png', 0), (2, 'backpl2', 'attack_back2_pl_68.png', 0),
-             (3, 'backv3_3', 'attack_back_v3_68.png', 1)],
+             (3, 'backpl3', 'attack_back3_pl_68.png', 0)],  # 3타 4차 (같은 날): 2타와 같은 방법 (attack_back3_pl/build_back3_sheet.py)
 }
 
 
