@@ -227,8 +227,8 @@ class PlayerAssetTest(unittest.TestCase):
 
     def test_back_attack_sheets_and_tables(self):
         # 후면 공격 (2026-11-18): 타마다 8프레임, 칼은 몸 뒤. 다섯째 값 0 은 칼을 그리지 않는 장.
-        # 예외 (2026-11-20 2타 5차): 2타 6~8번째는 왼쪽 어깨 위로 쳐든 칼날이 후드 위로 지나가 몸 앞.
-        in_front = {(2, 5), (2, 6), (2, 7)}
+        # (2타 6~8번째를 한때 몸 앞으로 했다가 2026-11-20 사용자 C안으로 다시 몸 뒤)
+        in_front: set = set()
         w, h = config.PLAYER_ATTACK_SPRITE_WIDTH, config.PLAYER_ATTACK_SPRITE_HEIGHT
         for index, frames in enumerate(config.PLAYER_ATTACK_SWORD_BACK):
             hit = index + 1
