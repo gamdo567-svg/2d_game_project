@@ -29,8 +29,17 @@ import build_parry_back as pb  # noqa: E402  (파란 잔상 색)
 POSE = os.path.normpath(os.path.join(HERE, '..', 'enchant_pose'))
 RAW = os.path.join(IMPORT, 'remake_raw')
 OFFSET = (1, 3)  # 64 그림을 68 칸에 놓는 자리 (입히기 자세와 같음)
-PICK = ['f0', 'f1', 'f1', 'f2', 'f4', 'f5', 'f7', 'f8']
-SMEAR = {5: 4, 6: 5}  # 이 장(1~8)에 정면 2타 몇 번째 장(0~7)의 잔상을
+# 5차 (같은 날 사용자: 측면에 비해 정면·후면이 동작도 부실하고 생동감·망토 움직임이 적음, 후면이 특히 어설픔):
+# 같은 시작·끝 자세로 16장, "깊게 웅크림 → 앞으로 크게 내딛으며 몸을 비틀어 쳐올림 → 망토가 오른쪽으로 크게 날렸다 늦게 따라와 자리 잡음"
+# 을 자세히 적어 다시 (d5 사용. d77 은 칼이 반대쪽으로 낮게 가 못 씀). 웅크리는 동안 몸이 3/4 로 틀어져 옆얼굴이 조금 보임.
+# 장: f0 · f2 · f3 · f4 (웅크려 칼을 오른쪽 아래로 당김) · f5 (PixelLab 이 그린 큰 잔상과 함께 쳐올림) · f6 (칼을 머리 옆으로) ·
+# f8 · f10 (쳐든 끝 자세, 망토가 펄럭이며 자리 잡음). 잔상은 PixelLab 것을 써 정면 잔상은 넣지 않음.
+SOURCE = 'd5'
+# 끝 세 장 ~~f6 · f8 · f10~~ → f7 · f12 · f15 (같은 날 사용자: 마지막에 목이 갑자기 꺾이듯 오른쪽으로 내려앉음): f6 은 머리가 옆을 보며
+# 꼿꼿하다가 f7~f10 에서 후드가 갑자기 오른쪽으로 기울어 내려앉고 f12~f16 에서 서서히 바로 섬. 기운 채 끝나 다음 동작(꼿꼿한 후드)으로도 튐.
+# f7 부터 기울어 f15 에서 바로 서게 해 목이 서서히 돌아오고 다음 동작과 이어짐 (옆얼굴이 보이던 f6 도 빠짐).
+PICK = ['f0', 'f2', 'f3', 'f4', 'f5', 'f7', 'f12', 'f15']
+SMEAR = {}  # ~~{5: 4, 6: 5} 정면 2타 잔상을 뒤집어 넣음 (4차, m5)~~
 ATTACK_FOOT_ROW = 64 - 8 - 1
 
 
@@ -57,7 +66,7 @@ def add_front_smear(cell, k, cb, foot):
 def main():
     palette = pf.game_palette()
     idle = Image.open(os.path.join(POSE, 'idle_north_64.png')).convert('RGBA')
-    frames = [idle] + [pf.snap(Image.open(os.path.join(HERE, 'm5', f'{name}.png')).convert('RGBA'), palette) for name in PICK]
+    frames = [idle] + [pf.snap(Image.open(os.path.join(HERE, SOURCE, f'{name}.png')).convert('RGBA'), palette) for name in PICK]
     sheet = Image.new('RGBA', (68 * len(frames), 68), (0, 0, 0, 0))
     first = Image.new('RGBA', (68, 68), (0, 0, 0, 0))
     first.alpha_composite(idle, OFFSET)
