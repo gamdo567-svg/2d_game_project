@@ -68,6 +68,10 @@ VIEW_ATTACKS = {
 
 # 후드를 서기 후드로 바꿔 끼우지 않는 후면 공격 (2026-11-20). 한때 PixelLab 2타 5차를 넣었으나 사용자가 고른 그림(바꿔 끼운 것)과 달라져 뺌. (처음엔 바꿔 끼우는 함수가 8장만 가정해 10장 시트의 장 경계가
 # 어긋나 머리가 옆 장으로 잘려 붙었음.)
+# 서기 후드를 놓을 자리를 직접 주는 장 {이름: {장 번호(0 부터): (꼭대기 줄, 가로 가운데)}} (게임 96×64 칸 좌표).
+# 후면 2타 끝 장들은 PixelLab 원래 후드가 오른쪽 아래로 기울어(꼭대기 12, 가운데 49.5, 발 가운데 43.5) 바꿔 끼운 후드도
+# 그 자리에 놓여 목이 오른쪽으로 내려앉아 보였음 (같은 날 사용자) → 서 있을 때처럼 꼭대기 10, 몸 위로 곧게.
+BACK_HOOD_ANCHORS = {'backpl2': {k: (10, 46.5) for k in range(5, 10)}}
 KEEP_BACK_HOOD: set = set()  # ~~{'backpl2'}~~ 빼면 웅크린 장에서 옆얼굴·피부색이 드러나고 후드 끝이 잘려 보여 (같은 날 사용자 지적) 다시 바꿔 끼움
 
 # 정면 3타 찌르기는 칼끝이 발 아래 13픽셀까지 내려와 6픽셀 올려 담는다 (2026-11-17)
@@ -138,7 +142,8 @@ def export_attacks(view='side'):
         if view == 'back' and name not in KEEP_BACK_HOOD:
             # 후면은 장마다 따로 그려 후드가 꿈틀거림 → 서기 그림 후드로 바꿔 끼움 (2026-11-19, stabilize_back.py)
             import stabilize_back
-            stabilize_back.apply_sheet(os.path.join(OUT, 'sword_attack', f'{view}_{hit}.png'), frames=len(layers))
+            stabilize_back.apply_sheet(os.path.join(OUT, 'sword_attack', f'{view}_{hit}.png'), frames=len(layers),
+                                       anchors=BACK_HOOD_ANCHORS.get(name))
         hand.save(os.path.join(OUT, 'sword_attack', f'{view}_{hit}_hand.png'))
         if art_frames:
             # 찌르기용 칼 그림 (무기마다 하나, 공격 시트와 같은 칸): weapons/<무기>_<방향>_<타>.png

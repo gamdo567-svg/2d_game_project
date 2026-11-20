@@ -38,10 +38,11 @@ def hood_anchor(frame):
     return top, (min(xs) + max(xs)) / 2
 
 
-def apply_frame(frame, hood, hood_cx):
+def apply_frame(frame, hood, hood_cx, anchor=None):
+    """anchor = (꼭대기 줄, 가로 가운데): 주면 원래 후드 자리 대신 그 자리에 놓는다."""
     out = frame.copy()
     px = out.load()
-    top, cx = hood_anchor(frame)
+    top, cx = anchor or hood_anchor(frame)
     ox = round(cx - hood_cx)
     hpx = hood.load()
     mask = {(x + ox, y + top) for y in range(hood.height) for x in range(hood.width) if hpx[x, y][3] > 128}
@@ -56,8 +57,9 @@ def apply_frame(frame, hood, hood_cx):
     return out
 
 
-def apply_sheet(path, frames=8, skip=()):
-    """시트의 장마다 후드를 바꿔 끼운다. skip: 바꾸지 않을 장 번호(0 부터, 후드가 크게 기울거나 가려진 장)."""
+def apply_sheet(path, frames=8, skip=(), anchors=None):
+    """시트의 장마다 후드를 바꿔 끼운다. skip: 바꾸지 않을 장 번호(0 부터, 후드가 크게 기울거나 가려진 장).
+    anchors: {장 번호: (꼭대기 줄, 가로 가운데)} 원래 후드가 기울어 있어 서기 후드를 곧게 놓을 자리를 직접 줄 때."""
     sheet = Image.open(path).convert('RGBA')
     w = sheet.width // frames
     hood, hood_cx = idle_hood()
@@ -66,5 +68,5 @@ def apply_sheet(path, frames=8, skip=()):
         if k in skip:
             continue
         cell = sheet.crop((k * w, 0, (k + 1) * w, sheet.height))
-        out.paste(apply_frame(cell, hood, hood_cx), (k * w, 0))
+        out.paste(apply_frame(cell, hood, hood_cx, (anchors or {}).get(k)), (k * w, 0))
     out.save(path)
