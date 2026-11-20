@@ -7,6 +7,12 @@
   (칼을 오른쪽 허리로 당겨 살짝 웅크린 채 버티다가 곧게 찌름).
 - 장 고르기 (정면 3타와 같은 순서): 1 f1 · 2 f2 · 3 f4 · 4 f6 · 5 f7 (오른쪽 허리로 당겨 찌를 준비) · 6~8 f8 (찌름).
   찌르기라 잔상은 없음.
+~~장 고르기 위~~ → **5차 (2026-11-21 사용자: 측면·정면에 비해 동작이 너무 없고 찌르는 느낌이 약함, 측면·정면에서 크게 벗어나지 않게)**:
+측면·정면처럼 "웅크려 칼을 뒤로 당김 → 내디디며 곧게 찌름" 이 되도록 핵심 자세 두 개를 새로 그림 (PixelLab 주인공 상태, 64칸):
+`Attack3_Coil_64` (깊게 웅크려 두 손으로 칼을 오른쪽 허리 아래로 당김), `Attack3_Lunge_64` (한 발 내디뎌 두 팔을 곧게 뻗어 찌름,
+칼날이 후드 위로 곧게, 망토가 양옆으로 퍼짐). 사이는 pixminimax 8장씩 두 번: a71 (2타 끝 자세 → 당김), b72 (당김 → 찌름).
+장 고르기 (정면 3타와 같은 박자, 첫 장부터 칼을 내림): 1 a4 · 2 a5 · 3 a7 · 4 a8 (칼을 왼쪽 어깨에서 내려 오른쪽 허리로 당기며 웅크림) ·
+5 b3 (한껏 웅크려 버팀) · 6 b5 (찌름, 칼날이 후드 위로) · 7 b6 · 8 b8 (망토가 양옆으로 퍼졌다 자리 잡음).
 출력: player_import/remake_raw/attack_back3_pl_68.png (칸 0 = 서 있는 뒷모습, 1~8 = 위 순서).
 """
 import os
@@ -22,13 +28,13 @@ import build_parry_front as pf  # noqa: E402
 POSE = os.path.normpath(os.path.join(HERE, '..', 'enchant_pose'))
 RAW = os.path.join(IMPORT, 'remake_raw')
 OFFSET = (1, 3)
-PICK = ['f1', 'f2', 'f4', 'f6', 'f7', 'f8', 'f8', 'f8']
+PICK = [('a71', 'f4'), ('a71', 'f5'), ('a71', 'f7'), ('a71', 'f8'), ('b72', 'f3'), ('b72', 'f5'), ('b72', 'f6'), ('b72', 'f8')]
 
 
 def main():
     palette = pf.game_palette()
     frames = [Image.open(os.path.join(POSE, 'idle_north_64.png')).convert('RGBA')]
-    frames += [pf.snap(Image.open(os.path.join(HERE, 't42', f'{n}.png')).convert('RGBA'), palette) for n in PICK]
+    frames += [pf.snap(Image.open(os.path.join(HERE, d, f'{n}.png')).convert('RGBA'), palette) for d, n in PICK]
     sheet = Image.new('RGBA', (68 * len(frames), 68), (0, 0, 0, 0))
     for k, f in enumerate(frames):
         sheet.alpha_composite(f, (k * 68 + OFFSET[0], OFFSET[1]))
