@@ -17,7 +17,7 @@ sys.path.insert(0, IMPORT)
 import build_parry_front as pf  # noqa: E402
 
 RAW = os.path.join(IMPORT, 'remake_raw')
-TAIL = ['f4', 'f8']
+TAIL = ['f4', 'f6', 'f8']  # 칸 9·10·11 (망토가 휘날림 → 감김 → 자리 잡음)
 
 
 def main():

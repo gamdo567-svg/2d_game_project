@@ -251,9 +251,10 @@ class PlayerAssetTest(unittest.TestCase):
                     self.assertTrue(all(0 <= length <= 1.0 for length in rest))
 
     def test_front_big_swing_frame_starts_at_hit_time(self):
-        # 정면은 크게 휘두르거나 찌르는 그림(1타 6번째, 2타 5번째, 3타 6번째)이 판정이 나는 순간에 시작한다 (측면과 같은 박자)
+        # 정면은 크게 휘두르거나 찌르는 그림(1타 6번째, 2타 3번째, 3타 6번째)이 판정이 나는 순간에 시작한다 (측면과 같은 박자)
+        # 2타는 2026-11-20 측면 기준 8장 같은 간격으로 바꿔 측면처럼 3번째가 쳐올림
         from game.player.actions import frame_for_progress
-        for index, swing in ((0, 5), (1, 4), (2, 5)):
+        for index, swing in ((0, 5), (1, 2), (2, 5)):
             hit_progress = config.PLAYER_ATTACK_HIT_FRAMES[index] / config.PLAYER_ATTACK_FRAMES
             ends = config.PLAYER_ATTACK_FRAME_ENDS_FRONT[index]
             with self.subTest(hit=index + 1):
