@@ -802,3 +802,68 @@ class FieldSceneTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+class ParryCooldownTest(unittest.TestCase):
+    """2026-11-21 사용자: 패링 쿨타임 2초, 성공하면 바로 없앰."""
+
+    def setUp(self):
+        from game.input.input_state import Action, InputState
+        self.Action = Action
+        self.player = make_player()
+        self.inp = InputState()
+
+    def step(self, seconds):
+        for _ in range(int(seconds / (1 / 120))):
+            self.player.update(1 / 120, self.inp)
+            self.inp.begin_frame()
+
+    def parry(self):
+        self.inp.press(self.Action.PARRY)
+        self.step(1 / 60)
+        self.inp.release(self.Action.PARRY)
+
+    def test_failed_parry_has_cooldown(self):
+        from game.player.state_machine import PARRY
+        self.parry()
+        self.step(config.PLAYER_PARRY_DURATION + 0.05)
+        self.assertGreater(self.player.parry_cooldown_left, config.PLAYER_PARRY_COOLDOWN - 0.1)
+        self.parry()
+        self.assertNotEqual(self.player.state, PARRY)  # 쿨타임 동안 못 씀
+        self.step(config.PLAYER_PARRY_COOLDOWN)
+        self.parry()
+        self.assertEqual(self.player.state, PARRY)
+
+    def test_successful_parry_clears_cooldown(self):
+        from game.combat.enemy_attack import PARRIED, EnemyAttack
+        from game.player.state_machine import PARRY
+        self.parry()
+        tile = (self.player.col, self.player.row)
+        self.assertEqual(self.player.receive_attack(EnemyAttack(frozenset({tile}), 10, parryable=True)), PARRIED)
+        self.step(config.PLAYER_PARRY_DURATION + 0.05)
+        self.assertEqual(self.player.parry_cooldown_left, 0.0)
+        self.parry()
+        self.assertEqual(self.player.state, PARRY)
+
+    def test_successful_parry_has_no_recovery(self):
+        """2026-11-21 사용자: 패링 성공하면 후딜 없음 — 남은 동작을 끊고 바로 다시 패링·이동."""
+        from game.combat.enemy_attack import PARRIED, EnemyAttack
+        from game.player.state_machine import PARRY
+        self.parry()
+        tile = (self.player.col, self.player.row)
+        self.assertEqual(self.player.receive_attack(EnemyAttack(frozenset({tile}), 10, parryable=True)), PARRIED)
+        self.step(0.1)  # 아직 패링 동작 중 (0.4초)
+        self.assertEqual(self.player.state, PARRY)
+        before = self.player.parry.progress
+        self.parry()  # 다시 누르면 남은 동작을 끊고 새 패링
+        self.assertEqual(self.player.state, PARRY)
+        self.assertLess(self.player.parry.progress, before)
+        self.assertTrue(self.player.parry.is_active)
+
+    def test_failed_parry_keeps_recovery(self):
+        from game.player.state_machine import PARRY
+        self.parry()
+        self.step(0.2)
+        self.inp.press(self.Action.MOVE_RIGHT)
+        self.step(0.05)
+        self.assertEqual(self.player.state, PARRY)  # 실패한 패링은 끝까지 (후딜 그대로)
+

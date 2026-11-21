@@ -218,6 +218,8 @@ class Player:
         self.posture = PostureGauge()
         self.hit_flash_left = 0.0
         self.parry_succeeded = False  # 이번 패링에서 공격을 막았는지 (우선권)
+        self.parry_cooldown_left = 0.0  # 다시 패링할 수 있을 때까지 남은 시간 (성공하면 0)
+        self._prev_state = IDLE
         # 퍼펙트 회피: 회피를 시작한 칸과 그 뒤 지난 시간, 이번 회피가 퍼펙트였는지, 머리 위 표시 시간
         self._dodge_start_tile: tuple[int, int] | None = None
         self._since_dodge = float("inf")
@@ -267,6 +269,7 @@ class Player:
         self._input = input_state
         self.combo.tick(dt)
         self.dodge_cooldown_left = max(0.0, self.dodge_cooldown_left - dt)
+        self.parry_cooldown_left = max(0.0, self.parry_cooldown_left - dt)
         self.dodge_tail_left = max(0.0, self.dodge_tail_left - dt)
         for ghost in self.afterimages:
             ghost.age += dt
@@ -302,6 +305,9 @@ class Player:
         attack_waiting = False  # 걷던 칸을 마저 가는 중 (도착하면 공격)
         if self.state == ENCHANT and self._enchant_tail_cancelled(input_state):
             self.fsm.trigger("end_enchant")  # 아래에서 바로 그 행동을 시작한다
+        if self.state == PARRY and self.parry_succeeded and self._parry_recovery_cancelled(input_state):
+            # 패링 성공: 후딜 없음 (2026-11-21 사용자 결정). 이동·행동 입력이 있으면 남은 패링 동작을 끊고 아래에서 바로 그 행동
+            self.fsm.trigger("end_parry")
         if self.state in FREE_STATES:
             if self._buffered(Action.ATTACK) and self.combo.can_start and self.mover.is_moving:
                 # 걷는 중 공격: 걷던 칸을 평소 속도로 마저 가서 칸에 선 뒤 공격 (2026-11-18 사용자 요청: 재빨리 가지 않음).
@@ -312,7 +318,7 @@ class Player:
                 self._consume(Action.ATTACK)
                 self.combo.start()
                 self.fsm.trigger("attack")
-            elif self._buffered(Action.PARRY):
+            elif self._buffered(Action.PARRY) and self.parry_cooldown_left <= 0.0:
                 self._consume(Action.PARRY)
                 self.combo.cancel_window()
                 self.fsm.trigger("parry")
@@ -408,13 +414,19 @@ class Player:
             self._consume(Action.JUMP)
             self.combo.interrupt()
             self.fsm.trigger("jump")
-        elif self._buffered(Action.PARRY):
+        elif self._buffered(Action.PARRY) and self.parry_cooldown_left <= 0.0:
             self._consume(Action.PARRY)
             self.combo.interrupt()
             self.fsm.trigger("parry")
         else:
             return False
         return True
+
+    def _parry_recovery_cancelled(self, input_state: InputState) -> bool:
+        """패링에 성공한 뒤 남은 동작을 이동·공격·패링·회피·점프 입력으로 끊는지 (입력이 없으면 자세를 끝까지 보여 줌)."""
+        if input_state.move_direction() != (0, 0):
+            return True
+        return any(self._buffered(a) for a in (Action.ATTACK, Action.PARRY, Action.DODGE, Action.JUMP))
 
     def _enchant_tail_cancelled(self, input_state: InputState) -> bool:
         """속성이 입혀진 뒤의 보여 주기 동작(털어내기·힘 풀기·등에 꽂기)을 이동·행동 입력으로 끊는지.
@@ -446,6 +458,7 @@ class Player:
             return AVOIDED
         if attack.parryable and self.state == PARRY and self.parry.is_active:
             self.parry_succeeded = True
+            self.parry_cooldown_left = 0.0  # 패링 성공: 쿨타임 바로 없앰 (2026-11-21 사용자 결정)
             self.posture.relieve_by_parry()
             return PARRIED
         self.hp -= attack.damage
@@ -548,6 +561,10 @@ class Player:
         return damage
 
     def _on_state_changed(self, state: str) -> None:
+        if self._prev_state == PARRY and state != PARRY:
+            # 패링이 끝남 (다 끝나거나 우선권 공격·피격 등으로 끊김): 성공했으면 쿨타임 없음, 아니면 2초
+            self.parry_cooldown_left = 0.0 if self.parry_succeeded else config.PLAYER_PARRY_COOLDOWN
+        self._prev_state = state
         if state == PARRY:
             self.parry_succeeded = False
         if state != ENCHANT:
