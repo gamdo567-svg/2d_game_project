@@ -213,18 +213,21 @@ class FieldScene:
             return
 
     def _knock_aside(self, attack) -> None:
-        """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 벽·몬스터·허수아비·돌진할 몸 칸은
-        넘지 않고 그 앞까지. 그쪽으로 한 칸도 못 가면 반대쪽, 둘 다 막혀 있으면 피해만 받는다 (방패병은 멈춤)."""
+        """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 돌진 범위(가로 3칸) 안에 떨어지면
+        밖으로 나갈 때까지 더 민다. 벽·몬스터·허수아비는 넘지 않는다. 그쪽으로는 범위 밖에 못 나가면 반대쪽,
+        둘 다 막혀 있으면 피해만 받는다 (방패병은 멈춤)."""
         c0, r0 = self.player.col, self.player.row
         dx, dy = attack.side_push
         for d in ((dx, dy), (-dx, -dy)):
             c, r = c0, r0
-            for _ in range(attack.knockback):
+            moved = 0
+            while moved < attack.knockback or (c, r) in attack.tiles:
                 nc, nr = c + d[0], r + d[1]
-                if not self.can_enter(nc, nr) or (nc, nr) in attack.tiles:
+                if not self.can_enter(nc, nr) or moved >= attack.knockback + 3:
                     break
                 c, r = nc, nr
-            if (c, r) != (c0, r0):
+                moved += 1
+            if (c, r) != (c0, r0) and (c, r) not in attack.tiles:
                 self.player.knockback_to(c, r, config.SENTINEL_CHARGE["knock_time"])
                 return
 

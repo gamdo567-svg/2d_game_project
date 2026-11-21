@@ -860,12 +860,14 @@ SENTINEL_DEATH_TIME = 2.0  # 초. 무너져 사라질 때까지
 # 정면 방어: 공격한 칸이 몸 앞 가장자리보다 앞(바라보는 쪽 반평면)이면 막음. 기절·벽 충돌 기절·방패를 다시 세우는 동안은 막지 않음
 SENTINEL_GUARD_POPUP = "GUARD"
 # ① 짧은 찌르기: 패링 가능(빨강). 몸 앞 depth 칸 × 가로 1칸 (주인공이 있는 몸 줄). 찌르는 동안에도 정면 방어 유지
-SENTINEL_THRUST = {"windup": 0.45, "depth": 2, "damage": 12, "recover": 0.5}
+SENTINEL_THRUST = {"windup": 0.45, "depth": 3, "damage": 12, "recover": 0.5}  # 2026-11-21 사용자: 2 → 3칸, 늘 발 칸 줄
+# (2026-11-21 사용자) 돌진 범위는 발 칸 줄을 가운데로 가로 width(3)칸 (대칭), 준비 1.0 → 0.5초 (선딜이 길어 피하기 쉬움).
+#   lateral 은 쓰지 않고 주인공이 그 3줄 안에 있을 때 돌진.
 # ② 방패 돌진: 패링 불가·회피로 피함(노랑, 퍼펙트 회피 적용). 준비 windup 초 동안 방패를 앞에 세우고 몸을 낮춘 뒤
 #   출발할 때 방향을 고정하고 speed 칸/초로 최대 tiles 칸. 맞은 주인공은 돌진 길의 옆으로 knock 칸 튕겨 나감.
 #   min~max 칸 거리(max 는 tiles 이하여야 닿음)에서 주인공이 몸 앞 반평면에 있고 옆으로 lateral 칸 안일 때만. 앞 min_path 칸이 비어 있어야 씀
 #   (벽에 바로 붙어 돌진하지 않음 → 같은 벽에 계속 부딪히지 않음).
-SENTINEL_CHARGE = {"windup": 1.0, "speed": 7.0, "tiles": 6, "damage": 18, "recover": 0.8, "knock": 2, "knock_time": 0.2,
+SENTINEL_CHARGE = {"width": 3, "windup": 0.5, "speed": 7.0, "tiles": 6, "damage": 18, "recover": 0.8, "knock": 2, "knock_time": 0.2,
                    "min": 3, "max": 6, "lateral": 1, "min_path": 2, "cooldown": 6.0}
 # 벽 충돌 기절: 돌진 중 벽에 부딪히면 방패가 옆으로 기울고 몸이 드러남. stun 초 뒤 방패를 다시 세우는 데 regain 초
 #   (그동안 정면도 맞음). 끝나면 돌진 대기(cooldown)가 다시 걸린다

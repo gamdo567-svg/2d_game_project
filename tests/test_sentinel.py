@@ -151,10 +151,22 @@ class ThrustTest(unittest.TestCase):
     def test_thrust_red_parryable_in_lane(self):
         sn = make(8, 5, facing=(1, 0))
         sn.slam_cooldown = 99.0
-        attacks = run(sn, 1.0, (10, 6), until=lambda s: s.attacks)
+        attacks = run(sn, 1.0, (10, 5), until=lambda s: s.attacks)
         self.assertEqual(sn.pattern, THRUST)
-        self.assertEqual(attacks[0].tiles, frozenset({(9, 6), (10, 6)}))  # 주인공이 있는 몸 줄 (윗칸) 앞 2칸
+        self.assertEqual(attacks[0].tiles, frozenset({(9, 5), (10, 5), (11, 5)}))  # 발 칸 줄 앞 3칸
         self.assertTrue(attacks[0].parryable)
+
+    def test_thrust_area_same_when_player_moves_up(self):
+        """주인공이 윗줄로 가도 찌르기 범위는 늘 발 칸 줄 (2026-11-21 사용자: 위로 가면 히트박스가 달라짐)."""
+        sn = make(8, 5, facing=(1, 0))
+        self.assertFalse(sn.reaches_thrust((9, 6)))
+        sn._start_thrust((9, 6))
+        self.assertEqual(sn.target_tiles, frozenset({(9, 5), (10, 5), (11, 5)}))
+        for facing, tiles in (((0, 1), {(8, 7), (8, 8), (8, 9)}), ((0, -1), {(8, 4), (8, 3), (8, 2)}),
+                              ((-1, 0), {(7, 5), (6, 5), (5, 5)})):
+            sn.facing = facing
+            sn._start_thrust((0, 0))
+            self.assertEqual(sn.target_tiles, frozenset(tiles), facing)
 
     def test_parried_fills_posture_no_stagger(self):
         grid = Grid(20, 14, 64)
@@ -215,7 +227,7 @@ class ChargeTest(unittest.TestCase):
         for _ in range(int(0.4 / DT)):
             scene.update(DT, inp)
         self.assertLess(scene.player.hp, start_hp)
-        self.assertEqual(scene.player.row, start_row - config.SENTINEL_CHARGE["knock"])  # 옆(아래)으로
+        self.assertEqual(scene.player.row, start_row + config.SENTINEL_CHARGE["knock"])  # 가운데 줄: 방패 쪽(위)으로
         self.assertNotIn((scene.player.col, scene.player.row), sn.tiles)
 
     def test_upper_lane_knocked_up(self):
@@ -277,6 +289,29 @@ class ChargeTest(unittest.TestCase):
         for _ in range(int(3.0 / DT)):
             scene.update(DT, inp)
         self.assertLess(scene.player.hp, scene.player.max_hp)
+
+    def test_charge_area_three_wide_symmetric(self):
+        for facing in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sn = make(8, 5, facing=facing)
+            sn._start_charge()
+            fx, _ = facing
+            lanes = {t[1] if fx else t[0] for t in sn.target_tiles}
+            center = sn.row if fx else sn.col
+            self.assertEqual(lanes, {center - 1, center, center + 1}, facing)
+
+    def test_side_lane_hit_pushed_out_of_swath(self):
+        lines = ["#" * 16] + ["#" + "." * 14 + "#"] * 7 + ["#" * 16]
+        lines[5] = "#..H...........#"
+        lines[6] = "#........P.....#"  # 발 칸 줄 바로 아래 줄 (돌진 범위 옆 줄)
+        scene, sn = room_scene(lines)
+        sn.facing, sn.slam_cooldown, sn.charge_cooldown = (1, 0), 99.0, 0.0
+        row0 = scene.player.row
+        self.assertTrue(sn.can_charge((scene.player.col, row0)))
+        inp = InputState()
+        for _ in range(int(2.5 / DT)):
+            scene.update(DT, inp)
+        self.assertLess(scene.player.hp, scene.player.max_hp)
+        self.assertLessEqual(scene.player.row, sn.row - 2)  # 범위(발 칸 줄 ±1) 밖 아래로
 
     def test_direction_fixed_while_charging(self):
         sn = make(3, 5, facing=(1, 0))

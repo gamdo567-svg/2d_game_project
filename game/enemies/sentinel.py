@@ -501,21 +501,21 @@ class Sentinel:
             tiles.add(tile)
         return frozenset(tiles)
 
-    def _lane_of(self, player_tile: Tile) -> int:
-        fx, _ = self.facing
-        value = player_tile[1] if fx != 0 else player_tile[0]
-        lanes = self.lanes()
-        return min(max(value, lanes[0]), lanes[-1])
+    def feet_lane(self, facing: Tile | None = None) -> int:
+        """발 칸의 줄 (바라보는 쪽의 옆 방향 좌표). 찌르기·돌진 범위의 가운데 줄 — 골렘처럼 발 칸 기준
+        (2026-11-21 사용자: 위로 가면 찌르기 히트박스가 달라짐 → 주인공이 있는 몸 줄을 고르던 것을 없앰)."""
+        fx, _ = facing or self.facing
+        return self.row if fx != 0 else self.col
 
     def reaches_thrust(self, player_tile: Tile) -> bool:
         """지금 바라보는 쪽 그대로 찌르면 닿는지 (돌지 않는다)."""
-        return player_tile in self.thrust_area(self._lane_of(player_tile))
+        return player_tile in self.thrust_area(self.feet_lane())
 
     def _start_thrust(self, player_tile: Tile) -> None:
         self.pattern = THRUST
         self.state = WINDUP
         self.state_left = config.SENTINEL_THRUST["windup"]
-        self.thrust_lane = self._lane_of(player_tile)
+        self.thrust_lane = self.feet_lane()
         self.target_tiles = self.thrust_area(self.thrust_lane)
 
     # ----- ② 방패 돌진 -----
@@ -530,6 +530,30 @@ class Sentinel:
             path.append(body)
         return path
 
+    def charge_lanes(self, facing: Tile | None = None) -> range:
+        """돌진 범위의 줄: 발 칸 줄을 가운데로 width 칸 (2026-11-21 사용자: 3칸으로 대칭)."""
+        half = config.SENTINEL_CHARGE["width"] // 2
+        lane = self.feet_lane(facing)
+        return range(lane - half, lane + half + 1)
+
+    def charge_front(self, k: int, facing: Tile | None = None) -> frozenset[Tile]:
+        """지금 자리에서 k 칸 갔을 때 몸 앞 가장자리 줄 (가로 width 칸, 벽 칸 제외). 돌진이 그 칸에 들어서는 순간 판정."""
+        facing = facing or self.charge_dir
+        tiles = (self._front_tile(lane, k, facing) for lane in self.charge_lanes(facing))
+        return frozenset(t for t in tiles if not self.is_wall(*t))
+
+    def charge_area(self, facing: Tile | None = None) -> frozenset[Tile]:
+        """예고 칸: 돌진 길 전체 (줄마다 벽을 만나면 그 너머는 뺌)."""
+        facing = facing or self.facing
+        tiles = set()
+        for lane in self.charge_lanes(facing):
+            for k in range(1, len(self.charge_path(facing)) + 1):
+                tile = self._front_tile(lane, k, facing)
+                if self.is_wall(*tile):
+                    break
+                tiles.add(tile)
+        return frozenset(tiles)
+
     def can_charge(self, player_tile: Tile) -> bool:
         spec = config.SENTINEL_CHARGE
         if self.charge_cooldown > 0.0:
@@ -538,10 +562,10 @@ class Sentinel:
             return False
         if not self.in_front(player_tile):
             return False
-        lanes = self.lanes()
+        lanes = self.charge_lanes()
         fx, _ = self.facing
         value = player_tile[1] if fx != 0 else player_tile[0]
-        if not lanes[0] - spec["lateral"] <= value <= lanes[-1] + spec["lateral"]:
+        if not lanes[0] <= value <= lanes[-1]:
             return False
         return len(self.charge_path()) >= spec["min_path"]
 
@@ -550,16 +574,15 @@ class Sentinel:
         self.state = WINDUP
         self.state_left = config.SENTINEL_CHARGE["windup"]
         self.charge_dir = self.facing  # 출발할 때 방향 고정
-        path = self.charge_path()
-        self.target_tiles = frozenset().union(*path) if path else frozenset()
+        self.target_tiles = self.charge_area(self.charge_dir)
 
     def side_push(self, player_tile: Tile) -> Tile:
-        """돌진에 맞은 주인공을 튕길 옆 방향: 몸 가운데 선 기준 주인공이 있던 쪽. 정확히 가운데면 방패를 든 쪽(왼손 = 왼쪽).
+        """돌진에 맞은 주인공을 튕길 옆 방향: 발 칸 줄 기준 주인공이 있던 쪽. 가운데 줄이면 방패를 든 쪽(왼손 = 왼쪽).
         그쪽이 막혀 있으면 장면이 반대쪽으로 튕긴다."""
         fx, fy = self.charge_dir
         left = (-fy, fx)
-        lateral = self._lateral(player_tile, self.charge_dir)
-        if abs(lateral) < 1e-6:
+        lateral = (player_tile[0] - self.col) * left[0] + (player_tile[1] - self.row) * left[1]
+        if lateral == 0:
             return left
         return left if lateral > 0 else (-left[0], -left[1])
 
@@ -576,14 +599,15 @@ class Sentinel:
         if any(self.is_wall(*t) for t in body):
             self._crash()
             return
-        if player_tile in body:
-            if self.charge_hit:
-                self._recover(spec["recover"])  # 맞힌 뒤에도 길에 남음 (회피 무적·튕길 자리가 없음): 멈춤
-                return
+        hit = self.charge_front(1) | body  # 들어설 앞 줄 가로 3칸 + 몸
+        if player_tile in hit and not self.charge_hit:
             self.charge_hit = True
-            self.attacks.append(EnemyAttack(body, spec["damage"], direction=self.charge_dir, knockback=spec["knock"],
+            self.attacks.append(EnemyAttack(hit, spec["damage"], direction=self.charge_dir, knockback=spec["knock"],
                                             side_push=self.side_push(player_tile), **PATTERN_RULES[CHARGE]))
             return  # 장면이 주인공을 옆으로 튕긴 뒤 다음 프레임에 다시 본다
+        if player_tile in body:
+            self._recover(spec["recover"])  # 맞힌 뒤에도 길에 남음 (회피 무적·튕길 자리가 없음): 멈춤
+            return
         if not can_place(*nxt):
             self._recover(spec["recover"])  # 다른 몬스터·허수아비: 기절 없이 멈춤
             return
