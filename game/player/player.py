@@ -30,6 +30,7 @@ from game.player.facing import Facing, facing_for_direction, sprite_view
 from game.player.movement import CanEnter, GridMover
 from game.player.enchant import SwordEnchant
 from game.combat.burn import Burn, BurnFlames, draw_burn
+from game.combat.web import Snare
 from game.player.shadow_clone import ShadowClones
 from game.player.enchant_fx import EnchantFX
 from game.player.sword_dark import DarkField
@@ -204,6 +205,8 @@ class Player:
         # 불 붙음 (적과 같은 규칙, game/combat/burn.py). 주인공은 회피하면 꺼진다. 지금은 불을 쓰는 적이 없다.
         self.burn = Burn()
         self.flames = BurnFlames(config.BURN_BODY_PLAYER)
+        # 거미줄 (2026-11-21 균열 거미): 거미줄 위에서는 느려지고, 일자 거미줄에 맞으면 묶임 (회피하면 풀림)
+        self.snare = Snare()
         self._pending_fx: list[tuple[str, str]] = []  # 그릴 때 칼 자리를 알고 시작할 (종류, 속성)
         self._flicked = False  # 이번 입히기에서 털어내기 입자를 냈는지
         self.shake_requests: list[dict] = []  # 장면이 읽어 화면을 흔든다
@@ -282,6 +285,8 @@ class Player:
             if self.hp <= 0:
                 self.hp = self.max_hp  # 사망은 기획 미정 (receive_attack 과 같음)
         self.flames.update(dt, self.burn.time_left)
+        self.snare.update(dt)
+        self.mover.speed = config.PLAYER_MOVE_SPEED * self.snare.speed_scale
         for index, action in enumerate(ELEMENT_KEYS):
             if input_state.was_pressed(action):
                 self.enchant.select(index)
@@ -339,7 +344,7 @@ class Player:
             self.fsm.trigger("attack")
 
         # 점프·패링·공격·회피·경직 중에는 새 이동을 시작하지 않고, 진행 중인 한 칸만 마저 간다.
-        free = self.state in FREE_STATES and not attack_waiting
+        free = self.state in FREE_STATES and not attack_waiting and not self.snare.rooted  # 묶이면 걷지 못함
         dx, dy = input_state.move_direction() if free else (0, 0)
         self.mover.update(dt, dx, dy)
 
@@ -452,6 +457,10 @@ class Player:
         self.clones.scatter_all()  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신 자신은 맞지 않음, 2026-11-20 사용자)
         return HIT
 
+    def knockback_to(self, col: int, row: int) -> None:
+        """밀려남 (2026-11-21 균열 거미 도약에 맞음): (col, row) 로 짧게 미끄러진다. 회피 중이었으면 회피를 끊지 않고 자리만 옮김."""
+        self.mover.slide_to(col, row, config.SPIDER_LEAP["push_time"])
+
     def _check_perfect_dodge(self, attack: EnemyAttack) -> bool:
         """퍼펙트 회피였으면 True (골렘 레이저 스택에서도 씀)."""
         yellow = not attack.parryable and attack.dodgeable
@@ -498,6 +507,7 @@ class Player:
         self._perfect_this_dodge = False
         self._trail_clock = 0.0
         self.burn.extinguish()  # 회피(대쉬)하면 불이 꺼진다 (2026-11-20 사용자 결정)
+        self.snare.clear()  # 회피하면 거미줄 묶임이 풀린다 (2026-11-21)
         self.fsm.trigger("dodge")
         return True
 

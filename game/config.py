@@ -756,3 +756,83 @@ COLOR_PLAYER_HP = (90, 200, 110)
 COLOR_BAR_BACK = (30, 26, 38)
 COLOR_TEXT = (232, 232, 240)
 COLOR_TEXT_DIM = (150, 146, 170)
+
+# ---------------------------------------------------------------------------
+# 균열 거미 (2026-11-21 사용자 결정: Claude 제안 그대로, 수치는 모두 [임시값]). game/enemies/spider.py
+# 지하 미궁 돌바닥에 위장한 거미형 몬스터(몬스터형: 경직 없음). 거미줄로 이동을 방해하고 앞발 2연타·도약으로 압박하며,
+# 위기(기절이 끝남·짧은 시간 큰 피해)에 후퇴했다가 도약으로 다시 들어온다. 맵 글자 `S` = 몸 2×1 의 왼쪽 칸.
+SPIDER_MAX_HP = 200
+SPIDER_BODY = (3, 3)  # (가로, 세로) 칸. ~~2×1~~ → 3×3 (2026-11-21 사용자: 착지 히트박스와 크기가 맞게)
+SPIDER_MOVE_SPEED = 3.0  # 칸/초 (주인공 4 보다 느려 걸어서 떨어질 수 있음)
+SPIDER_REST_TIME = 1.0  # 초. 행동 사이 쉼
+SPIDER_RECOVER_TIME = 0.5  # 초. 앞발·거미줄 뒤 자세 되돌림
+SPIDER_HIT_FLASH_TIME = 0.1
+SPIDER_RESPAWN_TIME = 5.0  # 초 (시험용, 골렘과 같음)
+SPIDER_WAKE_TIME = 0.7  # 초. 위장을 풀고 다리를 펴는 동안
+SPIDER_AFTER_WAKE_REST = 0.3
+# 죽음 동작 (2026-11-21 사용자 A안): 맞은 쪽으로 휘청 → 털썩 뒤집혀 배가 보임 → 다리를 하늘로 오그린 채 파르르 떨다 멈춤
+# → 등껍질이 돌판으로 부서지며 먼지 속에 사라짐. 시각(초)은 spider.py 의 DEATH_* 참고
+SPIDER_DEATH_TIME = 2.3  # 초. 다 사라질 때까지
+SPIDER_CRUMBLE_EFFECT = {"path": PROJECT_ROOT / "assets" / "images" / "spider" / "crumble.png", "frame_size": 112,
+                         "columns": 12, "frames": 12, "fps": 18, "on_top": True,
+                         "shake": {"amplitude": 2, "duration": 0.15, "frequency": 22}}
+# ③ 앞발 2연타: 패링 가능(빨강). 발 칸 앞 가로 3 × 앞으로 3. 한 대마다 따로 패링 (사용자 승인: 각각 패링)
+# 범위 ~~가로 3 × 앞으로 3~~ → 가로 3 × 앞으로 2 (2026-11-21 사용자: 모션에 비해 범위가 큼. 위·아래를 볼 때 3×2, 옆을 볼 때 2×3)
+SPIDER_CLAW = {"windup": 0.4, "windup2": 0.3, "damage": 10, "width": 3, "depth": 2}
+# 할퀴기 바리에이션 (2026-11-21 사용자 결정): 둘 중 하나를 무작위로.
+#   front = 첫째 다리(앞발)로 두 번, 지금 박자 그대로 (둘째 타 예고 windup2).
+#   mid   = 둘째 다리로 두 번, 한 번 때리고 pause 초 동안 다리를 내린 채 엇박으로 쉬었다가 빠르게 들어 둘째 타.
+#           둘째 타 예고 windup2 중 앞의 pause 초는 쉼 (예고 칸도 옅은 채), 나머지에 들어 올림.
+SPIDER_CLAW_VARIANTS = {
+    "front": {"pair": 0, "windup": 0.4, "windup2": 0.3, "pause": 0.0},
+    "mid": {"pair": 1, "windup": 0.4, "windup2": 0.7, "pause": 0.42},
+}
+# ① 도약 내려찍기: 패링 불가·회피로 피함(노랑, 퍼펙트 회피 적용). 착지 칸 가운데 size × size.
+#   착지 lock_before 초 전에 착지 자리가 고정되고 그 뒤로는 따라오지 않는다 (끝까지 따라와 반드시 맞히지 않게).
+# 착지 범위 = 내려앉은 몸 3×3칸 (사용자: 히트박스와 크기가 맞게). 맞으면 몸 밖으로 knockback 칸 더 밀려남 (사용자 요청).
+# 2026-11-21 사용자: 더 높이 뛰어오르게 → 공중 0.8 → 0.9초, 높이 56 → 120 원본 픽셀
+SPIDER_LEAP = {"crouch": 0.4, "air": 0.9, "lock_before": 0.45, "recover": 0.7, "damage": 20, "knockback": 1,
+               "min": 2, "max": 7, "cooldown": 4.0, "height": 120, "push_time": 0.18}  # height: 공중 최고 높이 (원본 픽셀)
+# ② 넓은 거미줄: 피해 없음·패링 불가. 주인공이 far 칸 이상 멀고 움직이고 있으면, 가는 쪽으로 lead 칸 앞에 size × size.
+#   서 있으면 주인공 칸을 가운데로 (사용자 승인).
+SPIDER_WEB_WIDE = {"windup": 0.6, "size": 4, "lead": 2, "far": 6}
+# ⑤ 일자 거미줄: 피해 없음·패링 불가. 거미가 바라보는 직선 위에 주인공이 있으면 머리를 들어 조준한 뒤 발사.
+#   맞으면 묶임(회피로 바로 풀림), 날아간 자리에 줄이 남는다 (사용자 승인).
+SPIDER_WEB_LINE = {"windup": 0.5, "range": 8, "speed": 26.0, "far": 6}  # 2026-11-21 사용자: 빠르게 발사 (12 → 26칸/초)
+# 넓은 거미줄 발사 (2026-11-21 사용자: 발사 장면이 없어 부자연스러움): 입에서 거미줄 덩어리를 뱉어 포물선으로 날아가
+# time 초 뒤 떨어진 자리에서 spread 초 동안 확 퍼진다. arc = 포물선 최고 높이 (칸)
+SPIDER_WEB_LOB = {"time": 0.42, "arc": 1.8, "spread": 0.2}
+SPIDER_WEB_COOLDOWN = 5.0  # 초. 거미줄 두 종류가 함께 씀
+SPIDER_WEB_TIME = 6.0  # 초. 바닥 거미줄이 남는 시간 (끝 1초 동안 옅어짐)
+SPIDER_WEB_MAX = {"wide": 2, "line": 2}  # 종류별 최대 개수 (넘으면 가장 오래된 것이 사라짐)
+SPIDER_WEB_SLOW = 0.5  # 거미줄 위에서 주인공 걷는 속도 배율 (겹쳐도 한 번만)
+SPIDER_WEB_ROOT_TIME = 1.2  # 초. 일자 거미줄에 맞으면 묶임 (회피하면 바로 풀림)
+# ④ 후퇴와 재진입: 기절이 끝난 직후, 또는 window 초 안에 최대 체력의 loss 만큼 잃으면 다음 행동으로 후퇴.
+#   tiles 칸까지 멀어지는 자리로 speed 칸/초 (최대 max_time 초). min_gain 칸도 못 벌리면 후퇴 대신 바로 도약.
+#   다 물러나 주인공과 reengage 칸 이상이면 도약으로 다시 들어옴. 후퇴는 cooldown 초에 한 번 (무한 반복 방지).
+SPIDER_RETREAT = {"loss": 0.25, "window": 5.0, "tiles": 6, "speed": 5.0, "max_time": 2.0, "min_gain": 2,
+                  "cooldown": 12.0, "reengage": 5}
+SPIDER_LAND_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 4, "duration": 0.25, "frequency": 20}}
+# 앞발 내려꽂기 이펙트 (2026-11-21 사용자: 2타에 이펙트가 없고 생동감이 없음): 할퀸 자국 세 줄 + 돌 부스러기·먼지, 짧은 흔들림.
+# 왼발·오른발로 좌우를 뒤집은 그림 (assets/concepts/spider/build_spider_art.py)
+SPIDER_CLAW_EFFECT = {"path": PROJECT_ROOT / "assets" / "images" / "spider" / "claw_slash_r.png", "frame_size": 80,
+                      "columns": 7, "frames": 7, "fps": 22, "on_top": True,
+                      "shake": {"amplitude": 3, "duration": 0.12, "frequency": 26}}
+SPIDER_CLAW_EFFECT_L = {**SPIDER_CLAW_EFFECT, "path": PROJECT_ROOT / "assets" / "images" / "spider" / "claw_slash_l.png"}
+SPIDER_SPIT_EFFECT = {"path": PROJECT_ROOT / "assets" / "images" / "spider" / "web_spit.png", "frame_size": 40,
+                      "columns": 6, "frames": 6, "fps": 20, "on_top": True}  # 거미줄을 뱉는 순간 입에서 튀는 실 방울
+SPIDER_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "spider"
+BURN_BODY_SPIDER = (44, 40)
+COLOR_WARN["web"] = ((76, 72, 64), (176, 168, 150))  # 거미줄 (피해 없음): 상아색 (사용자 승인, 눈부시지 않게 조금 어둡게)
+COLOR_SPIDER_SHADOW_ALPHA = 0.45  # 몸 밑 그림자
+# 다리 (A안 사용자 결정: 몸통은 그림, 다리 8개는 게임이 마디 2개로 계산해 그림. 발끝은 바닥에 붙어 있다가
+# 몸이 멀어지면 두 무리(번갈아 4개씩)가 번갈아 한 발씩 옮긴다). 길이·자리는 원본 픽셀.
+SPIDER_LEG_STEP_DISTANCE = 11.0  # 발이 쉴 자리에서 이만큼 벗어나면 옮김
+SPIDER_LEG_STEP_TIME = 0.11  # 초. 한 발 옮기는 시간
+SPIDER_LEG_STEP_LIFT = 9.0  # 옮길 때 드는 높이
+SPIDER_BODY_HEIGHT = 13.0  # 몸(다리 뿌리)의 바닥에서 높이
+COLOR_SPIDER_LEG = {
+    "outline": (20, 18, 22), "thigh": (92, 64, 72), "thigh_hi": (124, 92, 98), "shin": (84, 84, 94),
+    "shin_hi": (118, 118, 130), "claw": (50, 48, 58), "joint": (108, 78, 84),
+}
+COLOR_WEB_SHOT = (236, 226, 204)

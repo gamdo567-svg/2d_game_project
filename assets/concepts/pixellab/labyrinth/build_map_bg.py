@@ -222,7 +222,7 @@ def build(name):
     for r in range(rows):
         for c in range(cols):
             ch = lines[r][c]
-            if ch in 'PDG':
+            if ch in 'PDGS':
                 special |= {(c + dx, r + dy) for dx in (-1, 0, 1) for dy in (-2, -1, 0, 1)}
     for r in range(rows):
         for c in range(cols):

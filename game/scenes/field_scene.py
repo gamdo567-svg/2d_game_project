@@ -6,6 +6,8 @@
 - 주인공이 낸 공격(Strike)을 칸 단위로 판정해 닿는 칸의 허수아비·골렘에게 피해를 준다 (벽 너머는 맞지 않음).
 - 맵의 `G` 칸에 골렘(1×2)을 둔다. 골렘이 낸 공격(EnemyAttack)은 주인공이 받는다 (패링·회피 무적·점프 판정은 Player).
   ① 내려찍기가 패링당하면 골렘의 패링 게이지가 찬다.
+- 맵의 `S` 칸에 균열 거미(2×1)를 둔다 (2026-11-21). 거미가 깐 거미줄(WebField)은 장면이 갖고, 그 위의 주인공은 느려지고
+  일자 거미줄에 맞으면 묶인다. 골렘·거미를 합쳐 monsters 로 다룬다 (어그로는 한 번에 한 마리).
 - 맵이 화면보다 크므로 카메라가 주인공을 따라간다. 카메라 위치는 grid 의 원점(origin)으로 반영한다.
 
 이 모듈은 pico2d 를 import 하지 않는다. 그리기는 전달받은 renderer 로만 한다.
@@ -18,12 +20,14 @@ import os
 
 from game import config
 from game.input.input_state import InputState
-from game.combat.enemy_attack import PARRIED
+from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
+from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
 from game.enemies.golem import Golem
+from game.enemies.spider import Spider
 from game.physics.collision import can_enter
 from game.player.player import Player, parry_spark_point
 from game.world.camera import Camera
@@ -62,6 +66,8 @@ class FieldScene:
         self.dummies = [TrainingDummy(col, row) for col, row in self.tile_map.dummies]
         # 몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)
         self.golems = [Golem(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.golems]
+        self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
+        self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
         self.camera = Camera(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, grid.width_px, grid.height_px)
@@ -70,32 +76,42 @@ class FieldScene:
         self._follow_player()
 
     # ----- 로직 -----
+    @property
+    def monsters(self) -> list:
+        """골렘과 균열 거미 (공격 판정·어그로·감전을 함께 다룸)."""
+        return [*self.golems, *self.spiders]
+
     def can_enter(self, col: int, row: int) -> bool:
-        """벽·허수아비·골렘이 있는 칸에는 들어갈 수 없다."""
+        """벽·허수아비·몬스터가 있는 칸에는 들어갈 수 없다."""
         return (can_enter(self.tile_map, col, row)
                 and not any((d.col, d.row) == (col, row) for d in self.dummies)
-                and not any((col, row) in g.tiles for g in self.golems))
+                and not any((col, row) in m.tiles for m in self.monsters))
 
-    def _golem_can_place(self, golem: Golem, col: int, row: int) -> bool:
-        """골렘의 왼쪽 아래 칸을 (col, row) 에 둘 수 있는지: 몸 칸(1×2)이 모두 벽·허수아비·주인공·다른 골렘이 없는 칸."""
+    def _monster_can_place(self, monster, col: int, row: int, ignore_player: bool = False) -> bool:
+        """몬스터의 왼쪽 아래 칸을 (col, row) 에 둘 수 있는지: 몸 칸이 모두 벽·허수아비·주인공·다른 몬스터가 없는 칸.
+        ignore_player: 주인공 칸은 막지 않음 (거미 도약 착지: 주인공 위로 내려앉고 밀어냄)."""
         player = (self.player.col, self.player.row)
-        for c in range(col, col + golem.width):
-            for r in range(row, row + golem.height):
-                if not can_enter(self.tile_map, c, r) or (c, r) == player:
+        for c in range(col, col + monster.width):
+            for r in range(row, row + monster.height):
+                if not can_enter(self.tile_map, c, r) or ((c, r) == player and not ignore_player):
                     return False
                 if any((d.col, d.row) == (c, r) for d in self.dummies):
                     return False
-                if any((c, r) in g.tiles for g in self.golems if g is not golem):
+                if any((c, r) in m.tiles for m in self.monsters if m is not monster):
                     return False
         return True
 
+    def _golem_can_place(self, golem: Golem, col: int, row: int) -> bool:
+        return self._monster_can_place(golem, col, row)
+
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
+        self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
         self.player.update(dt, input_state)
         for shake in self.player.shake_requests:  # 검 속성이 다 차오른 순간 등
             self.shake.start(**shake)
         if self.player.discharge_requested:  # 검의 번개를 끔: 전기 게이지가 찬 상대가 모두 감전 (2026-11-20)
-            for target in [*self.dummies, *self.golems]:
+            for target in [*self.dummies, *self.monsters]:
                 target.discharge()  # 안의 전기가 모이기 시작 (잠시 뒤 터짐)
         for strike in self.player.strikes:
             tiles = attack_tiles(strike, self.tile_map.is_wall)
@@ -105,21 +121,36 @@ class FieldScene:
                         dummy.ignite()  # 불 속성 칼: 불이 붙음
                     elif strike.element == config.CHARGE_ELEMENT:
                         dummy.add_charge()  # 전기 속성 칼: 파란 게이지가 참
-            for golem in self.golems:
-                if golem.tiles.intersection(tiles) and golem.take_hit(strike.damage, strike.direction):
-                    self.aggro.on_hit(golem)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
+            for monster in self.monsters:
+                if monster.tiles.intersection(tiles) and monster.take_hit(strike.damage, strike.direction):
+                    self.aggro.on_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element == config.BURN_ELEMENT:
-                        golem.ignite()
+                        monster.ignite()
                     elif strike.element == config.CHARGE_ELEMENT:
-                        golem.add_charge()
+                        monster.add_charge()
         for dummy in self.dummies:
             dummy.update(dt)
         player_tile = (self.player.col, self.player.row)
-        self.aggro.update(player_tile, self.golems)
-        for golem in self.golems:
-            golem.update(dt, player_tile, lambda c, r, g=golem: self._golem_can_place(g, c, r))
+        self.aggro.update(player_tile, self.monsters)
+        motion = self.player.mover.move_direction  # 넓은 거미줄이 앞을 내다봄 (서 있으면 (0, 0))
+        for golem in self.monsters:
+            can_place = (lambda c, r, m=golem: self._monster_can_place(m, c, r))
+            if isinstance(golem, Spider):
+                golem.update(dt, player_tile, can_place, motion,
+                             lambda c, r, m=golem: self._monster_can_place(m, c, r, ignore_player=True))
+                for tiles in golem.web_patches:
+                    self.webs.add_patch(tiles, "wide")
+                for start, direction, reach, offset in golem.web_shots:
+                    self.webs.shoot(start, direction, reach, offset)
+                for mouth, tiles, offset in golem.web_lobs:
+                    self.webs.lob(mouth, tiles, offset)  # 넓은 거미줄 그물이 날아감 (떨어지면 바닥에 깔림)
+            else:
+                golem.update(dt, player_tile, can_place)
             for attack in golem.attacks:
-                result = self.player.receive_attack(attack)  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신은 맞지 않음)
+                result = self.player.receive_attack(attack)
+                if attack.knockback:
+                    # 거미 도약: 몸 밖으로 밀려남 (맞았으면 knockback 칸 더, 피했어도 몸과 겹치지 않게 밖으로)
+                    self._push_out(golem, attack.knockback if result == HIT else 0)  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신은 맞지 않음)
                 # 막지 못한 빨강·노랑 공격은 레이저 스택, 맞은 것은 세지 않음 (2026-11-18 사용자 결정)
                 golem.on_attack_result(attack, result, self.player.last_perfect_dodge)
                 if self.player.last_perfect_dodge:
@@ -130,10 +161,42 @@ class FieldScene:
                     point = parry_spark_point(self.player.col, self.player.row, self.player.facing)
                     self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, *point)])
             self._start_effects(golem.effects)
-        if any(target.burst_now for target in [*self.dummies, *self.golems]):
+        if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
+                            not self.player.is_invincible):
+            self.player.snare.root()  # 일자 거미줄에 맞음: 묶임 (회피하면 풀림)
+        if any(target.burst_now for target in [*self.dummies, *self.monsters]):
             self.shake.start(**config.SHOCK_SHAKE)  # 모인 전기가 터지는 순간 화면이 짧게 흔들림
         self._update_effects(dt)
         self._follow_player()
+
+    def _push_out(self, monster, extra: int) -> None:
+        """주인공이 몬스터 몸 칸 안에 있으면 몸 밖으로 밀어낸다 (2026-11-21 사용자: 도약에 맞으면 뒤로 밀려나게).
+        몸 가운데에서 주인공 쪽(큰 축)으로, 몸을 벗어난 첫 빈 칸에서 extra 칸 더 (막히면 거기까지). 그쪽이 막히면 옆·반대쪽."""
+        tile = (self.player.col, self.player.row)
+        body = monster.tiles
+        if tile not in body:
+            return
+        cx, cy = monster.center
+        dx, dy = tile[0] + 0.5 - cx, tile[1] + 0.5 - cy
+        if abs(dx) < 1e-6 and abs(dy) < 1e-6:
+            main = monster.facing  # 한가운데: 몬스터가 뛰어온 쪽으로 (뒤로) 밀림
+        elif abs(dx) >= abs(dy):
+            main = (1 if dx > 0 else -1, 0)
+        else:
+            main = (0, 1 if dy > 0 else -1)
+        side = (main[1], main[0])
+        for d in (main, side, (-side[0], -side[1]), (-main[0], -main[1])):
+            c, r = tile
+            while (c, r) in body:
+                c, r = c + d[0], r + d[1]
+            if not self.can_enter(c, r):
+                continue
+            for _ in range(extra):
+                if not self.can_enter(c + d[0], r + d[1]):
+                    break
+                c, r = c + d[0], r + d[1]
+            self.player.knockback_to(c, r)
+            return
 
     def _start_effects(self, effects: list[SpriteEffect]) -> None:
         for effect in effects:
@@ -206,14 +269,15 @@ class FieldScene:
                 renderer.fill_tile(grid, col, row, config.COLOR_WALL, inset=3)
         self._draw_torches(renderer)
 
-        for golem in self.golems:
-            golem.draw_warning(renderer, grid)  # 공격 예고 칸·레이저는 바닥에
+        self._draw_webs(renderer)  # 바닥 거미줄
+        for monster in self.monsters:
+            monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저
             if not effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
         # 위쪽 행(멀리 있는 것)부터 그려서 아래쪽 행이 앞에 보이게 한다
         actors = [(dummy.row, dummy.draw) for dummy in self.dummies]
-        actors += [(golem.visual_position[1], golem.draw) for golem in self.golems]
+        actors += [(m.visual_position[1], m.draw) for m in self.monsters]
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
@@ -221,11 +285,77 @@ class FieldScene:
                        for row in range(self.tile_map.rows - 1)]
         for _, draw in sorted(actors, key=lambda a: -a[0]):
             draw(renderer, grid)
+        self._draw_web_shots(renderer)
+        if self.player.snare.rooted:  # 묶인 주인공을 감은 거미줄
+            vcol, vrow = self.player.mover.visual_position
+            x, y = grid.tile_to_pixel(vcol, vrow)
+            renderer.draw_image_centered(str(config.SPIDER_IMAGE_DIR / "snare.png"), x, y + 8 * config.RENDER_SCALE)
         for effect in self.effects:  # 인물 위에 그리는 이펙트 (패링 불꽃)
             if effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
 
         self._draw_hud(renderer)
+
+    def _draw_webs(self, renderer) -> None:
+        """바닥 거미줄: 넓은 거미줄은 칸들 가운데에 한 장(칸 수에 맞춤), 일자 거미줄 자리는 칸마다 가닥. 끝 1초 동안 옅어짐."""
+        grid, tile = self.grid, self.grid.tile_size
+        for patch in self.webs.patches:
+            if patch.kind == "wide":
+                cols = [c for c, _ in patch.tiles]
+                rows = [r for _, r in patch.tiles]
+                x = grid.origin_x + (min(cols) + max(cols) + 1) / 2 * tile
+                y = grid.origin_y + (min(rows) + max(rows) + 1) / 2 * tile
+                size = max(max(cols) - min(cols), max(rows) - min(rows)) + 1
+                renderer.draw_image_centered(str(config.SPIDER_IMAGE_DIR / "web_patch.png"), x, y,
+                                             opacity=patch.opacity * 0.9,
+                                             scale=size / config.SPIDER_WEB_WIDE["size"] * patch.spread)  # 떨어지며 확 퍼짐
+            else:
+                tiles = sorted(patch.tiles)
+                vertical = len({c for c, _ in tiles}) == 1 and len(tiles) > 1
+                image = "web_line_v.png" if vertical else "web_line.png"
+                for col, row in tiles:
+                    x, y = grid.tile_to_pixel(col, row)
+                    renderer.draw_image_centered(str(config.SPIDER_IMAGE_DIR / image), x, y, opacity=patch.opacity * 0.9)
+        faint = config.COLOR_WARN["web"][0]
+        for lob in self.webs.lobs:  # 날아가는 덩어리가 떨어질 자리 (예고 그대로)
+            for col, row in lob.tiles:
+                renderer.fill_tile(grid, col, row, faint, inset=2)
+
+    def _draw_web_shots(self, renderer) -> None:
+        """날아가는 거미줄 (2026-11-21 사용자: 뭘 쏘는지 어색함 → 작은 그물망을 던짐).
+        일자: 입에서 작은 그물이 실 한 가닥을 끌며 곧게 날아감 (입 높이 그대로).
+        넓은: 그물이 돌며 포물선으로 날아가 점점 벌어지고, 떨어진 자리에서 덮치듯 퍼짐 (바닥에 그림자)."""
+        grid, s = self.grid, config.RENDER_SCALE
+        net = str(config.SPIDER_IMAGE_DIR / "web_net.png")
+        for shot in self.webs.shots:
+            dx, dy = shot.direction
+            ox, oy = shot.mouth_offset[0] * s, shot.mouth_offset[1] * s
+            hx, hy = shot.head
+            x, y = grid.tile_to_pixel(hx, hy)
+            x, y = x + ox, y + oy
+            mx, my = grid.tile_to_pixel(shot.start[0] - dx * 0.5, shot.start[1] - dy * 0.5)
+            mx, my = mx + ox, my + oy  # 입
+            self._draw_strand(renderer, mx, my, x - dx * 8 * s, y - dy * 8 * s, 0.75)  # 입에서 그물까지 실 한 가닥
+            renderer.draw_image_rotated(net, x, y, 28 * s, 28 * s, shot.traveled * 140.0)
+        for lob in self.webs.lobs:
+            bx, by, height = lob.position
+            gx, gy = grid.tile_to_pixel(bx - 0.5, by - 0.5)
+            fade = 1 - lob.progress
+            x = gx + lob.mouth_offset[0] * s * fade
+            y = gy + lob.mouth_offset[1] * s * fade + height * grid.tile_size
+            size = (18 + 30 * lob.progress) * s  # 날아가며 점점 벌어짐
+            renderer.fill_shade(gx - size / 3, gy - 2 * s, gx + size / 3, gy + 1 * s, 0.3)  # 바닥 그림자
+            renderer.draw_image_rotated(net, x, y, size, size * 0.8, lob.age * 300.0)
+
+    @staticmethod
+    def _draw_strand(renderer, x0: float, y0: float, x1: float, y1: float, alpha: float) -> None:
+        """가는 반투명 실 (원본 1 픽셀 굵기): 화면 픽셀 단위로 점을 찍어 잇는다."""
+        s = config.RENDER_SCALE
+        n = max(1, int(max(abs(x1 - x0), abs(y1 - y0)) / s))
+        for i in range(n + 1):
+            t = i / n
+            x, y = round((x0 + (x1 - x0) * t) / s) * s, round((y0 + (y1 - y0) * t) / s) * s
+            renderer.fill_mist(x, y, x + s, y + s, alpha)
 
     def _draw_effect(self, renderer, effect: SpriteEffect) -> None:
         """이펙트 프레임 가운데를 터진 점(칸 좌표)의 픽셀 위치에 맞춰 그린다."""

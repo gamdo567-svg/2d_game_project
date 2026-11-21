@@ -697,28 +697,7 @@ class Golem:
             renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
 
     def _draw_aggro_mark(self, renderer, cx: float, base_y: float) -> None:
-        """붉은 ! 를 아래 가운데가 base_y 에 오도록 그린다 (늘어나고 눌리고 흔들리고, 번쩍임·강조선)."""
-        pose = aggro_mark_pose(self.aggro_mark_age)
-        s = config.RENDER_SCALE * config.AGGRO_MARK_SCALE
-        w, h = config.AGGRO_MARK_SIZE
-        dw, dh = max(1, round(w * s * pose["sx"])), max(1, round(h * s * pose["sy"]))
-        bottom = base_y + pose["lift"] * config.RENDER_SCALE
-        a = math.radians(pose["angle"])
-        cx_, cy_ = cx - math.sin(a) * dh / 2, bottom + math.cos(a) * dh / 2  # 아래 가운데를 축으로 기울임
-        if pose["burst"] is not None:  # 강조선 6개: 가운데에서 밖으로 퍼지며 짧아짐
-            b = pose["burst"]
-            mid_y = bottom + h * s / 2
-            for k in range(6):
-                ang = math.radians(90 + 60 * k + 30)
-                r0, r1 = (7 + 9 * b) * s, (11 + 9 * b - 6 * b) * s
-                for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # 2×2 픽셀 굵기
-                    renderer.draw_line(cx + math.cos(ang) * r0 + ox, mid_y + math.sin(ang) * r0 + oy,
-                                       cx + math.cos(ang) * r1 + ox, mid_y + math.sin(ang) * r1 + oy,
-                                       config.COLOR_AGGRO_BURST)
-        renderer.draw_image_rotated(config.AGGRO_MARK_IMAGE, cx_, cy_, dw, dh, pose["angle"], opacity=pose["opacity"])
-        if pose["flash"] > 0.0:
-            renderer.draw_image_rotated(config.AGGRO_MARK_WHITE, cx_, cy_, dw, dh, pose["angle"],
-                                        opacity=pose["flash"] * pose["opacity"])
+        draw_aggro_mark(renderer, self.aggro_mark_age, cx, base_y)
 
     def _draw_sprite(self, renderer, cx: float, bottom: float) -> bool:
         """방향별 그림을 발 밑이 발 칸 바닥 가운데에 오도록 그린다. 맞으면 깜빡인다. 그림을 못 읽으면 False.
@@ -863,3 +842,28 @@ class Golem:
         core = _lerp_color(config.COLOR_GOLEM_CORE, config.COLOR_GOLEM_CORE_HOT, heat)
         renderer.fill_rect(cx - 7 * s, bottom + 34 * s - crouch, cx + 7 * s, bottom + 46 * s - crouch, core)
         return bottom + 40 * s - crouch
+
+
+def draw_aggro_mark(renderer, age: float, cx: float, base_y: float) -> None:
+    """붉은 ! 를 아래 가운데가 base_y 에 오도록 그린다 (늘어나고 눌리고 흔들리고, 번쩍임·강조선). 몬스터 공용."""
+    pose = aggro_mark_pose(age)
+    s = config.RENDER_SCALE * config.AGGRO_MARK_SCALE
+    w, h = config.AGGRO_MARK_SIZE
+    dw, dh = max(1, round(w * s * pose["sx"])), max(1, round(h * s * pose["sy"]))
+    bottom = base_y + pose["lift"] * config.RENDER_SCALE
+    a = math.radians(pose["angle"])
+    cx_, cy_ = cx - math.sin(a) * dh / 2, bottom + math.cos(a) * dh / 2  # 아래 가운데를 축으로 기울임
+    if pose["burst"] is not None:  # 강조선 6개: 가운데에서 밖으로 퍼지며 짧아짐
+        b = pose["burst"]
+        mid_y = bottom + h * s / 2
+        for k in range(6):
+            ang = math.radians(90 + 60 * k + 30)
+            r0, r1 = (7 + 9 * b) * s, (11 + 9 * b - 6 * b) * s
+            for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1)):  # 2×2 픽셀 굵기
+                renderer.draw_line(cx + math.cos(ang) * r0 + ox, mid_y + math.sin(ang) * r0 + oy,
+                                   cx + math.cos(ang) * r1 + ox, mid_y + math.sin(ang) * r1 + oy,
+                                   config.COLOR_AGGRO_BURST)
+    renderer.draw_image_rotated(config.AGGRO_MARK_IMAGE, cx_, cy_, dw, dh, pose["angle"], opacity=pose["opacity"])
+    if pose["flash"] > 0.0:
+        renderer.draw_image_rotated(config.AGGRO_MARK_WHITE, cx_, cy_, dw, dh, pose["angle"],
+                                    opacity=pose["flash"] * pose["opacity"])

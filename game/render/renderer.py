@@ -218,6 +218,7 @@ class Renderer:
         flip_horizontal: bool = False,
         visible_width: int | None = None,
         scale_y: float | None = None,
+        opacity: float = 1.0,
     ) -> bool:
         """가로로 이어 붙인 시트의 frame_index 번째 프레임을, 프레임 가운데를 (center_x, center_y) 에 두고
         angle_degrees(반시계 +) 만큼 돌려 scale 배로 그린다 (draw_image_rotated 와 같은 규칙: 뒤집은 뒤 돌림).
@@ -239,8 +240,12 @@ class Renderer:
         x = center_x + direction * shift * math.cos(rad)
         y = center_y + direction * shift * math.sin(rad)
         flip = "h" if flip_horizontal else ""
+        if opacity < 1.0:
+            image.opacify(max(0.0, opacity))
         image.clip_composite_draw(frame_index * frame_width, 0, width, frame_height, rad, flip,
                                   x, y, width * scale, frame_height * (scale if scale_y is None else scale_y))
+        if opacity < 1.0:
+            image.opacify(1.0)
         return True
 
     def draw_image_rotated(

@@ -24,3 +24,5 @@ class EnemyAttack:
     dodgeable: bool = True
     jumpable: bool = False
     direction: tuple[int, int] = (0, 0)  # 공격 방향 (흔들림 연출용)
+    # 밀어내기 (2026-11-21 균열 거미 도약): 맞은 주인공을 범위 밖으로 이만큼 더 밀어냄. 0 이면 없음
+    knockback: int = 0

@@ -107,6 +107,18 @@ class GridMover:
         self._dashing = True
         return tiles
 
+    def slide_to(self, col: int, row: int, duration: float) -> None:
+        """(col, row) 로 duration 초에 미끄러지듯 옮겨진다 (밀려남). 길은 보지 않는다 (부른 쪽이 도착 칸을 정함)."""
+        self._from_col, self._from_row = self.visual_position
+        self._origin = (self.col, self.row)
+        dx, dy = col - self.col, row - self.row
+        self.col, self.row = col, row
+        if (dx, dy) != (0, 0):
+            self._dir = ((dx > 0) - (dx < 0), 0) if abs(dx) >= abs(dy) else (0, (dy > 0) - (dy < 0))
+        self._progress = 0.0
+        self._step_duration = max(duration, 1e-6)
+        self._dashing = True  # 밀려나는 동안 방향을 바꾸지 않는다
+
     def _enterable(self, col: int, row: int) -> bool:
         return self.grid.in_bounds(col, row) and self.can_enter(col, row)
 
@@ -141,4 +153,5 @@ class GridMover:
         self.row += dy
         self._dir = (dx, dy)
         self._progress = 0.0
+        self._step_duration = 1.0 / self.speed  # 걷기 시작할 때의 속도 (거미줄 위에서 느려짐 등, 2026-11-21)
         return True
