@@ -896,20 +896,20 @@ SENTINEL_SPRITE_FOOT_MARGIN = 21  # 프레임 아래 투명 줄 (발 밑 아래)
 SENTINEL_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, 체력 막대 자리)
 # 동작(sentinel.pose 의 이름) → 시트와 구간. 구간 (진행도 시작, 끝, 첫 장, 끝 장): 그 진행도 동안 첫 장에서 끝 장으로 (거꾸로도).
 # 시트 (assets/concepts/sentinel/sheet_plan.json): idle 4, walk 8, crash 8, death 8, kneel 5,
-#   thrust 7 (0~2 창을 당겨 몸을 비틂 · 3 깊게 내디뎌 끝까지 뻗음 · 4~6 거둠),
-#   charge 23 (0~4 돌진 자세로 웅크림 · 5~12 황소처럼 뒷발로 바닥을 긁으며 몸을 실음 · 13~18 다리를 굴러 달림 · 19~22 멈춰 섬),
+#   thrust 6 (0~2 창을 당겨 몸을 비틂 · 3 깊게 내디뎌 끝까지 뻗음 · 4~5 한 걸음에 거둠),
+#   charge 21 (0~4 돌진 자세로 웅크림 · 5~10 발을 딛은 채 어깨를 낮추고 몸을 뒤로 실어 용수철처럼 웅크림 · 11~16 다리를 굴러 달림 · 17~20 멈춰 섬),
 #   slam 13 (0~4 웅크려 방패 밑을 잡음 · 5~8 방패를 세로로 버겁게 들어 올림(8 = 머리 위) · 9~12 내리꽂음(12 = 찍은 자세))
 # 2026-11-21 사용자: 임팩트가 없음 → 당기기·들기는 천천히, 찌르기·내리꽂기는 순식간에, 꼭대기에서 버티며 떪
 # 같은 날 사용자: 찌르기 전에 두 번 버벅임·창을 들며 짧게 찌름 → 사이 동작 없이 당김 → 뻗은 자세로 한 번에 (몸 실림·섬광이 받침),
-#   돌진 전에 멈춰 있음 → 준비 동작, 방패를 가로로 들어 무게감이 없음 → 세로로 두 손으로 들어 내리꽂음
+#   돌진 전에 멈춰 있음 → 준비 동작 (발을 구르지 않고 딛은 채 몸을 뒤로 실음), 방패를 가로로 들어 무게감이 없음 → 세로로 두 손으로 들어 내리꽂음
 SENTINEL_ANIMS = {
     "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
     "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 7),)},
-    "thrust_in": {"sheet": "thrust", "segments": ((0.0, 0.7, 0, 2), (0.7, 1.0, 2, 2))},  # 당긴 채 버팀 (떪)
-    "thrust_out": {"sheet": "thrust", "segments": ((0.0, 0.4, 3, 3), (0.4, 1.0, 4, 6))},  # 뻗은 채 멈칫 → 거둠
-    "charge_in": {"sheet": "charge", "segments": ((0.0, 0.25, 0, 4), (0.25, 1.0, 5, 12))},  # 웅크림 → 황소처럼 준비
-    "charge_run": {"sheet": "charge", "segments": ((0.0, 1.0, 13, 18),)},
-    "charge_out": {"sheet": "charge", "segments": ((0.0, 1.0, 19, 22),)},
+    "thrust_in": {"sheet": "thrust", "segments": ((0.0, 0.7, 0, 2), (0.7, 1.0, 2, 2))},  # 당긴 채 발을 딛고 버팀
+    "thrust_out": {"sheet": "thrust", "segments": ((0.0, 0.45, 3, 3), (0.45, 1.0, 4, 5))},  # 뻗은 채 멈칫 → 거둠
+    "charge_in": {"sheet": "charge", "segments": ((0.0, 0.25, 0, 4), (0.25, 1.0, 5, 10))},  # 웅크림 → 몸을 뒤로 실어 모음
+    "charge_run": {"sheet": "charge", "segments": ((0.0, 1.0, 11, 16),)},
+    "charge_out": {"sheet": "charge", "segments": ((0.0, 1.0, 17, 20),)},
     "slam_up": {"sheet": "slam", "segments": ((0.0, 0.18, 0, 4), (0.18, 0.3, 4, 4), (0.3, 0.72, 5, 8),
                                               (0.72, 0.93, 8, 8), (0.93, 1.0, 9, 12))},
     # 다음 찍기까지: 찍은 자세로 버팀 → 다시 버겁게 들어 올림 → 머리 위에서 떪 → 순식간에 내리꽂음
@@ -924,7 +924,7 @@ SENTINEL_ANIMS = {
 }
 # 임팩트 연출 (원본 픽셀·초). tremble_frames: (동작 이름 앞부분, 장) 에서 좌우로 떪
 SENTINEL_IMPACT = {"lunge_time": 0.16, "lunge_px": 6.0, "squash_time": 0.18, "squash": 0.12, "tremble_px": 1.0,
-                   "tremble_frames": {("slam", 8), ("thrust", 2)}, "run_cycle": 0.36,
+                   "tremble_frames": {("slam", 8)}, "run_cycle": 0.36,  # 찌르기는 떨지 않음 (같은 날 사용자: 발을 동동 구름)
                    "trail_every": 0.05, "trail_life": 0.25}
 # 창끝 섬광 (찌른 순간, 방향별로 돌린 판). 자리 = 발 칸 가운데에서 (칸 x, 발 칸 바닥에서 칸 y)
 SENTINEL_THRUST_FLASH = {v: {"path": SENTINEL_IMAGE_DIR / f"thrust_flash_{v}.png", "frame_size": 48, "columns": 6,

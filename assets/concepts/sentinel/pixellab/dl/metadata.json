@@ -695,6 +695,32 @@
               "Shield_Charge/animations/charge_prep/south/frame_007.png"
             ]
           },
+          "charge_coil": {
+            "south": [
+              "Shield_Charge/animations/charge_coil/south/frame_000.png",
+              "Shield_Charge/animations/charge_coil/south/frame_001.png",
+              "Shield_Charge/animations/charge_coil/south/frame_002.png",
+              "Shield_Charge/animations/charge_coil/south/frame_003.png",
+              "Shield_Charge/animations/charge_coil/south/frame_004.png",
+              "Shield_Charge/animations/charge_coil/south/frame_005.png"
+            ],
+            "east": [
+              "Shield_Charge/animations/charge_coil/east/frame_000.png",
+              "Shield_Charge/animations/charge_coil/east/frame_001.png",
+              "Shield_Charge/animations/charge_coil/east/frame_002.png",
+              "Shield_Charge/animations/charge_coil/east/frame_003.png",
+              "Shield_Charge/animations/charge_coil/east/frame_004.png",
+              "Shield_Charge/animations/charge_coil/east/frame_005.png"
+            ],
+            "north": [
+              "Shield_Charge/animations/charge_coil/north/frame_000.png",
+              "Shield_Charge/animations/charge_coil/north/frame_001.png",
+              "Shield_Charge/animations/charge_coil/north/frame_002.png",
+              "Shield_Charge/animations/charge_coil/north/frame_003.png",
+              "Shield_Charge/animations/charge_coil/north/frame_004.png",
+              "Shield_Charge/animations/charge_coil/north/frame_005.png"
+            ]
+          },
           "charge_run": {
             "north": [
               "Shield_Charge/animations/charge_run/north/frame_000.png",
@@ -871,5 +897,5 @@
     }
   ],
   "export_version": "3.1",
-  "export_date": "2026-11-21T12:47:15.141803"
+  "export_date": "2026-11-21T12:56:16.314084"
 }
