@@ -842,3 +842,76 @@ COLOR_WEB_SHOT = (236, 226, 204)
 SPIDER_XRAY_LIGHT = ((240, 246, 255), (110, 225, 255))  # 검은 그림자 위
 SPIDER_XRAY_DARK = ((40, 44, 70), (30, 110, 230))  # 흰 그림 위
 
+# ---------------------------------------------------------------------------
+# 무너진 방패병 (2026-11-21 사용자 결정, 수치는 모두 [시험용 제안값]). game/enemies/sentinel.py
+# 돌가면·낡은 철갑옷, 왼손 타워 실드·오른손 짧은 창. 몬스터형(경직 없음, 패링 게이지가 저절로 줄지 않음).
+# 정면 공격은 방패로 막고 방향 전환이 느려 측후면을 노리거나 방패 돌진을 벽으로 유도해 빈틈을 만든다.
+# 몸 1×2칸 (골렘처럼 발 칸과 그 위 칸, 사용자 결정). 맵 글자 `H` = 발 칸.
+SENTINEL_MAX_HP = 260
+SENTINEL_BODY = (1, 2)
+SENTINEL_MOVE_SPEED = 1.2  # 칸/초. 방패를 세운 채 밀고 들어오는 기본 전진
+SENTINEL_TURN_TIME = 0.6  # 초. 90° 도는 데 걸리는 시간 (반대쪽은 옆을 거쳐 두 배). 도는 동안은 걷지도 공격하지도 않음
+SENTINEL_REST_TIME = 0.8  # 초. 행동 사이 쉼
+SENTINEL_HIT_FLASH_TIME = 0.1
+SENTINEL_RESPAWN_TIME = 5.0  # 초 (시험용, 골렘·거미와 같음)
+SENTINEL_WAKE_TIME = 0.8  # 초. 무릎을 펴고 방패를 세우는 동안
+SENTINEL_AFTER_WAKE_REST = 0.3
+SENTINEL_DEATH_TIME = 2.0  # 초. 무너져 사라질 때까지
+# 정면 방어: 공격한 칸이 몸 앞 가장자리보다 앞(바라보는 쪽 반평면)이면 막음. 기절·벽 충돌 기절·방패를 다시 세우는 동안은 막지 않음
+SENTINEL_GUARD_POPUP = "GUARD"
+# ① 짧은 찌르기: 패링 가능(빨강). 몸 앞 depth 칸 × 가로 1칸 (주인공이 있는 몸 줄). 찌르는 동안에도 정면 방어 유지
+SENTINEL_THRUST = {"windup": 0.45, "depth": 2, "damage": 12, "recover": 0.5}
+# ② 방패 돌진: 패링 불가·회피로 피함(노랑, 퍼펙트 회피 적용). 준비 windup 초 동안 방패를 앞에 세우고 몸을 낮춘 뒤
+#   출발할 때 방향을 고정하고 speed 칸/초로 최대 tiles 칸. 맞은 주인공은 돌진 길의 옆으로 knock 칸 튕겨 나감.
+#   min~max 칸 거리에서 주인공이 몸 앞 반평면에 있고 옆으로 lateral 칸 안일 때만. 앞 min_path 칸이 비어 있어야 씀
+#   (벽에 바로 붙어 돌진하지 않음 → 같은 벽에 계속 부딪히지 않음).
+SENTINEL_CHARGE = {"windup": 0.8, "speed": 7.0, "tiles": 6, "damage": 18, "recover": 0.8, "knock": 2, "knock_time": 0.2,
+                   "min": 3, "max": 7, "lateral": 1, "min_path": 2, "cooldown": 6.0}
+# 벽 충돌 기절: 돌진 중 벽에 부딪히면 방패가 옆으로 기울고 몸이 드러남. stun 초 뒤 방패를 다시 세우는 데 regain 초
+#   (그동안 정면도 맞음). 끝나면 돌진 대기(cooldown)가 다시 걸린다
+SENTINEL_WALL_STUN = {"stun": 2.5, "regain": 0.6}
+# ③ 방패 내려찍기: 방패를 들었다 밑단으로 바닥을 세 번 내려찍고, 찍을 때마다 원형 충격파 하나 (사용자 결정: 세 번 내려찍기).
+#   첫 준비 windup 초, 다음 찍기까지 interval 초. 충격파는 패링·회피 무적으로 못 피하고 점프로만 넘음 (하늘색).
+#   점프는 0.7초, 떠 있는 때 약 0.1~0.53초라 interval 1.0초면 세 번 연속으로 넘을 수 있다 (tests/test_sentinel 에서 확인).
+#   range 칸 안에 주인공이 있고 대기(cooldown)가 끝났으면 chance 확률로 씀. 찍는 동안 정면 방어 유지
+SENTINEL_SLAM = {"windup": 0.8, "interval": 1.0, "count": 3, "recover": 0.8, "range": 4, "chance": 0.6, "cooldown": 10.0}
+# 충격파 고리: 몸 가운데(발 칸)에서 speed 칸/초로 radius 칸까지 퍼진다. 고리가 칸 가운데를 지나는 순간 그 칸에 한 번 판정.
+#   벽 뒤로는 넘어가지 않음 (가운데에서 보이는 칸만, 골렘 레이저와 같은 레이캐스트). 방패병이 기절·죽어도 이미 나간 고리는 끝까지
+SENTINEL_SHOCKWAVE = {"speed": 5.0, "radius": 6.0, "damage": 15, "start": 0.5, "warn_ahead": 0.2}
+SENTINEL_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "sentinel"
+BURN_BODY_SENTINEL = (24, 44)
+COLOR_SENTINEL = {"armor": (78, 80, 90), "armor_hi": (112, 114, 124), "cloth": (104, 66, 56), "mask": (150, 146, 140),
+                  "shield": (62, 62, 70), "rim": (128, 128, 138), "spear": (176, 176, 186), "shaft": (96, 66, 44),
+                  "edge": (24, 22, 28), "eye": (240, 170, 60)}
+COLOR_SHOCKWAVE = ((120, 215, 255), (220, 245, 255))  # 충격파 고리 (바깥, 안쪽 밝은 줄)
+# 이펙트: 막음(방패에서 튀는 불꽃, 지금은 패링 불꽃을 씀 [임시]) / 벽 충돌(돌가루·불꽃, 흔들림) / 내려찍기(바닥 충격, 흔들림)
+SENTINEL_BLOCK_EFFECT = {**PARRY_SPARK_EFFECT, "shake": {"amplitude": 2, "duration": 0.1, "frequency": 30}}
+SENTINEL_CRASH_EFFECT = {**GOLEM_SLAM_EFFECT, "on_top": True, "shake": {"amplitude": 6, "duration": 0.3, "frequency": 22}}
+SENTINEL_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 4, "duration": 0.2, "frequency": 24}}
+# 충격파 고리 그림: 반지름 r0 칸부터 step 칸마다 한 장 (ring_00.png ~), 원본 픽셀 (assets/concepts/sentinel/build_shockwave.py)
+SENTINEL_RING = {"dir": SENTINEL_IMAGE_DIR / "ring", "r0": 0.5, "step": 0.25, "frames": 23}
+# 몸 그림 (방향·동작별 가로 시트, 왼쪽은 오른쪽을 뒤집음). 그림이 없는 동작은 임시 도형.
+SENTINEL_SPRITE_SIZE = 96  # 원본 프레임 크기 (정사각)
+SENTINEL_SPRITE_FOOT_MARGIN = 21  # 프레임 아래 투명 줄 (발 밑 아래)
+SENTINEL_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, 체력 막대 자리)
+# 동작(sentinel.pose 의 이름) → 시트와 구간. 구간 (진행도 시작, 끝, 첫 장, 끝 장): 그 진행도 동안 첫 장에서 끝 장으로 (거꾸로도).
+# 시트 (assets/concepts/sentinel/sheet_plan.json): idle 4, walk 8, thrust 8, crash 8, death 8, kneel 5,
+#   charge 10 (0~4 준비 · 5 돌진 자세 · 6~9 멈춤), slam 11 (0~6 방패를 머리 위로 · 7~10 내려찍음)
+SENTINEL_ANIMS = {
+    "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
+    "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 7),)},
+    "thrust": {"sheet": "thrust", "segments": ((0.0, 1.0, 0, 7),)},
+    "charge": {"sheet": "charge", "segments": ((0.0, 0.4, 0, 4), (0.4, 0.8, 5, 5), (0.8, 1.0, 6, 9))},
+    "slam_up": {"sheet": "slam", "segments": ((0.0, 0.7, 0, 6), (0.7, 1.0, 7, 10))},  # 첫 찍기 (예고)
+    # 다음 찍기까지: 찍은 자세로 잠깐 → 다시 들어 올림 → 머리 위에서 멈칫 → 찍음
+    "slam_again": {"sheet": "slam", "segments": ((0.0, 0.2, 10, 10), (0.2, 0.55, 10, 7), (0.55, 0.8, 6, 6),
+                                                 (0.8, 1.0, 7, 10))},
+    "slam_end": {"sheet": "slam", "segments": ((0.0, 1.0, 10, 10),)},
+    "crash": {"sheet": "crash", "segments": ((0.0, 1.0, 0, 7),)},  # 방패가 기울어 바닥에 떨어짐
+    "regain": {"sheet": "crash", "segments": ((0.0, 1.0, 7, 0),)},  # 거꾸로: 방패를 다시 세움
+    "dormant": {"sheet": "kneel", "segments": ((0.0, 1.0, 4, 4),)},  # 방패 뒤에 무릎 꿇음
+    "wake": {"sheet": "kneel", "segments": ((0.0, 1.0, 4, 0),)},
+    "death": {"sheet": "death", "segments": ((0.0, 1.0, 0, 7),)},
+}
+SENTINEL_CRASH_ANIM_TIME = 0.6  # 초. 벽 충돌·기절 때 방패가 떨어지는 동작 (그 뒤 마지막 장 유지)
+SENTINEL_DEATH_ANIM_TIME = 1.4  # 초. 쓰러지는 동작 (그 뒤 옅어지며 사라짐)

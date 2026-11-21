@@ -8,6 +8,8 @@
   ① 내려찍기가 패링당하면 골렘의 패링 게이지가 찬다.
 - 맵의 `S` 칸에 균열 거미(2×1)를 둔다 (2026-11-21). 거미가 깐 거미줄(WebField)은 장면이 갖고, 그 위의 주인공은 느려지고
   일자 거미줄에 맞으면 묶인다. 골렘·거미를 합쳐 monsters 로 다룬다 (어그로는 한 번에 한 마리).
+- 맵의 `H` 칸에 무너진 방패병(1×2)을 둔다 (2026-11-21). 정면에서 친 공격은 방패가 막고 (blocks), 방패 돌진에 맞으면
+  돌진 길의 옆으로 튕겨 나간다 (_knock_aside, 벽·몬스터를 넘지 않음). 내려찍기 충격파는 점프로만 넘는다.
 - 맵이 화면보다 크므로 카메라가 주인공을 따라간다. 카메라 위치는 grid 의 원점(origin)으로 반영한다.
 
 이 모듈은 pico2d 를 import 하지 않는다. 그리기는 전달받은 renderer 로만 한다.
@@ -27,6 +29,7 @@ from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
 from game.enemies.golem import Golem
+from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
 from game.player.player import Player, parry_spark_point
@@ -67,6 +70,8 @@ class FieldScene:
         # 몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)
         self.golems = [Golem(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.golems]
         self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
+        self.sentinels = [Sentinel(col, row, self.tile_map.is_wall, dormant=True)
+                          for col, row in self.tile_map.sentinels]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -78,8 +83,8 @@ class FieldScene:
     # ----- 로직 -----
     @property
     def monsters(self) -> list:
-        """골렘과 균열 거미 (공격 판정·어그로·감전을 함께 다룸)."""
-        return [*self.golems, *self.spiders]
+        """골렘·균열 거미·무너진 방패병 (공격 판정·어그로·감전을 함께 다룸)."""
+        return [*self.golems, *self.spiders, *self.sentinels]
 
     def can_enter(self, col: int, row: int) -> bool:
         """벽·허수아비·몬스터가 있는 칸에는 들어갈 수 없다."""
@@ -122,7 +127,13 @@ class FieldScene:
                     elif strike.element == config.CHARGE_ELEMENT:
                         dummy.add_charge()  # 전기 속성 칼: 파란 게이지가 참
             for monster in self.monsters:
-                if monster.tiles.intersection(tiles) and monster.take_hit(strike.damage, strike.direction):
+                if not monster.tiles.intersection(tiles):
+                    continue
+                if isinstance(monster, Sentinel) and monster.blocks((strike.col, strike.row)):
+                    monster.on_blocked(strike.direction)  # 정면: 방패가 막음 (피해·불·전기 없음)
+                    self.aggro.on_hit(monster)
+                    continue
+                if monster.take_hit(strike.damage, strike.direction):
                     self.aggro.on_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element == config.BURN_ELEMENT:
                         monster.ignite()
@@ -148,7 +159,10 @@ class FieldScene:
                 golem.update(dt, player_tile, can_place)
             for attack in golem.attacks:
                 result = self.player.receive_attack(attack)
-                if attack.knockback:
+                if attack.side_push != (0, 0):
+                    if result == HIT:  # 방패 돌진: 돌진 길의 옆으로 튕겨 나감
+                        self._knock_aside(attack)
+                elif attack.knockback:
                     # 거미 도약: 몸 밖으로 밀려남 (맞았으면 knockback 칸 더, 피했어도 몸과 겹치지 않게 밖으로)
                     self._push_out(golem, attack.knockback if result == HIT else 0)  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신은 맞지 않음)
                 # 막지 못한 빨강·노랑 공격은 레이저 스택, 맞은 것은 세지 않음 (2026-11-18 사용자 결정)
@@ -197,6 +211,22 @@ class FieldScene:
                 c, r = c + d[0], r + d[1]
             self.player.knockback_to(c, r)
             return
+
+    def _knock_aside(self, attack) -> None:
+        """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 벽·몬스터·허수아비·돌진할 몸 칸은
+        넘지 않고 그 앞까지. 그쪽으로 한 칸도 못 가면 반대쪽, 둘 다 막혀 있으면 피해만 받는다 (방패병은 멈춤)."""
+        c0, r0 = self.player.col, self.player.row
+        dx, dy = attack.side_push
+        for d in ((dx, dy), (-dx, -dy)):
+            c, r = c0, r0
+            for _ in range(attack.knockback):
+                nc, nr = c + d[0], r + d[1]
+                if not self.can_enter(nc, nr) or (nc, nr) in attack.tiles:
+                    break
+                c, r = nc, nr
+            if (c, r) != (c0, r0):
+                self.player.knockback_to(c, r, config.SENTINEL_CHARGE["knock_time"])
+                return
 
     def _start_effects(self, effects: list[SpriteEffect]) -> None:
         for effect in effects:

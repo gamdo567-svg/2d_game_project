@@ -1,0 +1,455 @@
+{
+  "group_id": "8bc33533-e3d4-439d-8718-70f909b3f935",
+  "states": [
+    {
+      "character": {
+        "id": "40b98090-2244-471b-9b34-f3d462a36db5",
+        "name": "Idle",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear in RIGHT hand, scratched and dented shield with torn corner, standing guard",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T11:22:23.156364+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "slam": {
+            "east": [
+              "Idle/animations/slam/east/frame_000.png",
+              "Idle/animations/slam/east/frame_001.png",
+              "Idle/animations/slam/east/frame_002.png",
+              "Idle/animations/slam/east/frame_003.png",
+              "Idle/animations/slam/east/frame_004.png",
+              "Idle/animations/slam/east/frame_005.png",
+              "Idle/animations/slam/east/frame_006.png",
+              "Idle/animations/slam/east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/slam/south/frame_000.png",
+              "Idle/animations/slam/south/frame_001.png",
+              "Idle/animations/slam/south/frame_002.png",
+              "Idle/animations/slam/south/frame_003.png",
+              "Idle/animations/slam/south/frame_004.png",
+              "Idle/animations/slam/south/frame_005.png",
+              "Idle/animations/slam/south/frame_006.png",
+              "Idle/animations/slam/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/slam/north/frame_000.png",
+              "Idle/animations/slam/north/frame_001.png",
+              "Idle/animations/slam/north/frame_002.png",
+              "Idle/animations/slam/north/frame_003.png",
+              "Idle/animations/slam/north/frame_004.png",
+              "Idle/animations/slam/north/frame_005.png",
+              "Idle/animations/slam/north/frame_006.png",
+              "Idle/animations/slam/north/frame_007.png"
+            ]
+          },
+          "smash_north": {
+            "north": [
+              "Idle/animations/smash_north/north/frame_000.png",
+              "Idle/animations/smash_north/north/frame_001.png",
+              "Idle/animations/smash_north/north/frame_002.png",
+              "Idle/animations/smash_north/north/frame_003.png",
+              "Idle/animations/smash_north/north/frame_004.png"
+            ]
+          },
+          "crash": {
+            "east": [
+              "Idle/animations/crash/east/frame_000.png",
+              "Idle/animations/crash/east/frame_001.png",
+              "Idle/animations/crash/east/frame_002.png",
+              "Idle/animations/crash/east/frame_003.png",
+              "Idle/animations/crash/east/frame_004.png",
+              "Idle/animations/crash/east/frame_005.png",
+              "Idle/animations/crash/east/frame_006.png",
+              "Idle/animations/crash/east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/crash/south/frame_000.png",
+              "Idle/animations/crash/south/frame_001.png",
+              "Idle/animations/crash/south/frame_002.png",
+              "Idle/animations/crash/south/frame_003.png",
+              "Idle/animations/crash/south/frame_004.png",
+              "Idle/animations/crash/south/frame_005.png",
+              "Idle/animations/crash/south/frame_006.png",
+              "Idle/animations/crash/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/crash/north/frame_000.png",
+              "Idle/animations/crash/north/frame_001.png",
+              "Idle/animations/crash/north/frame_002.png",
+              "Idle/animations/crash/north/frame_003.png",
+              "Idle/animations/crash/north/frame_004.png",
+              "Idle/animations/crash/north/frame_005.png",
+              "Idle/animations/crash/north/frame_006.png",
+              "Idle/animations/crash/north/frame_007.png"
+            ]
+          },
+          "raise_north": {
+            "north": [
+              "Idle/animations/raise_north/north/frame_000.png",
+              "Idle/animations/raise_north/north/frame_001.png",
+              "Idle/animations/raise_north/north/frame_002.png",
+              "Idle/animations/raise_north/north/frame_003.png",
+              "Idle/animations/raise_north/north/frame_004.png",
+              "Idle/animations/raise_north/north/frame_005.png",
+              "Idle/animations/raise_north/north/frame_006.png"
+            ]
+          },
+          "charge_in_east": {
+            "east": [
+              "Idle/animations/charge_in_east/east/frame_000.png",
+              "Idle/animations/charge_in_east/east/frame_001.png",
+              "Idle/animations/charge_in_east/east/frame_002.png",
+              "Idle/animations/charge_in_east/east/frame_003.png",
+              "Idle/animations/charge_in_east/east/frame_004.png"
+            ]
+          },
+          "kneel": {
+            "north": [
+              "Idle/animations/kneel/north/frame_000.png",
+              "Idle/animations/kneel/north/frame_001.png",
+              "Idle/animations/kneel/north/frame_002.png",
+              "Idle/animations/kneel/north/frame_003.png",
+              "Idle/animations/kneel/north/frame_004.png",
+              "Idle/animations/kneel/north/frame_005.png",
+              "Idle/animations/kneel/north/frame_006.png",
+              "Idle/animations/kneel/north/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/kneel/south/frame_000.png",
+              "Idle/animations/kneel/south/frame_001.png",
+              "Idle/animations/kneel/south/frame_002.png",
+              "Idle/animations/kneel/south/frame_003.png",
+              "Idle/animations/kneel/south/frame_004.png",
+              "Idle/animations/kneel/south/frame_005.png",
+              "Idle/animations/kneel/south/frame_006.png",
+              "Idle/animations/kneel/south/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/kneel/east/frame_000.png",
+              "Idle/animations/kneel/east/frame_001.png",
+              "Idle/animations/kneel/east/frame_002.png",
+              "Idle/animations/kneel/east/frame_003.png",
+              "Idle/animations/kneel/east/frame_004.png",
+              "Idle/animations/kneel/east/frame_005.png",
+              "Idle/animations/kneel/east/frame_006.png",
+              "Idle/animations/kneel/east/frame_007.png"
+            ]
+          },
+          "walk": {
+            "south": [
+              "Idle/animations/walk/south/frame_000.png",
+              "Idle/animations/walk/south/frame_001.png",
+              "Idle/animations/walk/south/frame_002.png",
+              "Idle/animations/walk/south/frame_003.png",
+              "Idle/animations/walk/south/frame_004.png",
+              "Idle/animations/walk/south/frame_005.png",
+              "Idle/animations/walk/south/frame_006.png",
+              "Idle/animations/walk/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/walk/north/frame_000.png",
+              "Idle/animations/walk/north/frame_001.png",
+              "Idle/animations/walk/north/frame_002.png",
+              "Idle/animations/walk/north/frame_003.png",
+              "Idle/animations/walk/north/frame_004.png",
+              "Idle/animations/walk/north/frame_005.png",
+              "Idle/animations/walk/north/frame_006.png",
+              "Idle/animations/walk/north/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/walk/east/frame_000.png",
+              "Idle/animations/walk/east/frame_001.png",
+              "Idle/animations/walk/east/frame_002.png",
+              "Idle/animations/walk/east/frame_003.png",
+              "Idle/animations/walk/east/frame_004.png",
+              "Idle/animations/walk/east/frame_005.png",
+              "Idle/animations/walk/east/frame_006.png",
+              "Idle/animations/walk/east/frame_007.png"
+            ]
+          },
+          "smash_south": {
+            "south": [
+              "Idle/animations/smash_south/south/frame_000.png",
+              "Idle/animations/smash_south/south/frame_001.png",
+              "Idle/animations/smash_south/south/frame_002.png",
+              "Idle/animations/smash_south/south/frame_003.png",
+              "Idle/animations/smash_south/south/frame_004.png"
+            ]
+          },
+          "charge_in_south": {
+            "south": [
+              "Idle/animations/charge_in_south/south/frame_000.png",
+              "Idle/animations/charge_in_south/south/frame_001.png",
+              "Idle/animations/charge_in_south/south/frame_002.png",
+              "Idle/animations/charge_in_south/south/frame_003.png",
+              "Idle/animations/charge_in_south/south/frame_004.png"
+            ]
+          },
+          "charge": {
+            "south": [
+              "Idle/animations/charge/south/frame_000.png",
+              "Idle/animations/charge/south/frame_001.png",
+              "Idle/animations/charge/south/frame_002.png",
+              "Idle/animations/charge/south/frame_003.png",
+              "Idle/animations/charge/south/frame_004.png",
+              "Idle/animations/charge/south/frame_005.png",
+              "Idle/animations/charge/south/frame_006.png",
+              "Idle/animations/charge/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/charge/north/frame_000.png",
+              "Idle/animations/charge/north/frame_001.png",
+              "Idle/animations/charge/north/frame_002.png",
+              "Idle/animations/charge/north/frame_003.png",
+              "Idle/animations/charge/north/frame_004.png",
+              "Idle/animations/charge/north/frame_005.png",
+              "Idle/animations/charge/north/frame_006.png",
+              "Idle/animations/charge/north/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/charge/east/frame_000.png",
+              "Idle/animations/charge/east/frame_001.png",
+              "Idle/animations/charge/east/frame_002.png",
+              "Idle/animations/charge/east/frame_003.png",
+              "Idle/animations/charge/east/frame_004.png",
+              "Idle/animations/charge/east/frame_005.png",
+              "Idle/animations/charge/east/frame_006.png",
+              "Idle/animations/charge/east/frame_007.png"
+            ]
+          },
+          "thrust": {
+            "south": [
+              "Idle/animations/thrust/south/frame_000.png",
+              "Idle/animations/thrust/south/frame_001.png",
+              "Idle/animations/thrust/south/frame_002.png",
+              "Idle/animations/thrust/south/frame_003.png",
+              "Idle/animations/thrust/south/frame_004.png",
+              "Idle/animations/thrust/south/frame_005.png",
+              "Idle/animations/thrust/south/frame_006.png",
+              "Idle/animations/thrust/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/thrust/north/frame_000.png",
+              "Idle/animations/thrust/north/frame_001.png",
+              "Idle/animations/thrust/north/frame_002.png",
+              "Idle/animations/thrust/north/frame_003.png",
+              "Idle/animations/thrust/north/frame_004.png",
+              "Idle/animations/thrust/north/frame_005.png",
+              "Idle/animations/thrust/north/frame_006.png",
+              "Idle/animations/thrust/north/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/thrust/east/frame_000.png",
+              "Idle/animations/thrust/east/frame_001.png",
+              "Idle/animations/thrust/east/frame_002.png",
+              "Idle/animations/thrust/east/frame_003.png",
+              "Idle/animations/thrust/east/frame_004.png",
+              "Idle/animations/thrust/east/frame_005.png",
+              "Idle/animations/thrust/east/frame_006.png",
+              "Idle/animations/thrust/east/frame_007.png"
+            ]
+          },
+          "raise_south": {
+            "south": [
+              "Idle/animations/raise_south/south/frame_000.png",
+              "Idle/animations/raise_south/south/frame_001.png",
+              "Idle/animations/raise_south/south/frame_002.png",
+              "Idle/animations/raise_south/south/frame_003.png",
+              "Idle/animations/raise_south/south/frame_004.png",
+              "Idle/animations/raise_south/south/frame_005.png",
+              "Idle/animations/raise_south/south/frame_006.png"
+            ]
+          },
+          "idle": {
+            "south": [
+              "Idle/animations/idle/south/frame_000.png",
+              "Idle/animations/idle/south/frame_001.png",
+              "Idle/animations/idle/south/frame_002.png",
+              "Idle/animations/idle/south/frame_003.png"
+            ],
+            "north": [
+              "Idle/animations/idle/north/frame_000.png",
+              "Idle/animations/idle/north/frame_001.png",
+              "Idle/animations/idle/north/frame_002.png",
+              "Idle/animations/idle/north/frame_003.png"
+            ],
+            "east": [
+              "Idle/animations/idle/east/frame_000.png",
+              "Idle/animations/idle/east/frame_001.png",
+              "Idle/animations/idle/east/frame_002.png",
+              "Idle/animations/idle/east/frame_003.png"
+            ]
+          },
+          "raise_east": {
+            "east": [
+              "Idle/animations/raise_east/east/frame_000.png",
+              "Idle/animations/raise_east/east/frame_001.png",
+              "Idle/animations/raise_east/east/frame_002.png",
+              "Idle/animations/raise_east/east/frame_003.png",
+              "Idle/animations/raise_east/east/frame_004.png",
+              "Idle/animations/raise_east/east/frame_005.png",
+              "Idle/animations/raise_east/east/frame_006.png"
+            ]
+          },
+          "death": {
+            "east": [
+              "Idle/animations/death/east/frame_000.png",
+              "Idle/animations/death/east/frame_001.png",
+              "Idle/animations/death/east/frame_002.png",
+              "Idle/animations/death/east/frame_003.png",
+              "Idle/animations/death/east/frame_004.png",
+              "Idle/animations/death/east/frame_005.png",
+              "Idle/animations/death/east/frame_006.png",
+              "Idle/animations/death/east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/death/south/frame_000.png",
+              "Idle/animations/death/south/frame_001.png",
+              "Idle/animations/death/south/frame_002.png",
+              "Idle/animations/death/south/frame_003.png",
+              "Idle/animations/death/south/frame_004.png",
+              "Idle/animations/death/south/frame_005.png",
+              "Idle/animations/death/south/frame_006.png",
+              "Idle/animations/death/south/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/death/north/frame_000.png",
+              "Idle/animations/death/north/frame_001.png",
+              "Idle/animations/death/north/frame_002.png",
+              "Idle/animations/death/north/frame_003.png",
+              "Idle/animations/death/north/frame_004.png",
+              "Idle/animations/death/north/frame_005.png",
+              "Idle/animations/death/north/frame_006.png",
+              "Idle/animations/death/north/frame_007.png"
+            ]
+          },
+          "smash_east": {
+            "east": [
+              "Idle/animations/smash_east/east/frame_000.png",
+              "Idle/animations/smash_east/east/frame_001.png",
+              "Idle/animations/smash_east/east/frame_002.png",
+              "Idle/animations/smash_east/east/frame_003.png",
+              "Idle/animations/smash_east/east/frame_004.png"
+            ]
+          },
+          "charge_in_north": {
+            "north": [
+              "Idle/animations/charge_in_north/north/frame_000.png",
+              "Idle/animations/charge_in_north/north/frame_001.png",
+              "Idle/animations/charge_in_north/north/frame_002.png",
+              "Idle/animations/charge_in_north/north/frame_003.png",
+              "Idle/animations/charge_in_north/north/frame_004.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "d416951c-ee5b-4cd1-ae65-63315a8d88a7",
+        "name": "Shield Raised",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear in RIGHT hand, scratched and dented shield with torn corner, standing guard",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T11:29:11.581460+00:00"
+      },
+      "folder": "Shield_Raised",
+      "frames": {
+        "rotations": {
+          "south": "Shield_Raised/rotations/south.png",
+          "south-east": "Shield_Raised/rotations/south-east.png",
+          "east": "Shield_Raised/rotations/east.png",
+          "north-east": "Shield_Raised/rotations/north-east.png",
+          "north": "Shield_Raised/rotations/north.png",
+          "north-west": "Shield_Raised/rotations/north-west.png",
+          "west": "Shield_Raised/rotations/west.png",
+          "south-west": "Shield_Raised/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "396be629-3673-426e-baaf-09b8234f20a5",
+        "name": "Shield Slammed",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss standing upright on the ground in front of the body, both hands gripping its bottom edge, scratched and dented shield with torn corner",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T11:29:11.972736+00:00"
+      },
+      "folder": "Shield_Slammed",
+      "frames": {
+        "rotations": {
+          "south": "Shield_Slammed/rotations/south.png",
+          "south-east": "Shield_Slammed/rotations/south-east.png",
+          "east": "Shield_Slammed/rotations/east.png",
+          "north-east": "Shield_Slammed/rotations/north-east.png",
+          "north": "Shield_Slammed/rotations/north.png",
+          "north-west": "Shield_Slammed/rotations/north-west.png",
+          "west": "Shield_Slammed/rotations/west.png",
+          "south-west": "Shield_Slammed/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "068d6a83-16bc-48c3-a6a5-f285a62f88d0",
+        "name": "Shield Charge",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear tucked under the RIGHT arm, scratched and dented shield with torn corner",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T11:29:12.348745+00:00"
+      },
+      "folder": "Shield_Charge",
+      "frames": {
+        "rotations": {
+          "south": "Shield_Charge/rotations/south.png",
+          "south-east": "Shield_Charge/rotations/south-east.png",
+          "east": "Shield_Charge/rotations/east.png",
+          "north-east": "Shield_Charge/rotations/north-east.png",
+          "north": "Shield_Charge/rotations/north.png",
+          "north-west": "Shield_Charge/rotations/north-west.png",
+          "west": "Shield_Charge/rotations/west.png",
+          "south-west": "Shield_Charge/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-11-21T11:35:10.081471"
+}

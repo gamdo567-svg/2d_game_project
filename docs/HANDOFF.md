@@ -16,6 +16,16 @@
 
 ---
 
+## 2026-11-21 — 무너진 방패병 (Claude Code)
+- 브랜치 / 마지막 커밋: `claude/shield-sentinel` (`claude/fissure-spider` 위에서 시작, 거미 감전 몸속·번개 딜 커밋 포함) / 이 항목을 담은 커밋
+- 한 일: 세 번째 몬스터 무너진 방패병. 정면 방어(공격한 칸 기준), 느린 회전, 짧은 찌르기(패링 가능), 방패 돌진(출발 방향 고정·옆으로 튕김·
+  벽 충돌 기절·방패 다시 세움), 세 번 내려찍기 충격파(`game/combat/shockwave.py`, 회피 무적으로 못 넘고 점프로만), 맵 글자 `H`.
+  그림은 PixelLab (캐릭터 40b98090…, 시트 빌드 `assets/concepts/sentinel/build_sentinel_sheets.py`), 고리 그림 `build_shockwave.py`.
+- 현재 상태: 전체 테스트 통과 (새 `tests/test_sentinel.py` 32개: 방어 방향·뒤 잡기·패링·옆 튕김(양쪽 막힘 포함)·벽 충돌·세 번 점프·남는 판정 없음·
+  좁은 통로에서 멈추거나 돌진 반복하지 않음). 그리기는 Pillow 캡처로만 확인, 실제 창은 못 봄.
+- 다음 작업자가 알아야 할 것: 수치는 `config.SENTINEL_*` 한곳. 그림 구간은 `SENTINEL_ANIMS`. PixelLab 원본은 `assets/concepts/sentinel/pixellab/dl`.
+- 남은 문제 / 다음 할 일: 막을 때 불꽃은 패링 불꽃 임시. 소리 없음. 실제 창에서 돌진·고리 체감 확인 필요. 주인공은 막혔을 때 반동 동작 없음(화면만 짧게 흔들림).
+
 ## 2026-11-21 — 균열 거미 (Claude Code)
 - 브랜치 / 마지막 커밋: `claude/fissure-spider` (`claude/lightning-charge` 위에서 시작) / 이 항목을 담은 커밋
 - 한 일 (감전): 거미 감전 때 몸속(균열 심장·핏줄·실샘·신경·독샘)·다리 뼈대가 비침.

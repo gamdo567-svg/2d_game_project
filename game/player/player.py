@@ -470,9 +470,10 @@ class Player:
         self.clones.scatter_all()  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신 자신은 맞지 않음, 2026-11-20 사용자)
         return HIT
 
-    def knockback_to(self, col: int, row: int) -> None:
-        """밀려남 (2026-11-21 균열 거미 도약에 맞음): (col, row) 로 짧게 미끄러진다. 회피 중이었으면 회피를 끊지 않고 자리만 옮김."""
-        self.mover.slide_to(col, row, config.SPIDER_LEAP["push_time"])
+    def knockback_to(self, col: int, row: int, duration: float = config.SPIDER_LEAP["push_time"]) -> None:
+        """밀려남 (2026-11-21 균열 거미 도약·방패병 돌진에 맞음): (col, row) 로 duration 초에 짧게 미끄러진다.
+        회피 중이었으면 회피를 끊지 않고 자리만 옮김."""
+        self.mover.slide_to(col, row, duration)
 
     def _check_perfect_dodge(self, attack: EnemyAttack) -> bool:
         """퍼펙트 회피였으면 True (골렘 레이저 스택에서도 씀)."""

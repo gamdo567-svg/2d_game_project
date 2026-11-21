@@ -26,3 +26,5 @@ class EnemyAttack:
     direction: tuple[int, int] = (0, 0)  # 공격 방향 (흔들림 연출용)
     # 밀어내기 (2026-11-21 균열 거미 도약): 맞은 주인공을 범위 밖으로 이만큼 더 밀어냄. 0 이면 없음
     knockback: int = 0
+    # 옆으로 튕겨 냄 (2026-11-21 방패병 돌진): (0, 0) 이 아니면 knockback 칸만큼 이 방향(막히면 반대쪽)으로. 돌진 길 밖으로
+    side_push: tuple[int, int] = (0, 0)
