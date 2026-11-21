@@ -784,7 +784,8 @@ class Spider:
         vc, vr = self.visual_position
         t = config.LOGICAL_TILE_SIZE
         ox, oy = self._body_offset()
-        return (vc + self.width / 2) * t + ox, (vr + self.height / 2) * t + oy
+        jx, jy = self.charge.shock_jitter if self.alive else (0, 0)  # 감전: 몸이 파르르 떨림 (발은 디딘 채)
+        return (vc + self.width / 2) * t + ox + jx, (vr + self.height / 2) * t + oy + jy
 
     def _body_offset(self) -> tuple[float, float]:
         """몸이 실리는 만큼 (원본 픽셀, 발은 디딘 채 몸만): 앞발 예고 때 뒤로 젖히며 든 발 쪽으로 기울고,
@@ -974,9 +975,13 @@ class Spider:
                             config.COLOR_SPIDER_SHADOW_ALPHA * (1.0 - min(1.0, max(0.0, self.dead_time - DEATH_CRUMBLE) / 0.5)))
         look = self.charge.shock_look if self.alive else None
         leg_colors = None
-        if look == BLACK:
+        if look == BLACK:  # 감전: 검은 그림자에 밝은 다리 속 뼈대 (2026-11-21 사용자: 감전당할 때 거미 내부도)
             leg_colors = {k: (10, 8, 14) for k in config.COLOR_SPIDER_LEG}
-        elif look == WHITE or self.flash_left > 0.0:
+            leg_colors["xray"], leg_colors["xray_glow"] = config.SPIDER_XRAY_LIGHT
+        elif look == WHITE:  # 흰 그림에 진한 다리 속 뼈대
+            leg_colors = {k: (255, 255, 255) for k in config.COLOR_SPIDER_LEG}
+            leg_colors["xray"], leg_colors["xray_glow"] = config.SPIDER_XRAY_DARK
+        elif self.flash_left > 0.0:
             leg_colors = {k: (255, 255, 255) for k in config.COLOR_SPIDER_LEG}
         bottom = ground_y  # 불·번개 기준 (몸 밑 바닥 가운데)
         draw_burn(renderer, self.flames, ground_x, bottom, behind=True)
@@ -987,6 +992,8 @@ class Spider:
         _draw_runs(renderer, self.legs.pixels(False, leg_colors), ox, oy, s)
         draw_burn(renderer, self.flames, ground_x, bottom, behind=False)
         draw_static(renderer, self.static, ground_x, bottom)
+        if look in (BLACK, WHITE):  # 몸속은 번개 섬광 위에 한 번 더 (방전이 터지는 순간에도 심장이 보이게)
+            self._draw_xray(renderer, ground_x, ground_y, look)
         if self.state == DEAD:
             return
         bar_top = ground_y + (self.legs.pose.height + self.legs.pose.air + 40) * s
@@ -1007,6 +1014,16 @@ class Spider:
         for popup in self.popups:
             rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
             renderer.draw_text(ground_x - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
+
+    def _draw_xray(self, renderer, ground_x: float, ground_y: float, look) -> None:
+        """감전: 몸속(균열 심장·핏줄·실샘·신경·독샘)이 엑스레이처럼 비침. 검은 그림자에는 밝게, 흰 그림에는 진하게."""
+        s = config.RENDER_SCALE
+        pose = self.legs.pose
+        view = "east" if self.view == "west" else self.view
+        path = config.SPIDER_IMAGE_DIR / f"xray_{view}_{'light' if look == BLACK else 'dark'}.png"
+        w, h = _image_size(self.body_sprite_path())
+        renderer.draw_image_rotated(str(path), ground_x, ground_y + (pose.height + pose.air) * s, w * s, h * s, 0.0,
+                                    self.view == "west")
 
     def body_sprite_path(self, look: str | None = None) -> str:
         view = "east" if self.view == "west" else self.view
@@ -1029,7 +1046,14 @@ class Spider:
             return
         w, h = _image_size(path)
         renderer.draw_image_rotated(path, ground_x, y, w * s, max(1, round(h * s * scale_y)), 0.0, flip, opacity=opacity)
-        if self.flash_left > 0.0 and look is None:
+        view = "east" if self.view == "west" else self.view
+        if self.alive and self.charge.glow > 0.0 and look not in (BLACK, WHITE):  # 방전 직전: 안의 전기가 모이며 몸이 파랗게 달아오름 (검은·흰 그림일 때는 속이 가리지 않게 빼고)
+            renderer.draw_image_rotated(str(config.SPIDER_IMAGE_DIR / f"shock_{view}_charge.png"), ground_x, y,
+                                        w * s, h * s, 0.0, flip, opacity=min(1.0, self.charge.glow))
+        if self.alive and self.charge.shock_rim:  # 감전: 몸을 감싼 전기 테두리가 깜빡임
+            renderer.draw_image_rotated(str(config.SPIDER_IMAGE_DIR / f"shock_{view}_rim.png"), ground_x, y,
+                                        w * s, h * s, 0.0, flip)
+        if self.flash_left > 0.0 and look not in (BLACK, WHITE):  # 맞으면 하얗게 번쩍 (평소 look 은 NORMAL)
             renderer.draw_image_rotated(self.body_sprite_path(WHITE), ground_x, y, w * s, h * s, 0.0, flip)
 
 

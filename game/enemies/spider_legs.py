@@ -257,6 +257,12 @@ class SpiderLegs:
                     if q not in fill:
                         outline.add(q)
                         canvas[q] = colors["outline"]
+            if "xray" in colors:  # 감전: 다리 마디 속 뼈대 한 줄 + 무릎 마디 (발끝 갈고리 앞까지)
+                _xray_line(fill, root, knee, colors["xray"])
+                _xray_line(fill, knee, foot, colors["xray"], trim=4)
+                for dx in (0, 1):
+                    for dy in (0, -1):
+                        fill[(kx + dx, ky + dy)] = colors["xray_glow"]
             canvas.update(fill)
         if self.pose.fade > 0.0:  # 픽셀이 흩어지며 사라짐 (4×4 순서 디더)
             cut = self.pose.fade * 16
@@ -306,6 +312,16 @@ def _darker(color: tuple[int, int, int]) -> tuple[int, int, int]:
 
 
 _BAYER = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
+
+
+def _xray_line(fill: dict, a: tuple[float, float], b: tuple[float, float], color, trim: int = 0) -> None:
+    """화면 점 a → b 를 1 픽셀 선으로 (끝 trim 픽셀은 뺌). 이미 칠한 다리 안쪽에만."""
+    n = max(1, round(max(abs(b[0] - a[0]), abs(b[1] - a[1]))))
+    for i in range(n + 1 - trim):
+        t = i / n
+        p = (round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t))
+        if p in fill:
+            fill[p] = color
 
 
 def _runs(canvas: dict) -> list[tuple[int, int, int, tuple[int, int, int]]]:

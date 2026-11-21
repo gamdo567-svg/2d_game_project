@@ -441,3 +441,35 @@ class SideDeathTest(unittest.TestCase):
         sp = make()
         sp.take_hit(config.SPIDER_MAX_HP, (0, 1))
         self.assertEqual(sp.flash_left, 0.0)
+
+
+class ShockXrayTest(unittest.TestCase):
+    """2026-11-21 사용자: 감전당할 때 거미 내부도."""
+
+    def test_xray_images_exist_for_each_view(self):
+        import os
+        for view in ("south", "north", "east"):
+            for tone in ("light", "dark"):
+                self.assertTrue(os.path.exists(config.SPIDER_IMAGE_DIR / f"xray_{view}_{tone}.png"))
+            for part in ("rim", "charge"):  # 전기 테두리·파랗게 달아오른 몸 (골렘과 같음)
+                self.assertTrue(os.path.exists(config.SPIDER_IMAGE_DIR / f"shock_{view}_{part}.png"))
+
+    def test_shock_shakes_body(self):
+        sp = make()
+        for _ in range(10):
+            sp.add_charge()
+        sp.discharge()
+        seen = set()
+        for _ in range(int(0.8 / DT)):
+            sp.update(DT, (2, 2), placer(sp, (2, 2)))
+            seen.add(sp.charge.shock_jitter)
+        self.assertGreater(len(seen), 2)  # 감전 동안 몸이 파르르 떨림
+
+    def test_shocked_legs_show_bone_line(self):
+        legs = SpiderLegs()
+        legs.update(0.0, (100.0, 100.0), (0, -1), LegPose())
+        colors = {k: (10, 8, 14) for k in config.COLOR_SPIDER_LEG}
+        colors["xray"], colors["xray_glow"] = config.SPIDER_XRAY_LIGHT
+        runs = legs.pixels(False, colors) + legs.pixels(True, colors)
+        self.assertIn(config.SPIDER_XRAY_LIGHT[0], {c for *_, c in runs})
+        self.assertIn(config.SPIDER_XRAY_LIGHT[1], {c for *_, c in runs})
