@@ -87,6 +87,24 @@ def pick(spec, view: str) -> list[Image.Image]:
     return frames
 
 
+def strip_glow(im: Image.Image) -> None:
+    """아주 밝은 흰빛(채도 낮고 밝음)과 노란 섬광 픽셀을 투명하게. 몸·방패는 그보다 어둡다."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            bright_white = min(r, g, b) >= 185
+            yellow = r >= 160 and g >= 130 and r - b >= 60
+            if bright_white or yellow:
+                px[x, y] = (0, 0, 0, 0)
+    for y in range(1, im.height - 1):  # 홀로 떨어진 점 (섬광 부스러기)
+        for x in range(1, im.width - 1):
+            if px[x, y][3] and not any(px[x + dx, y + dy][3] for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy):
+                px[x, y] = (0, 0, 0, 0)
+
+
 def silhouette(im: Image.Image, color) -> Image.Image:
     out = Image.new('RGBA', im.size, (0, 0, 0, 0))
     src, dst = im.load(), out.load()
@@ -114,6 +132,8 @@ def main():
             if name == 'slam':  # 내리꽂는 장 발밑에 PixelLab 이 남긴 얼룩 (먼지는 게임 이펙트가 그림) 지움
                 for im in frames:
                     im.paste((0, 0, 0, 0), (0, FOOT_ROW + 2, SIZE, SIZE))
+                for im in frames[9:12]:  # PixelLab 이 그려 넣은 흰 궤적·노란 섬광 (이펙트는 게임이 그림) 지움
+                    strip_glow(im)
             counts[name] = len(frames)
             save_sheet(frames, os.path.join(OUT, f'{name}_{view}.png'))
             save_sheet([silhouette(f, (8, 8, 14)) for f in frames], os.path.join(OUT, f'{name}_{view}_black.png'))

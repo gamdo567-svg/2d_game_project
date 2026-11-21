@@ -1326,4 +1326,7 @@
   (`Sentinel.body_offset`: 찌른 순간 앞으로 6픽셀 실림, 찍은 순간 12% 눌림, 꼭대기·돌진 준비에서 좌우 1픽셀 떪, 돌진 중 위아래) +
   이펙트 `thrust_flash_<방향>`·`dust_puff` (`assets/concepts/sentinel/build_sentinel_vfx.py`), 찍을 때 골렘 발 구르기 갈라짐을 3칸 크기로,
   흔들림 4 → 8. 돌진 잔상은 검은 실루엣 시트를 옅게.
+- 다듬기 (같은 날 사용자 지적): 찌르기의 PixelLab 사이 동작은 창이 흔들리다 당겨지고 거둘 때 다시 찌르는 것처럼 보여(버벅임) 핵심 자세만 이음
+  (`Thrust Lunge Far` 새 자세: 깊게 내디뎌 끝까지). 돌진 준비는 `Shield Charge` 상태에 `charge_prep` 8장. 내려찍기는 `Shield Raised Vertical`
+  새 자세로 들기·내리꽂기 사이 동작을 다시 그림. PixelLab 이 내리꽂는 장에 그려 넣은 흰 궤적·노란 섬광은 시트 빌드에서 지움 (`strip_glow`).
 

@@ -20,26 +20,22 @@
       "anim",
       "Idle",
       "coil_{view}",
-      null
-    ],
-    [
-      "anim",
-      "Idle",
-      "lunge_{view}",
       [
-        1,
-        2,
+        0,
         3,
         4
       ]
     ],
     [
+      "rot",
+      "Thrust_Lunge_Far"
+    ],
+    [
       "anim",
       "Idle",
-      "unlunge_{view}",
+      "unlungef_{view}",
       [
         1,
-        2,
         3,
         4
       ]
@@ -50,6 +46,12 @@
       "anim",
       "Idle",
       "charge_in_{view}",
+      null
+    ],
+    [
+      "anim",
+      "Shield_Charge",
+      "charge_prep",
       null
     ],
     [
@@ -80,7 +82,7 @@
     [
       "anim",
       "Idle",
-      "heave_{view}",
+      "heavev_{view}",
       [
         1,
         2,
@@ -91,7 +93,7 @@
     [
       "anim",
       "Idle",
-      "smash_{view}",
+      "smashv_{view}",
       [
         1,
         2,
