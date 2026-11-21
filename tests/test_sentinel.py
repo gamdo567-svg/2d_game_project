@@ -264,6 +264,20 @@ class ChargeTest(unittest.TestCase):
         self.assertNotIn(WALL_STUN, states)
         self.assertNotIn((scene.player.col, scene.player.row), sn.tiles)
 
+    def test_charge_reaches_at_max_range(self):
+        """돌진을 시작하는 가장 먼 거리에서도 주인공에게 닿는다 (예전: 7칸에서 시작해 6칸 가고 바로 앞에서 멈춤)."""
+        spec = config.SENTINEL_CHARGE
+        self.assertLessEqual(spec["max"], spec["tiles"])
+        lines = corridor()
+        lines[3] = "#." + "H" + "." * (spec["max"] - 1) + "P" + "." * (12 - spec["max"]) + "#"
+        scene, sn = self.charge_scene(lines)
+        self.assertEqual(sn.distance_to((scene.player.col, scene.player.row)), spec["max"])
+        self.assertTrue(sn.can_charge((scene.player.col, scene.player.row)))
+        inp = InputState()
+        for _ in range(int(3.0 / DT)):
+            scene.update(DT, inp)
+        self.assertLess(scene.player.hp, scene.player.max_hp)
+
     def test_direction_fixed_while_charging(self):
         sn = make(3, 5, facing=(1, 0))
         sn.slam_cooldown = 99.0
