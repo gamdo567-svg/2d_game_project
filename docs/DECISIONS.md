@@ -1320,4 +1320,10 @@
   (방패를 머리 위로 / 바닥에 찍음 / 돌진) 를 `create_character_state` 로 만들고 시작·끝 자세로 사이를 그림 (처음 v3 동작은 방패가 사라짐).
   시트는 `assets/concepts/sentinel/build_sentinel_sheets.py` + `sheet_plan.json`, 동작 진행도 → 장 번호는 `SENTINEL_ANIMS` 의 구간.
   왼손 방패라 east 그림이 방패를 몸 앞 가장자리에 세우므로 west 는 east 를 뒤집음 (PixelLab west 그림은 방패 면이 화면을 봐 방향이 헷갈림).
+- 임팩트 다시 (같은 날 사용자 지적): PixelLab 핵심 자세 3개 더 (`Thrust Coil`·`Thrust Lunge`·`Slam Squat`, 동쪽 Slam Squat 은 창을 떨어뜨려
+  동쪽만 `Shield Slammed` 를 웅크린 자세로) + 시작·끝 자세 사이 동작, 돌진은 `Shield Charge` 상태에 달리기 동작(6장).
+  타이밍은 `SENTINEL_ANIMS` 구간으로: 모으기는 길게, 터지는 동작은 2~4장을 0.08초에. 코드 연출 `SENTINEL_IMPACT`
+  (`Sentinel.body_offset`: 찌른 순간 앞으로 6픽셀 실림, 찍은 순간 12% 눌림, 꼭대기·돌진 준비에서 좌우 1픽셀 떪, 돌진 중 위아래) +
+  이펙트 `thrust_flash_<방향>`·`dust_puff` (`assets/concepts/sentinel/build_sentinel_vfx.py`), 찍을 때 골렘 발 구르기 갈라짐을 3칸 크기로,
+  흔들림 4 → 8. 돌진 잔상은 검은 실루엣 시트를 옅게.
 

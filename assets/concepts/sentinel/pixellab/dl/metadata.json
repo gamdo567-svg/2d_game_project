@@ -69,6 +69,15 @@
               "Idle/animations/smash_north/north/frame_004.png"
             ]
           },
+          "heave_east": {
+            "east": [
+              "Idle/animations/heave_east/east/frame_000.png",
+              "Idle/animations/heave_east/east/frame_001.png",
+              "Idle/animations/heave_east/east/frame_002.png",
+              "Idle/animations/heave_east/east/frame_003.png",
+              "Idle/animations/heave_east/east/frame_004.png"
+            ]
+          },
           "crash": {
             "east": [
               "Idle/animations/crash/east/frame_000.png",
@@ -112,6 +121,33 @@
               "Idle/animations/raise_north/north/frame_006.png"
             ]
           },
+          "unlunge_north": {
+            "north": [
+              "Idle/animations/unlunge_north/north/frame_000.png",
+              "Idle/animations/unlunge_north/north/frame_001.png",
+              "Idle/animations/unlunge_north/north/frame_002.png",
+              "Idle/animations/unlunge_north/north/frame_003.png",
+              "Idle/animations/unlunge_north/north/frame_004.png"
+            ]
+          },
+          "heave_south": {
+            "south": [
+              "Idle/animations/heave_south/south/frame_000.png",
+              "Idle/animations/heave_south/south/frame_001.png",
+              "Idle/animations/heave_south/south/frame_002.png",
+              "Idle/animations/heave_south/south/frame_003.png",
+              "Idle/animations/heave_south/south/frame_004.png"
+            ]
+          },
+          "unlunge_east": {
+            "east": [
+              "Idle/animations/unlunge_east/east/frame_000.png",
+              "Idle/animations/unlunge_east/east/frame_001.png",
+              "Idle/animations/unlunge_east/east/frame_002.png",
+              "Idle/animations/unlunge_east/east/frame_003.png",
+              "Idle/animations/unlunge_east/east/frame_004.png"
+            ]
+          },
           "charge_in_east": {
             "east": [
               "Idle/animations/charge_in_east/east/frame_000.png",
@@ -119,6 +155,15 @@
               "Idle/animations/charge_in_east/east/frame_002.png",
               "Idle/animations/charge_in_east/east/frame_003.png",
               "Idle/animations/charge_in_east/east/frame_004.png"
+            ]
+          },
+          "coil_south": {
+            "south": [
+              "Idle/animations/coil_south/south/frame_000.png",
+              "Idle/animations/coil_south/south/frame_001.png",
+              "Idle/animations/coil_south/south/frame_002.png",
+              "Idle/animations/coil_south/south/frame_003.png",
+              "Idle/animations/coil_south/south/frame_004.png"
             ]
           },
           "kneel": {
@@ -153,6 +198,42 @@
               "Idle/animations/kneel/east/frame_007.png"
             ]
           },
+          "coil_east": {
+            "east": [
+              "Idle/animations/coil_east/east/frame_000.png",
+              "Idle/animations/coil_east/east/frame_001.png",
+              "Idle/animations/coil_east/east/frame_002.png",
+              "Idle/animations/coil_east/east/frame_003.png",
+              "Idle/animations/coil_east/east/frame_004.png"
+            ]
+          },
+          "coil_north": {
+            "north": [
+              "Idle/animations/coil_north/north/frame_000.png",
+              "Idle/animations/coil_north/north/frame_001.png",
+              "Idle/animations/coil_north/north/frame_002.png",
+              "Idle/animations/coil_north/north/frame_003.png",
+              "Idle/animations/coil_north/north/frame_004.png"
+            ]
+          },
+          "squat_north": {
+            "north": [
+              "Idle/animations/squat_north/north/frame_000.png",
+              "Idle/animations/squat_north/north/frame_001.png",
+              "Idle/animations/squat_north/north/frame_002.png",
+              "Idle/animations/squat_north/north/frame_003.png",
+              "Idle/animations/squat_north/north/frame_004.png"
+            ]
+          },
+          "unlunge_south": {
+            "south": [
+              "Idle/animations/unlunge_south/south/frame_000.png",
+              "Idle/animations/unlunge_south/south/frame_001.png",
+              "Idle/animations/unlunge_south/south/frame_002.png",
+              "Idle/animations/unlunge_south/south/frame_003.png",
+              "Idle/animations/unlunge_south/south/frame_004.png"
+            ]
+          },
           "walk": {
             "south": [
               "Idle/animations/walk/south/frame_000.png",
@@ -185,6 +266,15 @@
               "Idle/animations/walk/east/frame_007.png"
             ]
           },
+          "lunge_south": {
+            "south": [
+              "Idle/animations/lunge_south/south/frame_000.png",
+              "Idle/animations/lunge_south/south/frame_001.png",
+              "Idle/animations/lunge_south/south/frame_002.png",
+              "Idle/animations/lunge_south/south/frame_003.png",
+              "Idle/animations/lunge_south/south/frame_004.png"
+            ]
+          },
           "smash_south": {
             "south": [
               "Idle/animations/smash_south/south/frame_000.png",
@@ -201,6 +291,24 @@
               "Idle/animations/charge_in_south/south/frame_002.png",
               "Idle/animations/charge_in_south/south/frame_003.png",
               "Idle/animations/charge_in_south/south/frame_004.png"
+            ]
+          },
+          "squat_south": {
+            "south": [
+              "Idle/animations/squat_south/south/frame_000.png",
+              "Idle/animations/squat_south/south/frame_001.png",
+              "Idle/animations/squat_south/south/frame_002.png",
+              "Idle/animations/squat_south/south/frame_003.png",
+              "Idle/animations/squat_south/south/frame_004.png"
+            ]
+          },
+          "squat_east": {
+            "east": [
+              "Idle/animations/squat_east/east/frame_000.png",
+              "Idle/animations/squat_east/east/frame_001.png",
+              "Idle/animations/squat_east/east/frame_002.png",
+              "Idle/animations/squat_east/east/frame_003.png",
+              "Idle/animations/squat_east/east/frame_004.png"
             ]
           },
           "charge": {
@@ -233,6 +341,15 @@
               "Idle/animations/charge/east/frame_005.png",
               "Idle/animations/charge/east/frame_006.png",
               "Idle/animations/charge/east/frame_007.png"
+            ]
+          },
+          "lunge_east": {
+            "east": [
+              "Idle/animations/lunge_east/east/frame_000.png",
+              "Idle/animations/lunge_east/east/frame_001.png",
+              "Idle/animations/lunge_east/east/frame_002.png",
+              "Idle/animations/lunge_east/east/frame_003.png",
+              "Idle/animations/lunge_east/east/frame_004.png"
             ]
           },
           "thrust": {
@@ -298,6 +415,15 @@
               "Idle/animations/idle/east/frame_003.png"
             ]
           },
+          "lunge_north": {
+            "north": [
+              "Idle/animations/lunge_north/north/frame_000.png",
+              "Idle/animations/lunge_north/north/frame_001.png",
+              "Idle/animations/lunge_north/north/frame_002.png",
+              "Idle/animations/lunge_north/north/frame_003.png",
+              "Idle/animations/lunge_north/north/frame_004.png"
+            ]
+          },
           "raise_east": {
             "east": [
               "Idle/animations/raise_east/east/frame_000.png",
@@ -339,6 +465,15 @@
               "Idle/animations/death/north/frame_005.png",
               "Idle/animations/death/north/frame_006.png",
               "Idle/animations/death/north/frame_007.png"
+            ]
+          },
+          "heave_north": {
+            "north": [
+              "Idle/animations/heave_north/north/frame_000.png",
+              "Idle/animations/heave_north/north/frame_001.png",
+              "Idle/animations/heave_north/north/frame_002.png",
+              "Idle/animations/heave_north/north/frame_003.png",
+              "Idle/animations/heave_north/north/frame_004.png"
             ]
           },
           "smash_east": {
@@ -446,10 +581,124 @@
           "west": "Shield_Charge/rotations/west.png",
           "south-west": "Shield_Charge/rotations/south-west.png"
         },
+        "animations": {
+          "charge_run": {
+            "north": [
+              "Shield_Charge/animations/charge_run/north/frame_000.png",
+              "Shield_Charge/animations/charge_run/north/frame_001.png",
+              "Shield_Charge/animations/charge_run/north/frame_002.png",
+              "Shield_Charge/animations/charge_run/north/frame_003.png",
+              "Shield_Charge/animations/charge_run/north/frame_004.png",
+              "Shield_Charge/animations/charge_run/north/frame_005.png"
+            ],
+            "south": [
+              "Shield_Charge/animations/charge_run/south/frame_000.png",
+              "Shield_Charge/animations/charge_run/south/frame_001.png",
+              "Shield_Charge/animations/charge_run/south/frame_002.png",
+              "Shield_Charge/animations/charge_run/south/frame_003.png",
+              "Shield_Charge/animations/charge_run/south/frame_004.png",
+              "Shield_Charge/animations/charge_run/south/frame_005.png"
+            ],
+            "east": [
+              "Shield_Charge/animations/charge_run/east/frame_000.png",
+              "Shield_Charge/animations/charge_run/east/frame_001.png",
+              "Shield_Charge/animations/charge_run/east/frame_002.png",
+              "Shield_Charge/animations/charge_run/east/frame_003.png",
+              "Shield_Charge/animations/charge_run/east/frame_004.png",
+              "Shield_Charge/animations/charge_run/east/frame_005.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "649284dd-2274-4e16-9337-36b55b41ab91",
+        "name": "Thrust Coil",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear in RIGHT hand, scratched and dented shield with torn corner, standing guard",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T12:28:57.688656+00:00"
+      },
+      "folder": "Thrust_Coil",
+      "frames": {
+        "rotations": {
+          "south": "Thrust_Coil/rotations/south.png",
+          "south-east": "Thrust_Coil/rotations/south-east.png",
+          "east": "Thrust_Coil/rotations/east.png",
+          "north-east": "Thrust_Coil/rotations/north-east.png",
+          "north": "Thrust_Coil/rotations/north.png",
+          "north-west": "Thrust_Coil/rotations/north-west.png",
+          "west": "Thrust_Coil/rotations/west.png",
+          "south-west": "Thrust_Coil/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "f227f674-b354-40dc-a909-a368b45be3fe",
+        "name": "Thrust Lunge",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear in RIGHT hand, scratched and dented shield with torn corner, standing guard",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T12:28:58.082024+00:00"
+      },
+      "folder": "Thrust_Lunge",
+      "frames": {
+        "rotations": {
+          "south": "Thrust_Lunge/rotations/south.png",
+          "south-east": "Thrust_Lunge/rotations/south-east.png",
+          "east": "Thrust_Lunge/rotations/east.png",
+          "north-east": "Thrust_Lunge/rotations/north-east.png",
+          "north": "Thrust_Lunge/rotations/north.png",
+          "north-west": "Thrust_Lunge/rotations/north-west.png",
+          "west": "Thrust_Lunge/rotations/west.png",
+          "south-west": "Thrust_Lunge/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "42469cfa-ec54-4661-a034-87d32a4d68ad",
+        "name": "Slam Squat",
+        "prompt": "stocky dark fantasy dungeon sentinel, cracked grey stone mask with glowing amber eye slits, worn dark iron plate armor, tattered muddy brown cloth scarf and loincloth, holding a huge rectangular iron tower shield with flat top, riveted iron rim and vertical center reinforcement bar with round boss in LEFT hand in front of body, short iron spear in RIGHT hand, scratched and dented shield with torn corner, standing guard",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-21T12:28:58.473979+00:00"
+      },
+      "folder": "Slam_Squat",
+      "frames": {
+        "rotations": {
+          "south": "Slam_Squat/rotations/south.png",
+          "south-east": "Slam_Squat/rotations/south-east.png",
+          "east": "Slam_Squat/rotations/east.png",
+          "north-east": "Slam_Squat/rotations/north-east.png",
+          "north": "Slam_Squat/rotations/north.png",
+          "north-west": "Slam_Squat/rotations/north-west.png",
+          "west": "Slam_Squat/rotations/west.png",
+          "south-west": "Slam_Squat/rotations/south-west.png"
+        },
         "animations": {}
       }
     }
   ],
   "export_version": "3.1",
-  "export_date": "2026-11-21T11:35:10.081471"
+  "export_date": "2026-11-21T12:35:55.491515"
 }

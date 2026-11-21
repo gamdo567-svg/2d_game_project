@@ -135,6 +135,11 @@ class Sentinel:
         # 내려찍기
         self.slam_cooldown = 0.0
         self.slams_done = 0
+        # 임팩트 연출 (2026-11-21 사용자: 임팩트가 없음): 찌른 순간 몸이 앞으로 실림, 찍은 순간 몸이 눌림, 돌진 잔상
+        self.lunge_left = 0.0
+        self.squash_left = 0.0
+        self.trail: list[tuple[float, float, str, int, bool, float]] = []  # 돌진 잔상 (칸 x, y, 시트, 장, 뒤집기, 나이)
+        self._trail_clock = 0.0
 
     # ----- 조회 -----
     @property
@@ -291,6 +296,9 @@ class Sentinel:
         self.attacks, self.effects = [], []
         self.flash_left = max(0.0, self.flash_left - dt)
         self.guard_flash_left = max(0.0, self.guard_flash_left - dt)
+        self.lunge_left = max(0.0, self.lunge_left - dt)
+        self.squash_left = max(0.0, self.squash_left - dt)
+        self._update_trail(dt)
         self.charge_cooldown = max(0.0, self.charge_cooldown - dt)
         self.slam_cooldown = max(0.0, self.slam_cooldown - dt)
         for popup in self.popups:
@@ -580,6 +588,7 @@ class Sentinel:
             self._recover(spec["recover"])  # 다른 몬스터·허수아비: 기절 없이 멈춤
             return
         self.charge_left -= 1
+        self.effects.append(SpriteEffect(config.SENTINEL_DUST_EFFECT, self.col + 0.5 - fx * 0.3, self.row + 0.15))
         self._step(fx, fy, spec["speed"])
 
     def _crash(self) -> None:
@@ -619,7 +628,10 @@ class Sentinel:
         spec, wave = config.SENTINEL_SLAM, config.SENTINEL_SHOCKWAVE
         self.shockwaves.append(Shockwave(self._slam_center, self.is_wall, wave["speed"], wave["radius"], wave["start"]))
         fx, fy = self.facing
-        self.effects.append(SpriteEffect(config.SENTINEL_SLAM_EFFECT, self.col + 0.5 + fx * 0.4, self.row + 0.4 + fy * 0.3))
+        x, y = self.col + 0.5 + fx * 0.55, self.row + 0.35 + fy * 0.45  # 방패 밑단이 닿는 자리
+        self.effects.append(SpriteEffect(config.SENTINEL_SLAM_CRACK_EFFECT, x, y))  # 바닥이 갈라지고 판이 솟음
+        self.effects.append(SpriteEffect(config.SENTINEL_SLAM_EFFECT, x, y))  # 돌 파편·먼지, 큰 흔들림
+        self.squash_left = config.SENTINEL_IMPACT["squash_time"]
         self.slams_done += 1
         self.target_tiles = frozenset()
         if self.slams_done >= spec["count"]:
@@ -634,6 +646,10 @@ class Sentinel:
             spec = config.SENTINEL_THRUST
             self.attacks.append(EnemyAttack(self.target_tiles, spec["damage"], direction=self.facing,
                                             **PATTERN_RULES[THRUST]))
+            self.lunge_left = config.SENTINEL_IMPACT["lunge_time"]
+            tip = config.SENTINEL_THRUST_TIP[self.view]  # 창끝 자리 (칸, 발 칸 가운데에서)
+            self.effects.append(SpriteEffect(config.SENTINEL_THRUST_FLASH[self.view],
+                                             self.col + 0.5 + tip[0], self.row + tip[1]))
             self._recover(spec["recover"])
         elif self.pattern == CHARGE:
             self.state = CHARGING
@@ -687,16 +703,16 @@ class Sentinel:
             return "regain", self._phase(config.SENTINEL_WALL_STUN["regain"])
         if self.pattern == THRUST:
             if s == WINDUP:
-                return "thrust", 0.5 * self.windup_progress
+                return "thrust_in", self.windup_progress
             if s == RECOVER:
-                return "thrust", 0.5 + 0.5 * self._phase(config.SENTINEL_THRUST["recover"])
+                return "thrust_out", self._phase(config.SENTINEL_THRUST["recover"])
         if self.pattern == CHARGE:
             if s == WINDUP:
-                return "charge", 0.4 * self.windup_progress
+                return "charge_in", self.windup_progress
             if s == CHARGING:
-                return "charge", 0.4 + 0.4 * ((self.time * 4.0) % 1.0)
+                return "charge_run", (self.time / config.SENTINEL_IMPACT["run_cycle"]) % 1.0
             if s == RECOVER:
-                return "charge", 0.8 + 0.2 * self._phase(config.SENTINEL_CHARGE["recover"])
+                return "charge_out", self._phase(config.SENTINEL_CHARGE["recover"])
         if self.pattern == SLAM:
             if s == WINDUP:
                 return "slam_up", self.windup_progress
@@ -759,6 +775,7 @@ class Sentinel:
         renderer.fill_shade(cx - 14 * s, bottom + 1 * s, cx + 14 * s, bottom + 5 * s, 0.35)  # 발밑 그림자
         if self.alive:
             draw_burn(renderer, self.flames, cx, bottom, behind=True)
+        self.draw_trail(renderer, grid)
         top = self._draw_body(renderer, cx + jx * s, bottom + jy * s)
         if not self.alive:
             return
@@ -808,8 +825,8 @@ class Sentinel:
         s = config.RENDER_SCALE
         size = config.SENTINEL_SPRITE_SIZE
         foot = bottom - config.SENTINEL_SPRITE_FOOT_MARGIN * s
-        if self.state == CHARGING:  # 돌진: 쿵쿵 내딛으며 위아래로 흔들림
-            foot += round(abs(math.sin(self.time * 22.0)) * 2) * s
+        ox, oy, squash = self.body_offset(index)
+        cx, foot = cx + ox * s, foot + oy * s
         head = bottom + config.SENTINEL_SPRITE_HEAD * s  # 머리 꼭대기 (발 칸 바닥에서)
         if self.flash_left > 0.0 and int(self.flash_left / 0.03) % 2 == 0:
             return head
@@ -819,9 +836,55 @@ class Sentinel:
         look = self.charge.shock_look if self.alive and self.charge.frozen else None
         if look in (BLACK, WHITE):
             path = path.replace(".png", f"_{'black' if look == BLACK else 'white'}.png")
-        if not renderer.draw_sprite_frame(path, index, size, size, cx, foot, size * s, size * s, flip, opacity):
+        w, h = round(size * s * (1 + squash)), round(size * s * (1 - squash))  # 눌리면 옆으로 퍼지고 낮아짐 (발 밑 기준)
+        foot += config.SENTINEL_SPRITE_FOOT_MARGIN * s * squash
+        if not renderer.draw_sprite_frame(path, index, size, size, cx, foot, w, h, flip, opacity):
             return None
         return head
+
+    def body_offset(self, index: int) -> tuple[float, float, float]:
+        """그림을 옮기는 만큼 (원본 픽셀 x, y)과 눌림 정도 (2026-11-21 사용자: 임팩트가 없음).
+        찌른 순간 앞으로 확 실렸다 돌아옴 / 찍은 순간 몸이 눌렸다 펴짐 / 방패를 머리 위로 든 채·돌진 준비 끝에 부들부들 떪 /
+        돌진 중 쿵쿵 위아래."""
+        imp = config.SENTINEL_IMPACT
+        fx, fy = self.facing
+        ox = oy = squash = 0.0
+        if self.lunge_left > 0.0:
+            push = imp["lunge_px"] * math.sin(math.pi * 0.5 * self.lunge_left / imp["lunge_time"])
+            ox, oy = fx * push, fy * push * 0.6
+        if self.squash_left > 0.0:
+            squash = imp["squash"] * self.squash_left / imp["squash_time"]
+        if (self.pose[0].split("_")[0], index) in imp["tremble_frames"]:  # 버티며 떪
+            ox += (1 if int(self.time * 40) % 2 else -1) * imp["tremble_px"]
+        if self.state == CHARGING:
+            oy += round(abs(math.sin(self.time * 2 * math.pi / imp["run_cycle"] * 2)) * 2)
+        return ox, oy, squash
+
+    def _update_trail(self, dt: float) -> None:
+        """돌진하는 동안 지나온 자리에 잔상을 남긴다 (그리기 전용)."""
+        imp = config.SENTINEL_IMPACT
+        self.trail = [(x, y, p, i, f, a + dt) for x, y, p, i, f, a in self.trail if a + dt < imp["trail_life"]]
+        if self.state != CHARGING:
+            return
+        self._trail_clock -= dt
+        if self._trail_clock > 0.0:
+            return
+        self._trail_clock = imp["trail_every"]
+        picked = self.sprite_frame()
+        if picked:
+            x, y = self.visual_position
+            self.trail.append((x, y, picked[0], picked[1], picked[2], 0.0))
+
+    def draw_trail(self, renderer, grid: Grid) -> None:
+        """돌진 잔상: 지나온 자리에 검은 그림자가 옅어지며 남음."""
+        s, size = config.RENDER_SCALE, config.SENTINEL_SPRITE_SIZE
+        life = config.SENTINEL_IMPACT["trail_life"]
+        for x, y, path, index, flip, age in self.trail:
+            left, bottom, _, _ = grid.tile_to_pixel_rect(x, y)
+            cx = left + self.width * grid.tile_size / 2
+            foot = bottom - config.SENTINEL_SPRITE_FOOT_MARGIN * s
+            renderer.draw_sprite_frame(path.replace(".png", "_black.png"), index, size, size, cx, foot,
+                                       size * s, size * s, flip, 0.35 * (1.0 - age / life))
 
     def _draw_shapes(self, renderer, cx: float, bottom: float) -> float:
         """그림이 없을 때의 임시 도형 (방패·몸·가면·창). 방향과 동작이 읽히게만."""

@@ -874,7 +874,7 @@ SENTINEL_WALL_STUN = {"stun": 2.5, "regain": 0.6}
 #   첫 준비 windup 초, 다음 찍기까지 interval 초. 충격파는 패링·회피 무적으로 못 피하고 점프로만 넘음 (하늘색).
 #   점프는 0.7초, 떠 있는 때 약 0.1~0.53초라 interval 1.0초면 세 번 연속으로 넘을 수 있다 (tests/test_sentinel 에서 확인).
 #   range 칸 안에 주인공이 있고 대기(cooldown)가 끝났으면 chance 확률로 씀. 찍는 동안 정면 방어 유지
-SENTINEL_SLAM = {"windup": 0.8, "interval": 1.0, "count": 3, "recover": 0.8, "range": 4, "chance": 0.6, "cooldown": 10.0}
+SENTINEL_SLAM = {"windup": 1.1, "interval": 1.0, "count": 3, "recover": 0.8, "range": 4, "chance": 0.6, "cooldown": 10.0}
 # 충격파 고리: 몸 가운데(발 칸)에서 speed 칸/초로 radius 칸까지 퍼진다. 고리가 칸 가운데를 지나는 순간 그 칸에 한 번 판정.
 #   벽 뒤로는 넘어가지 않음 (가운데에서 보이는 칸만, 골렘 레이저와 같은 레이캐스트). 방패병이 기절·죽어도 이미 나간 고리는 끝까지
 SENTINEL_SHOCKWAVE = {"speed": 5.0, "radius": 6.0, "damage": 15, "start": 0.5, "warn_ahead": 0.2}
@@ -887,7 +887,7 @@ COLOR_SHOCKWAVE = ((120, 215, 255), (220, 245, 255))  # 충격파 고리 (바깥
 # 이펙트: 막음(방패에서 튀는 불꽃, 지금은 패링 불꽃을 씀 [임시]) / 벽 충돌(돌가루·불꽃, 흔들림) / 내려찍기(바닥 충격, 흔들림)
 SENTINEL_BLOCK_EFFECT = {**PARRY_SPARK_EFFECT, "shake": {"amplitude": 2, "duration": 0.1, "frequency": 30}}
 SENTINEL_CRASH_EFFECT = {**GOLEM_SLAM_EFFECT, "on_top": True, "shake": {"amplitude": 6, "duration": 0.3, "frequency": 22}}
-SENTINEL_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 4, "duration": 0.2, "frequency": 24}}
+SENTINEL_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 8, "duration": 0.32, "frequency": 20}}
 # 충격파 고리 그림: 반지름 r0 칸부터 step 칸마다 한 장 (ring_00.png ~), 원본 픽셀 (assets/concepts/sentinel/build_shockwave.py)
 SENTINEL_RING = {"dir": SENTINEL_IMAGE_DIR / "ring", "r0": 0.5, "step": 0.25, "frames": 23}
 # 몸 그림 (방향·동작별 가로 시트, 왼쪽은 오른쪽을 뒤집음). 그림이 없는 동작은 임시 도형.
@@ -895,23 +895,44 @@ SENTINEL_SPRITE_SIZE = 96  # 원본 프레임 크기 (정사각)
 SENTINEL_SPRITE_FOOT_MARGIN = 21  # 프레임 아래 투명 줄 (발 밑 아래)
 SENTINEL_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, 체력 막대 자리)
 # 동작(sentinel.pose 의 이름) → 시트와 구간. 구간 (진행도 시작, 끝, 첫 장, 끝 장): 그 진행도 동안 첫 장에서 끝 장으로 (거꾸로도).
-# 시트 (assets/concepts/sentinel/sheet_plan.json): idle 4, walk 8, thrust 8, crash 8, death 8, kneel 5,
-#   charge 10 (0~4 준비 · 5 돌진 자세 · 6~9 멈춤), slam 11 (0~6 방패를 머리 위로 · 7~10 내려찍음)
+# 시트 (assets/concepts/sentinel/sheet_plan.json): idle 4, walk 8, crash 8, death 8, kneel 5,
+#   thrust 13 (0~4 창을 당겨 몸을 비틂 · 5~8 내디디며 찌름(8 = 끝까지 뻗음) · 9~12 거둠),
+#   charge 15 (0~4 돌진 자세로 웅크림 · 5~10 다리를 굴러 달림 · 11~14 멈춰 섬),
+#   slam 13 (0~4 웅크려 방패 밑을 잡음 · 5~8 버겁게 들어 올림(8 = 머리 위) · 9~12 내리꽂음(12 = 찍은 자세))
+# 2026-11-21 사용자: 임팩트가 없음 → 당기기·들기는 천천히, 찌르기·내리꽂기는 순식간에, 꼭대기에서 버티며 떪
 SENTINEL_ANIMS = {
     "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
     "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 7),)},
-    "thrust": {"sheet": "thrust", "segments": ((0.0, 1.0, 0, 7),)},
-    "charge": {"sheet": "charge", "segments": ((0.0, 0.4, 0, 4), (0.4, 0.8, 5, 5), (0.8, 1.0, 6, 9))},
-    "slam_up": {"sheet": "slam", "segments": ((0.0, 0.7, 0, 6), (0.7, 1.0, 7, 10))},  # 첫 찍기 (예고)
-    # 다음 찍기까지: 찍은 자세로 잠깐 → 다시 들어 올림 → 머리 위에서 멈칫 → 찍음
-    "slam_again": {"sheet": "slam", "segments": ((0.0, 0.2, 10, 10), (0.2, 0.55, 10, 7), (0.55, 0.8, 6, 6),
-                                                 (0.8, 1.0, 7, 10))},
-    "slam_end": {"sheet": "slam", "segments": ((0.0, 1.0, 10, 10),)},
+    "thrust_in": {"sheet": "thrust", "segments": ((0.0, 0.82, 0, 4), (0.82, 1.0, 5, 7))},  # 끝 0.08초에 내지름
+    "thrust_out": {"sheet": "thrust", "segments": ((0.0, 0.35, 8, 8), (0.35, 1.0, 9, 12))},  # 뻗은 채 멈칫 → 거둠
+    "charge_in": {"sheet": "charge", "segments": ((0.0, 0.55, 0, 4), (0.55, 1.0, 4, 4))},  # 웅크려 버팀 (떪)
+    "charge_run": {"sheet": "charge", "segments": ((0.0, 1.0, 5, 10),)},
+    "charge_out": {"sheet": "charge", "segments": ((0.0, 1.0, 11, 14),)},
+    "slam_up": {"sheet": "slam", "segments": ((0.0, 0.18, 0, 4), (0.18, 0.3, 4, 4), (0.3, 0.72, 5, 8),
+                                              (0.72, 0.93, 8, 8), (0.93, 1.0, 9, 12))},
+    # 다음 찍기까지: 찍은 자세로 버팀 → 다시 버겁게 들어 올림 → 머리 위에서 떪 → 순식간에 내리꽂음
+    "slam_again": {"sheet": "slam", "segments": ((0.0, 0.2, 12, 12), (0.2, 0.6, 12, 9), (0.6, 0.92, 8, 8),
+                                                 (0.92, 1.0, 9, 12))},
+    "slam_end": {"sheet": "slam", "segments": ((0.0, 1.0, 12, 12),)},
     "crash": {"sheet": "crash", "segments": ((0.0, 1.0, 0, 7),)},  # 방패가 기울어 바닥에 떨어짐
     "regain": {"sheet": "crash", "segments": ((0.0, 1.0, 7, 0),)},  # 거꾸로: 방패를 다시 세움
     "dormant": {"sheet": "kneel", "segments": ((0.0, 1.0, 4, 4),)},  # 방패 뒤에 무릎 꿇음
     "wake": {"sheet": "kneel", "segments": ((0.0, 1.0, 4, 0),)},
     "death": {"sheet": "death", "segments": ((0.0, 1.0, 0, 7),)},
 }
+# 임팩트 연출 (원본 픽셀·초). tremble_frames: (동작 이름 앞부분, 장) 에서 좌우로 떪
+SENTINEL_IMPACT = {"lunge_time": 0.16, "lunge_px": 6.0, "squash_time": 0.18, "squash": 0.12, "tremble_px": 1.0,
+                   "tremble_frames": {("slam", 8), ("charge", 4)}, "run_cycle": 0.36,
+                   "trail_every": 0.05, "trail_life": 0.25}
+# 창끝 섬광 (찌른 순간, 방향별로 돌린 판). 자리 = 발 칸 가운데에서 (칸 x, 발 칸 바닥에서 칸 y)
+SENTINEL_THRUST_FLASH = {v: {"path": SENTINEL_IMAGE_DIR / f"thrust_flash_{v}.png", "frame_size": 48, "columns": 6,
+                             "frames": 6, "fps": 24, "on_top": True,
+                             "shake": {"amplitude": 3, "duration": 0.12, "frequency": 28}}
+                         for v in ("east", "west", "north", "south")}
+SENTINEL_THRUST_TIP = {"east": (1.3, 0.7), "west": (-1.3, 0.7), "north": (0.0, 1.6), "south": (0.0, -0.4)}
+SENTINEL_DUST_EFFECT = {"path": SENTINEL_IMAGE_DIR / "dust_puff.png", "frame_size": 32, "columns": 6, "frames": 6,
+                        "fps": 18, "shake": {"amplitude": 2, "duration": 0.06, "frequency": 30}}
+SENTINEL_SLAM_CRACK_EFFECT = {k: v for k, v in GOLEM_STOMP_EFFECT.items() if k != "shake"}  # 골렘 발 구르기 갈라짐을 작게
+SENTINEL_SLAM_CRACK_EFFECT["draw_tiles"] = 3
 SENTINEL_CRASH_ANIM_TIME = 0.6  # 초. 벽 충돌·기절 때 방패가 떨어지는 동작 (그 뒤 마지막 장 유지)
 SENTINEL_DEATH_ANIM_TIME = 1.4  # 초. 쓰러지는 동작 (그 뒤 옅어지며 사라짐)

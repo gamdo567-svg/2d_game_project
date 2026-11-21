@@ -24,6 +24,7 @@ DL = os.path.join(HERE, 'pixellab', 'dl')
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'images', 'sentinel'))
 SIZE = 96
 VIEWS = ('south', 'east', 'north')
+FOOT_ROW = 75  # 발 밑 줄 (config.SENTINEL_SPRITE_FOOT_MARGIN = 96 - 75 - 0)
 PLAN = json.load(open(os.path.join(HERE, 'sheet_plan.json'), encoding='utf-8'))
 
 
@@ -110,6 +111,9 @@ def main():
     for name, spec in PLAN.items():
         for view in VIEWS:
             frames = pick(spec, view)
+            if name == 'slam':  # 내리꽂는 장 발밑에 PixelLab 이 남긴 얼룩 (먼지는 게임 이펙트가 그림) 지움
+                for im in frames:
+                    im.paste((0, 0, 0, 0), (0, FOOT_ROW + 2, SIZE, SIZE))
             counts[name] = len(frames)
             save_sheet(frames, os.path.join(OUT, f'{name}_{view}.png'))
             save_sheet([silhouette(f, (8, 8, 14)) for f in frames], os.path.join(OUT, f'{name}_{view}_black.png'))

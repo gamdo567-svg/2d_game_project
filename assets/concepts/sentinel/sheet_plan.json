@@ -1,10 +1,133 @@
 {
-  "idle": [["anim", "Idle", "idle", null]],
-  "walk": [["anim", "Idle", "walk", null]],
-  "thrust": [["anim", "Idle", "thrust", null]],
-  "charge": [["anim", "Idle", "charge_in_{view}", null], ["rot", "Shield_Charge"], ["anim", "Idle", "charge_in_{view}", [3, 2, 1, 0]]],
-  "slam": [["anim", "Idle", "raise_{view}", null], ["anim", "Idle", "smash_{view}", [1, 2, 3, 4]]],
-  "crash": [["anim", "Idle", "crash", null]],
-  "kneel": [["anim", "Idle", "kneel", [0, 1, 2, 3, 4]]],
-  "death": [["anim", "Idle", "death", null]]
+  "idle": [
+    [
+      "anim",
+      "Idle",
+      "idle",
+      null
+    ]
+  ],
+  "walk": [
+    [
+      "anim",
+      "Idle",
+      "walk",
+      null
+    ]
+  ],
+  "thrust": [
+    [
+      "anim",
+      "Idle",
+      "coil_{view}",
+      null
+    ],
+    [
+      "anim",
+      "Idle",
+      "lunge_{view}",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    [
+      "anim",
+      "Idle",
+      "unlunge_{view}",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  ],
+  "charge": [
+    [
+      "anim",
+      "Idle",
+      "charge_in_{view}",
+      null
+    ],
+    [
+      "anim",
+      "Shield_Charge",
+      "charge_run",
+      null
+    ],
+    [
+      "anim",
+      "Idle",
+      "charge_in_{view}",
+      [
+        3,
+        2,
+        1,
+        0
+      ]
+    ]
+  ],
+  "slam": [
+    [
+      "anim",
+      "Idle",
+      "squat_{view}",
+      null
+    ],
+    [
+      "anim",
+      "Idle",
+      "heave_{view}",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ],
+    [
+      "anim",
+      "Idle",
+      "smash_{view}",
+      [
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  ],
+  "crash": [
+    [
+      "anim",
+      "Idle",
+      "crash",
+      null
+    ]
+  ],
+  "kneel": [
+    [
+      "anim",
+      "Idle",
+      "kneel",
+      [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    ]
+  ],
+  "death": [
+    [
+      "anim",
+      "Idle",
+      "death",
+      null
+    ]
+  ]
 }
