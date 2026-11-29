@@ -1,18 +1,19 @@
 """도끼 함정 날의 입체 그림 (2026-11-30 사용자: 날이 입체감이 없음, 우리 게임은 2.5D).
 
-세운 양날 도끼 머리(위·아래가 날, 가운데 잘록한 목)를 두께가 있는 쐐기(가운데 T 픽셀 → 날끝 0)로 만들어,
-세로축으로 PSI 만큼 돌리고(날을 앞뒤로 향하게 세우되 면이 조금 보이게), 진자 흔들림 각 PHI 만큼 앞뒤로 기울인 뒤,
-게임 카메라처럼 ALPHA 만큼 내려다본 모습을 픽셀마다 계산해 그린다 (정사영, 깊이 버퍼, 왼쪽 위 빛, 색은 PixelLab 날·자루 색 단계).
-허브는 날을 꿰뚫는 짧은 축, 위로는 자루 끝이 이어짐. build_traps.py 가 흔들림 각마다 한 장씩 시트로 만든다.
+세운 양날 도끼 머리(라브리스: 위·아래가 초승달 날, 옆은 깊게 오목, 양 끝 뿔)를 두께가 있는 쐐기(가운데 T 픽셀 → 날끝 0)로 만들어
+세로축으로 PSI 만큼 돌린 모습을 픽셀마다 계산해 그린다 (정사영, 깊이 버퍼, 왼쪽 위 빛, 색은 PixelLab 날·자루 색 단계).
+가운데는 자루가 세로로 꿰뚫는 쇠통(눈), 위로 자루 끝이 이어짐.
+2026-11-30 사용자: 회전 각도·모양이 이상함 → 매달린 채 똑바로 서 보이게 카메라 기울기·흔들림 기울기는 0 (비틀려 보여서), 각도는 B 40°.
+(PHI·ALPHA 인자는 남겨 둠.)
 """
 import math
 from PIL import Image
 OUTL=(36,28,44); RAMP=[(44,41,63),(53,48,82),(61,61,88),(75,76,103),(99,91,123),(121,115,141),(142,137,165),(183,177,213),(218,216,222),(240,238,246)]
 RODR=[(13,6,9),(40,20,38),(66,36,65),(100,50,74),(130,96,87),(195,149,124)]
-W,HH,NECK=16,15,3.6
+W,HH,NECK=17,16,3.2
 T,D=6.0,6.5
-def edge(x): return HH-7.0*(x/W)**2
-def width(ay): return NECK+(W-NECK)*min(1.0,ay/(HH-6.5))**2.0
+def edge(x): return HH-9.0*(x/W)**2
+def width(ay): return NECK+(W-NECK)*min(1.0,ay/(HH-9.0))**2.8
 def thick(x,y):
     if abs(x)>width(abs(y))+0.3: return None
     d=edge(x)-abs(y)
@@ -55,21 +56,19 @@ def render(psi_deg=65,phi_deg=0,alpha_deg=30,size=(44,48),hub=(22,24)):
                 n=8
                 for q in range(n+1):
                     put((x,y,-t/2+t*q/n),(math.copysign(1,x),0,0),'b')
-    # 허브: 날을 꿰뚫는 짧은 축 (로컬 z 방향 원기둥) + 마구리
-    R,HL=3.4,4.6
-    for q in range(200):
-        a=2*math.pi*q/200
-        for zz in range(0,int(2*HL/0.1)+1):
-            z=-HL+zz*0.1
-            put((R*math.cos(a),R*math.sin(a),z),(math.cos(a),math.sin(a),0),'r')
-    for rr in range(0,35):
-        r=rr*0.1
-        for q in range(200):
-            a=2*math.pi*q/200
-            for sgn in (1,-1):
-                put((r*math.cos(a),r*math.sin(a),sgn*HL),(0,0,sgn),'r', 1 if r>R-0.9 else 0)
-    # 자루 끝 (로컬 y 위로)
-    y=R*0.5
+    # 눈(자루가 세로로 꿰뚫는 쇠통) + 위로 자루
+    R,EH=4.6,5.0
+    for q in range(160):
+        a=2*math.pi*q/160
+        y=-EH
+        while y<=EH:
+            put((R*math.cos(a),y,R*math.sin(a)),(math.cos(a),0,math.sin(a)),'r', 1 if abs(abs(y)-EH)<0.8 else 0)
+            y+=0.1
+        for rr in range(0,36):
+            r=rr*0.1
+            put((r*math.cos(a),EH,r*math.sin(a)),(0,1,0),'r',1)
+            put((r*math.cos(a),-EH,r*math.sin(a)),(0,-1,0),'r')
+    y=EH
     while y<HH+6:
         for q in range(80):
             a=2*math.pi*q/80

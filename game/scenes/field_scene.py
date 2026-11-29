@@ -384,7 +384,7 @@ class FieldScene:
         k = 1.0 - config.TRAP_AXE_PERSPECTIVE * swing / reach
         _, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
         hub_y = row_y + (swing + height) * tile
-        n = config.TRAP_AXE_BLADE_FRAMES
+        n = config.TRAP_AXE_BLADE_FRAMES  # 여러 장이면 흔들림 기울기 (지금은 1장)
         tilt = max(-1.0, min(1.0, -swing / reach))  # 위(안쪽)로 가면 날 아래가 멀어짐
         frame = round((tilt + 1.0) / 2.0 * (n - 1))
         return hub_y, k, frame
@@ -398,8 +398,8 @@ class FieldScene:
                                    opacity=opacity)
 
     def _draw_axe(self, renderer, axe) -> None:
-        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게, 위아래가 날): 날은 입체로 계산한 그림을 흔들림 각에 맞춰
-        고르고 (2026-11-30 사용자: 2.5D 입체감), (행 + 높이) 자리에 가까울수록 크게, 자루는 천장의 축에서 날까지 늘였다 줄임
+        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게, 위아래가 날): 날은 입체로 계산한 양날 도끼
+        (2026-11-30 사용자: 2.5D 입체감, 똑바로 서서 세로축 40°), (행 + 높이) 자리에 가까울수록 크게, 자루는 천장의 축에서 날까지 늘였다 줄임
         (아래로 오면 길게, 안쪽으로 가면 짧게 접힘). 빠르게 지나가는 동안 지나온 자리에 잔상."""
         w, _ = config.TRAP_AXE_SPRITE
         s, tile = config.RENDER_SCALE, self.grid.tile_size

@@ -5,8 +5,9 @@
   0 들어감 · 1 끝이 삐죽 (2픽셀) · 2 반쯤 (6픽셀) · 3 다 솟음 (12픽셀). 뒷줄 가시부터 그려 앞줄이 앞에 보이게.
 - axe.png (64×113): 자루·축 고리·쇠테만. PixelLab 진자 도끼(pixellab/axe_34.png, 맨 위 천장 판 0~5줄과 옛 날은 지움 —
   게임이 자루를 늘이고 줄여 원근을 그림).
-- axe_blade.png (44×48 × 9): 날. axe_3d.py 가 세운 양날 도끼 머리(위·아래가 날)를 입체로 계산해 흔들림 각마다 그림
-  (2026-11-29 사용자: 날이 위아래로 날카롭게 / 2026-11-30: 세워 줘, 입체감이 없음 — 2.5D). 허브가 프레임 (22, 24).
+- axe_blade.png (44×48): 날. axe_3d.py 가 세운 양날 도끼 머리(위·아래가 초승달 날)를 입체로 계산해 세로축 40° 돌린 모습
+  (2026-11-29 사용자: 날이 위아래로 날카롭게 / 2026-11-30: 입체감이 없음 — 2.5D, 각도·모양이 이상함 → 라브리스 모양·B 40°·기울기 없음).
+  허브가 프레임 (22, 24).
   PixelLab 으로 5번 그려 봤으나 창끝·삽·닻 모양만 나와서 직접 계산함.
 실행: python assets/concepts/traps/build_traps.py
 """
@@ -28,8 +29,8 @@ MID = (112, 114, 128, 255)
 LIGHT = (176, 180, 194, 255)
 TIP = (236, 238, 246, 255)
 AXE_ROD_ROWS = 113  # axe.png 는 자루만 (config.TRAP_AXE_ROD_ROWS 와 같게)
-AXE_FRAMES, AXE_MAX_TILT = 9, 22.0  # 흔들림 각 -22° ~ +22° (+ = 날 아래가 보는 쪽으로; 실제 진자 각보다 줄여 날이 너무 눕지 않게), config 와 같게
-AXE_YAW, AXE_CAMERA = 55, 20  # 세로축 돌림, 내려다보는 각
+AXE_FRAMES, AXE_MAX_TILT = 1, 0.0  # 흔들림 기울기 없음 (2026-11-30 사용자 결정: 비틀려 보여서), config 와 같게
+AXE_YAW, AXE_CAMERA = 40, 0  # 세로축 돌림 (사용자 결정 B 40°), 내려다보는 각 (0: 똑바로 서 보이게)
 AXE_FRAME, AXE_HUB = (44, 48), (22, 24)
 
 
@@ -73,7 +74,7 @@ def main():
     fw, fh = AXE_FRAME
     blade = Image.new('RGBA', (fw * AXE_FRAMES, fh), (0, 0, 0, 0))
     for i in range(AXE_FRAMES):
-        tilt = -AXE_MAX_TILT + 2 * AXE_MAX_TILT * i / (AXE_FRAMES - 1)
+        tilt = -AXE_MAX_TILT + 2 * AXE_MAX_TILT * i / max(1, AXE_FRAMES - 1)
         blade.alpha_composite(axe_3d.render(AXE_YAW, tilt, AXE_CAMERA, AXE_FRAME, AXE_HUB), (fw * i, 0))
     blade.save(os.path.join(OUT, 'axe_blade.png'))
     print('traps ->', OUT)
