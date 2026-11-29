@@ -4,8 +4,8 @@
   구멍마다 쇠가시를 계산으로 세운다 (PixelLab 이 그린 '솟은 가시'는 판에 납작하게 붙어 솟는 느낌이 없어서).
   0 들어감 · 1 끝이 삐죽 (2픽셀) · 2 반쯤 (6픽셀) · 3 다 솟음 (12픽셀). 뒷줄 가시부터 그려 앞줄이 앞에 보이게.
 - axe.png (64×160): 자루·축 고리·쇠테는 PixelLab 진자 도끼(pixellab/axe_34.png, 맨 위 천장 판 0~5줄은 지움 — 게임이 자루를
-  늘이고 줄여 원근을 그림). 날은 같은 색으로 계산해 그린 **세운 양날 도끼 머리**: 날이 위·아래를 향한 넓은 호(양 끝 뿔),
-  가운데는 잘록한 목과 둥근 쇠 허브 (2026-11-29 사용자: 날이 양옆이 아니라 위아래로 날카롭게 — 위아래로 흔들리므로).
+  늘이고 줄여 원근을 그림). 날은 같은 색으로 직접 그린 **세운 양날 도끼 머리를 세로축으로 90° 돌린 모습**(날을 옆에서 봄):
+  위·아래로 뾰족한 방추형 날 + 가운데 가로 쇠테 (2026-11-29 사용자: 날이 위아래로 날카롭게, 2026-11-30: 날이 누워 있음 → 세워 줘).
   PixelLab 으로 5번 그려 봤으나 창끝·삽·닻 모양만 나와서 직접 그림.
 실행: python assets/concepts/traps/build_traps.py
 """
@@ -30,7 +30,7 @@ TIP = (236, 238, 246, 255)
 B_OUT, B_DK, B_MD, B_M2 = (44, 33, 54), (53, 48, 82), (75, 76, 103), (99, 91, 123)
 B_LT, B_L2, B_ED, B_GL = (121, 115, 141), (142, 137, 165), (183, 177, 213), (218, 216, 222)
 ROD = ((13, 6, 9), (66, 36, 65), (100, 50, 74), (130, 96, 87))
-AXE_HALF_W, AXE_HALF_H, AXE_NECK = 18, 15, 4.0
+AXE_EDGE_HALF_H, AXE_EDGE_HALF_W, AXE_EDGE_FLAT = 16, 5, 5  # 반높이, 가운데 반폭, 반폭 그대로인 가운데 줄 수
 AXE_BLADE_TOP = 113  # config.TRAP_AXE_BLADE_TOP 과 같게
 
 
@@ -51,59 +51,51 @@ def spike(px, x, base_y, h):
 
 
 def axe_head() -> Image.Image:
-    """세운 양날 도끼 머리: 위·아래 날은 볼록한 호(양 끝 뿔), 가운데는 잘록한 목 + 자루 끝 + 둥근 허브."""
-    w, hh = AXE_HALF_W, AXE_HALF_H
-    cx, cy = w + 1, hh + 1
-    img = Image.new('RGBA', (2 * w + 3, 2 * hh + 3), (0, 0, 0, 0))
-    px = img.load()
+    """세운 양날 도끼 머리를 세로축으로 90° 돌린 모습 (날을 옆에서 봄, 2026-11-30 사용자: 날이 누워 있음 → 세워 줘):
+    위·아래로 뾰족한 방추형 날 (왼쪽은 빛, 오른쪽은 그늘, 왼쪽 날 선·날끝 반짝임), 가운데 가로 쇠테(허브),
+    위로는 자루 끝이 허브까지 이어짐."""
+    hh, half, flat = AXE_EDGE_HALF_H, AXE_EDGE_HALF_W, AXE_EDGE_FLAT
 
-    def edge(x):  # 날 끝까지의 세로 거리
-        return hh - 7.5 * (x / w) ** 2
+    def half_w(ay):
+        return half if ay <= flat else half * (hh - ay) / (hh - flat)
 
-    def width(ay):  # 그 높이의 반폭
-        return AXE_NECK + (w - AXE_NECK) * min(1.0, ay / (hh - 7.0)) ** 2.0
-
-    def inside(x, y):
-        return abs(y) <= edge(x) + 0.01 and abs(x) <= width(abs(y)) + 0.4
-
+    cx, cy = half + 2, hh + 1
+    img = Image.new('RGBA', (2 * half + 5, 2 * hh + 3), (0, 0, 0, 0))
+    p = img.load()
     for y in range(-hh, hh + 1):
-        for x in range(-w, w + 1):
-            if not inside(x, y):
-                continue
-            up = y < 0
-            d = edge(x) - abs(y)
-            if d < 0.8:
+        w = half_w(abs(y))
+        n = round(w)
+        if w < 0.35:
+            continue
+        for x in range(-n, n + 1):
+            if abs(x) == n:
                 c = B_OUT
-            elif d < 1.8:
-                c = B_GL if up else B_ED
-            elif d < 3.0:
-                c = B_ED if up else B_L2
-            elif d < 4.2:
-                c = B_L2 if up else B_LT
             else:
-                c = (B_LT if x < 0 else B_M2) if up else (B_M2 if x < 0 else B_MD)
-            if d >= 0.8 and not (inside(x - 1, y) and inside(x + 1, y)):
-                c = B_OUT  # 옆 테두리
-            if d >= 4.2 and abs(y) <= 1:
-                c = B_DK  # 등줄
-            px[x + cx, y + cy] = c + (255,)
-    for x in range(-w, w + 1):
-        for s in (-1, 1):
-            y = round(s * edge(x))
-            if inside(x, y):
-                px[x + cx, y + cy] = B_OUT + (255,)
-    for x in range(-13, -4):  # 위 날 반짝임
-        px[x + cx, round(-edge(x)) + 1 + cy] = (240, 238, 246, 255)
-    for y in range(0, cy + 1):  # 자루 끝
-        for i, dx in enumerate((-2, -1, 0, 1)):
-            px[cx + dx, y] = (ROD[0], ROD[3], ROD[2], ROD[1])[i] + (255,)
-    for y in range(-4, 5):  # 둥근 허브
-        for x in range(-4, 5):
-            r = (x * x + y * y) ** 0.5
-            if r <= 4.3:
-                c = ROD[0] if r > 3.4 else ROD[3] if x + y < -1 else ROD[2] if r < 2 else ROD[1]
-                px[cx + x, cy + y] = c + (255,)
-    px[cx - 1, cy - 1] = (195, 149, 124, 255)
+                f = (x + n) / (2 * n)  # 0 왼쪽(빛) → 1 오른쪽(그늘)
+                c = B_ED if f < 0.25 else B_L2 if f < 0.45 else B_LT if f < 0.6 else B_M2 if f < 0.8 else B_MD
+                if x == -n + 1:
+                    c = B_GL  # 왼쪽 날 선
+            p[cx + x, cy + y] = c + (255,)
+        if n == 0:
+            p[cx, cy + y] = B_OUT + (255,)
+    for y in (-hh + 1, -hh + 2, -hh + 3, hh - 3, hh - 2, hh - 1):  # 날끝 반짝임
+        if half_w(abs(y)) >= 0.6:
+            p[cx, cy + y] = (240, 238, 246, 255)
+    for y in (-hh + 4, hh - 4):
+        p[cx - 1, cy + y] = B_GL + (255,)
+    for y in range(-hh - 1, -hh + 5):  # 자루 끝
+        p[cx - 2, cy + y] = ROD[0] + (255,)
+        p[cx - 1, cy + y] = ROD[3] + (255,)
+        p[cx, cy + y] = ROD[1] + (255,)
+        p[cx + 1, cy + y] = ROD[0] + (255,)
+    for y in range(-2, 3):  # 허브 (가로 쇠테)
+        for x in range(-half - 1, half + 2):
+            if abs(y) == 2 or abs(x) == half + 1:
+                c = ROD[0]
+            else:
+                c = ROD[3] if y == -1 and x < 0 else ROD[2] if y <= 0 else ROD[1]
+            p[cx + x, cy + y] = c + (255,)
+    p[cx - half + 1, cy - 1] = (195, 149, 124, 255)
     return img.crop(img.getbbox())
 
 
@@ -125,7 +117,7 @@ def main():
     axe = Image.new('RGBA', base.size, (0, 0, 0, 0))
     axe.alpha_composite(base.crop((0, 6, base.width, 116)), (0, 6))  # 천장 판(0~5줄)과 옛 날은 뺌
     head = axe_head()
-    axe.alpha_composite(head, (round(base.width / 2 - head.width / 2), AXE_BLADE_TOP))
+    axe.alpha_composite(head, (round(31.5 - head.width / 2), AXE_BLADE_TOP))  # 자루(30~33열) 가운데
     axe.save(os.path.join(OUT, 'axe.png'))
     print('traps ->', OUT)
 
