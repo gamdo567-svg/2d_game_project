@@ -940,3 +940,18 @@ SENTINEL_SLAM_CRACK_EFFECT = {k: v for k, v in GOLEM_STOMP_EFFECT.items() if k !
 SENTINEL_SLAM_CRACK_EFFECT["draw_tiles"] = 3
 SENTINEL_CRASH_ANIM_TIME = 0.6  # 초. 벽 충돌·기절 때 방패가 떨어지는 동작 (그 뒤 마지막 장 유지)
 SENTINEL_DEATH_ANIM_TIME = 1.4  # 초. 쓰러지는 동작 (그 뒤 옅어지며 사라짐)
+
+# ---------------------------------------------------------------------------
+# 함정 (2026-11-29 사용자 결정, 수치는 [시험용 임시값]). game/combat/traps.py. 주인공만 맞고 몬스터는 안 맞음.
+# 가시 함정 (맵 글자 `^`, 바닥 1칸): 쉼 → 예고(끝이 삐죽, 덜컹) → 솟음 → 들어감을 반복. 솟아 있는 동안 그 칸에 있으면 맞음
+#   (한 번 솟을 때 한 번). 점프(공중)·회피 무적으로 피함. 이웃한 가시는 offset 만큼 박자를 어긋나게 (칸 (열+행) 짝홀).
+TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15, "offset": 1.5}
+# 도끼 함정 (맵 글자 `A` = 축 칸): 천장에 매달린 진자 도끼가 축 칸을 가운데로 가로 (2 × reach + 1)칸을 왕복 (period 초에 한 번).
+#   날이 지나는 칸에 있으면 맞고 날이 가는 쪽으로 knock 칸 밀려남 (날이 그 칸을 지나는 동안 한 번). 회피 무적으로만 피함 (점프로는 못 넘음).
+TRAP_AXE = {"period": 2.0, "reach": 1, "damage": 20, "knock": 1, "knock_time": 0.15}
+TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
+TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
+TRAP_AXE_SPRITE = (48, 128)  # 도끼 그림 (원본, 위 가운데가 축 고리)
+TRAP_AXE_BLADE_Y = 110  # 그림 위에서 날 가운데까지 (원본 픽셀)
+TRAP_AXE_BLADE_LENGTH = TRAP_AXE_BLADE_Y * RENDER_SCALE / RENDER_TILE_SIZE  # 칸. 축(천장 고리)에서 날까지 화면 길이 (매달린 길이)
+

@@ -10,6 +10,7 @@
   일자 거미줄에 맞으면 묶인다. 골렘·거미를 합쳐 monsters 로 다룬다 (어그로는 한 번에 한 마리).
 - 맵의 `H` 칸에 무너진 방패병(1×2)을 둔다 (2026-11-21). 정면에서 친 공격은 방패가 막고 (blocks), 방패 돌진에 맞으면
   돌진 길의 옆으로 튕겨 나간다 (_knock_aside, 벽·몬스터를 넘지 않음). 내려찍기 충격파는 점프로만 넘는다.
+- 맵의 `^` 가시 함정, `A` 도끼 함정 (2026-11-29). 함정은 주인공만 친다 (game/combat/traps.py).
 - 맵이 화면보다 크므로 카메라가 주인공을 따라간다. 카메라 위치는 grid 의 원점(origin)으로 반영한다.
 
 이 모듈은 pico2d 를 import 하지 않는다. 그리기는 전달받은 renderer 로만 한다.
@@ -25,6 +26,7 @@ from game.input.input_state import InputState
 from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
+from game.combat.traps import AxeTrap, SpikeTrap
 from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
@@ -72,6 +74,9 @@ class FieldScene:
         self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
         self.sentinels = [Sentinel(col, row, self.tile_map.is_wall, dormant=True)
                           for col, row in self.tile_map.sentinels]
+        spike = config.TRAP_SPIKE
+        self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
+        self.axes = [AxeTrap(c, r) for c, r in self.tile_map.axes]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -175,6 +180,7 @@ class FieldScene:
                     point = parry_spark_point(self.player.col, self.player.row, self.player.facing)
                     self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, *point)])
             self._start_effects(golem.effects)
+        self._update_traps(dt)
         if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
                             not self.player.is_invincible):
             self.player.snare.root()  # 일자 거미줄에 맞음: 묶임 (회피하면 풀림)
@@ -212,7 +218,22 @@ class FieldScene:
             self.player.knockback_to(c, r)
             return
 
-    def _knock_aside(self, attack) -> None:
+    def _update_traps(self, dt: float) -> None:
+        """함정을 돌리고, 주인공이 위험한 칸에 있으면 친다 (점프·회피 판정은 Player.receive_attack)."""
+        tile = (self.player.col, self.player.row)
+        for spike in self.spikes:
+            spike.update(dt)
+            attack = spike.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                spike.has_hit = True
+        for axe in self.axes:
+            axe.update(dt, tile)
+            attack = axe.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                axe.on_hit()
+                self._knock_aside(attack, config.TRAP_AXE["knock_time"])  # 날이 가는 쪽으로 밀려남
+
+    def _knock_aside(self, attack, knock_time: float | None = None) -> None:
         """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 돌진 범위(가로 3칸) 안에 떨어지면
         밖으로 나갈 때까지 더 민다. 벽·몬스터·허수아비는 넘지 않는다. 그쪽으로는 범위 밖에 못 나가면 반대쪽,
         둘 다 막혀 있으면 피해만 받는다 (방패병은 멈춤)."""
@@ -228,7 +249,7 @@ class FieldScene:
                 c, r = nc, nr
                 moved += 1
             if (c, r) != (c0, r0) and (c, r) not in attack.tiles:
-                self.player.knockback_to(c, r, config.SENTINEL_CHARGE["knock_time"])
+                self.player.knockback_to(c, r, knock_time or config.SENTINEL_CHARGE["knock_time"])
                 return
 
     def _start_effects(self, effects: list[SpriteEffect]) -> None:
@@ -303,6 +324,10 @@ class FieldScene:
         self._draw_torches(renderer)
 
         self._draw_webs(renderer)  # 바닥 거미줄
+        for spike in self.spikes:  # 바닥 가시 함정 (솟은 가시는 인물과 함께 정렬해 다시 그림)
+            self._draw_spike(renderer, spike, base_only=True)
+        for axe in self.axes:  # 도끼 날 그림자 (바닥)
+            self._draw_axe_shadow(renderer, axe)
         for monster in self.monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저
@@ -312,6 +337,8 @@ class FieldScene:
         actors = [(dummy.row, dummy.draw) for dummy in self.dummies]
         actors += [(m.visual_position[1], m.draw) for m in self.monsters]
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
+        actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in self.spikes if s.frame > 0]
+        actors += [(a.row - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in self.axes]
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
             actors += [(row + 0.5, lambda r, g, row=row: self._draw_walltop_band(r, row))
@@ -328,6 +355,36 @@ class FieldScene:
                 self._draw_effect(renderer, effect)
 
         self._draw_hud(renderer)
+
+    def _draw_spike(self, renderer, spike, base_only: bool = False) -> None:
+        """가시 함정: 칸 바닥 가운데에 그 단계 그림 (base_only 면 들어간 판만, 바닥 층)."""
+        w, h = config.TRAP_SPIKE_SPRITE
+        s = config.RENDER_SCALE
+        frame = 0 if base_only else spike.frame
+        x, _ = self.grid.tile_to_pixel(spike.col, spike.row)
+        bottom = self.grid.origin_y + spike.row * self.grid.tile_size
+        renderer.draw_sprite_frame(str(config.TRAP_IMAGE_DIR / "spike.png"), frame, w, h, x, bottom, w * s, h * s)
+
+    def _axe_pivot(self, axe) -> tuple[float, float]:
+        x, y = self.grid.tile_to_pixel(axe.col, axe.row)
+        return x, y + config.TRAP_AXE_BLADE_LENGTH * self.grid.tile_size
+
+    def _draw_axe_shadow(self, renderer, axe) -> None:
+        """날이 지나는 줄의 바닥에 날 그림자 (지금 날 자리) — 타이밍이 읽히게."""
+        tile = self.grid.tile_size
+        x, y = self.grid.tile_to_pixel(axe.col + axe.swing, axe.row)
+        renderer.fill_shade(x - tile * 0.35, y - tile * 0.3, x + tile * 0.35, y - tile * 0.12, 0.45)
+
+    def _draw_axe(self, renderer, axe) -> None:
+        """진자 도끼: 위 가운데 축 고리를 중심으로 돌린 그림. 날 끝이 날이 지나는 줄 가운데에 오게."""
+        import math
+        w, h = config.TRAP_AXE_SPRITE
+        s = config.RENDER_SCALE
+        px, py = self._axe_pivot(axe)
+        length = h * s / 2  # 축에서 그림 가운데까지
+        ang = axe.angle
+        cx, cy = px + math.sin(ang) * length, py - math.cos(ang) * length
+        renderer.draw_image_rotated(str(config.TRAP_IMAGE_DIR / "axe.png"), cx, cy, w * s, h * s, math.degrees(ang))
 
     def _draw_webs(self, renderer) -> None:
         """바닥 거미줄: 넓은 거미줄은 칸들 가운데에 한 장(칸 수에 맞춤), 일자 거미줄 자리는 칸마다 가닥. 끝 1초 동안 옅어짐."""

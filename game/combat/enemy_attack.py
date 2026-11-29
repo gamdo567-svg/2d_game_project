@@ -28,3 +28,5 @@ class EnemyAttack:
     knockback: int = 0
     # 옆으로 튕겨 냄 (2026-11-21 방패병 돌진): (0, 0) 이 아니면 knockback 칸만큼 이 방향(막히면 반대쪽)으로. 돌진 길 밖으로
     side_push: tuple[int, int] = (0, 0)
+    # 퍼펙트 회피가 되는 공격인지 (2026-11-29 함정: 매 프레임 판정하는 함정은 퍼펙트 회피를 주지 않음)
+    perfect_dodgeable: bool = True

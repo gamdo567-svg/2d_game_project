@@ -477,7 +477,7 @@ class Player:
 
     def _check_perfect_dodge(self, attack: EnemyAttack) -> bool:
         """퍼펙트 회피였으면 True (골렘 레이저 스택에서도 씀)."""
-        yellow = not attack.parryable and attack.dodgeable
+        yellow = not attack.parryable and attack.dodgeable and attack.perfect_dodgeable
         if (yellow and self._dodge_start_tile in attack.tiles
                 and self._since_dodge <= config.PLAYER_PERFECT_DODGE_WINDOW):
             self._since_dodge = float("inf")

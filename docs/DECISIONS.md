@@ -1334,3 +1334,16 @@
   주인공이 윗줄로 가면 히트박스가 한 줄 올라갔음. 돌진은 몸 칸만 판정해 옆을 보면 2줄·위아래를 보면 1줄이던 것을 발 칸 줄 ±1 (`charge_front`)
   로 3칸 대칭. 옆 튕김은 범위 밖까지 (`_knock_aside`), 돌진 준비 0.5초, 찌르기 앞 3칸.
 
+## D-062 함정 (2026-11-29)
+
+- 사용자 결정: 가시는 점프·회피 둘 다로 피함, 도끼는 가로 3칸·회피로만 피함, 주인공만 맞음. 나머지 수치는 Claude 제안 (PRE-PRD 2.4 [제안]).
+- 구조: `game/combat/traps.py` (`SpikeTrap`·`AxeTrap`, 순수 로직). 장면이 맵 글자 `^`·`A` 로 만들고 `_update_traps` 에서 주인공에게만
+  `EnemyAttack` 을 넘김 → 점프·회피 판정은 기존 `Player.receive_attack` 그대로 (가시 jumpable+dodgeable, 도끼 dodgeable 만).
+  함정은 매 프레임 공격을 내므로 `EnemyAttack.perfect_dodgeable=False` 를 새로 두어 퍼펙트 회피(회피 대기 없앰)를 주지 않음.
+  한 번 솟을 때·날이 그 칸을 지나는 동안 한 번만 맞음 (`has_hit` / `hit_tile`). 도끼 밀어내기는 방패 돌진의 `_knock_aside` 를 씀.
+- 도끼 날 자리는 판정 기준 `swing = reach × sin(2πt / period)` 칸, 그림은 축에서 날까지 길이(`TRAP_AXE_BLADE_LENGTH`)로 각을 거꾸로 구해
+  화면의 날이 판정 칸과 맞게 돌림.
+- 그림: 도끼는 PixelLab `create_map_object`(48×128, 투명). 가시 판은 PixelLab 1방향 오브젝트 후보 64개 중 44번(어두운 철판, 구멍 9개).
+  PixelLab 의 '가시가 솟은' 상태는 가시가 판에 납작하게 붙어 솟는 느낌이 없어, 구멍마다 쇠가시를 계산으로 세움
+  (`assets/concepts/traps/build_traps.py`, 0·2·6·12픽셀). 바닥 무늬를 넣은 스타일 맞춤 생성은 함정을 그리지 않아 버림.
+
