@@ -76,7 +76,7 @@ class FieldScene:
                           for col, row in self.tile_map.sentinels]
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
-        self.axes = [AxeTrap(c, r) for c, r in self.tile_map.axes]
+        self.axes = [AxeTrap(c, r, is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -338,7 +338,7 @@ class FieldScene:
         actors += [(m.visual_position[1], m.draw) for m in self.monsters]
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
         actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in self.spikes if s.frame > 0]
-        actors += [(a.row - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in self.axes]
+        actors += [(a.row + a.swing - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in self.axes]
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
             actors += [(row + 0.5, lambda r, g, row=row: self._draw_walltop_band(r, row))
@@ -365,26 +365,32 @@ class FieldScene:
         bottom = self.grid.origin_y + spike.row * self.grid.tile_size
         renderer.draw_sprite_frame(str(config.TRAP_IMAGE_DIR / "spike.png"), frame, w, h, x, bottom, w * s, h * s)
 
-    def _axe_pivot(self, axe) -> tuple[float, float]:
-        x, y = self.grid.tile_to_pixel(axe.col, axe.row)
-        return x, y + config.TRAP_AXE_BLADE_LENGTH * self.grid.tile_size
-
     def _draw_axe_shadow(self, renderer, axe) -> None:
-        """날이 지나는 줄의 바닥에 날 그림자 (지금 날 자리) — 타이밍이 읽히게."""
+        """날이 지나는 세로줄의 바닥에 날 그림자 (지금 날 자리) — 날이 바닥에 가까울수록 짙고 작게, 타이밍이 읽히게."""
         tile = self.grid.tile_size
-        x, y = self.grid.tile_to_pixel(axe.col + axe.swing, axe.row)
-        renderer.fill_shade(x - tile * 0.35, y - tile * 0.3, x + tile * 0.35, y - tile * 0.12, 0.45)
+        x, y = self.grid.tile_to_pixel(axe.col, axe.row + axe.swing)
+        k = axe.depth_scale
+        alpha = 0.5 / (1.0 + axe.blade_height)
+        renderer.fill_shade(x - tile * 0.4 * k, y - tile * 0.32, x + tile * 0.4 * k, y - tile * 0.12, alpha)
 
     def _draw_axe(self, renderer, axe) -> None:
-        """진자 도끼: 위 가운데 축 고리를 중심으로 돌린 그림. 날 끝이 날이 지나는 줄 가운데에 오게."""
-        import math
+        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게): 날은 (행 + 높이) 자리에 가까울수록 크게,
+        자루는 천장의 축에서 날 위까지 늘였다 줄인 그림 (아래로 오면 길게, 안쪽으로 가면 짧게 접힘)."""
         w, h = config.TRAP_AXE_SPRITE
-        s = config.RENDER_SCALE
-        px, py = self._axe_pivot(axe)
-        length = h * s / 2  # 축에서 그림 가운데까지
-        ang = axe.angle
-        cx, cy = px + math.sin(ang) * length, py - math.cos(ang) * length
-        renderer.draw_image_rotated(str(config.TRAP_IMAGE_DIR / "axe.png"), cx, cy, w * s, h * s, math.degrees(ang))
+        s, tile = config.RENDER_SCALE, self.grid.tile_size
+        k = axe.depth_scale
+        path = str(config.TRAP_IMAGE_DIR / "axe.png")
+        x, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
+        pivot_y = row_y + (config.TRAP_AXE_LENGTH + config.TRAP_AXE_SWEEP_HEIGHT) * tile
+        blade_y = row_y + (axe.swing + axe.blade_height) * tile  # 날 가운데 (화면)
+        top = config.TRAP_AXE_BLADE_TOP
+        blade_h = h - top
+        blade_center_from_top = config.TRAP_AXE_BLADE_Y - top  # 날 조각 위에서 날 가운데까지
+        blade_top_y = blade_y + blade_center_from_top * s * k  # 날 조각 위 끝 (화면)
+        rod_len = max(1.0, pivot_y - blade_top_y)
+        renderer.draw_image_part(path, 0, 0, w, top, x, (pivot_y + blade_top_y) / 2, w * s * k, rod_len)  # 자루 (늘이고 줄임)
+        bh = blade_h * s * k
+        renderer.draw_image_part(path, 0, top, w, blade_h, x, blade_top_y - bh / 2, w * s * k, bh)  # 날
 
     def _draw_webs(self, renderer) -> None:
         """바닥 거미줄: 넓은 거미줄은 칸들 가운데에 한 장(칸 수에 맞춤), 일자 거미줄 자리는 칸마다 가닥. 끝 1초 동안 옅어짐."""

@@ -946,12 +946,18 @@ SENTINEL_DEATH_ANIM_TIME = 1.4  # 초. 쓰러지는 동작 (그 뒤 옅어지며
 # 가시 함정 (맵 글자 `^`, 바닥 1칸): 쉼 → 예고(끝이 삐죽, 덜컹) → 솟음 → 들어감을 반복. 솟아 있는 동안 그 칸에 있으면 맞음
 #   (한 번 솟을 때 한 번). 점프(공중)·회피 무적으로 피함. 이웃한 가시는 offset 만큼 박자를 어긋나게 (칸 (열+행) 짝홀).
 TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15, "offset": 1.5}
-# 도끼 함정 (맵 글자 `A` = 축 칸): 천장에 매달린 진자 도끼가 축 칸을 가운데로 가로 (2 × reach + 1)칸을 왕복 (period 초에 한 번).
-#   날이 지나는 칸에 있으면 맞고 날이 가는 쪽으로 knock 칸 밀려남 (날이 그 칸을 지나는 동안 한 번). 회피 무적으로만 피함 (점프로는 못 넘음).
-TRAP_AXE = {"period": 2.0, "reach": 1, "damage": 20, "knock": 1, "knock_time": 0.15}
+# 도끼 함정 (맵 글자 `A` = 축 칸): 천장에 매달린 진자 도끼가 축 칸을 가운데로 세로 (2 × reach + 1)칸을 위아래로 왕복 (period 초에 한 번).
+#   (같은 날 사용자: ~~가로 3칸 좌우~~ → 위아래로 원근감 있게, 범위 2배 → 7칸, 거리가 늘어 2.0 → 2.6초)
+#   날이 지나는 칸에 있으면 맞고 세로줄 옆으로 knock 칸 튕겨 남 (날이 그 칸을 지나는 동안 한 번). 회피 무적으로만 피함 (점프로는 못 넘음).
+TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0.15}
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 TRAP_AXE_SPRITE = (48, 128)  # 도끼 그림 (원본, 위 가운데가 축 고리)
+TRAP_AXE_BLADE_TOP = 92  # 그림에서 날이 시작하는 줄 (위는 자루, 아래는 날 — 따로 그림)
 TRAP_AXE_BLADE_Y = 110  # 그림 위에서 날 가운데까지 (원본 픽셀)
-TRAP_AXE_BLADE_LENGTH = TRAP_AXE_BLADE_Y * RENDER_SCALE / RENDER_TILE_SIZE  # 칸. 축(천장 고리)에서 날까지 화면 길이 (매달린 길이)
+# 원근: 축은 날이 지나는 줄 가운데 위 LENGTH 칸 높이(천장). 날은 바닥 SWEEP_HEIGHT 칸 높이를 스치고 양 끝에서 떠오름.
+#   화면에서 날 = 행 + 높이, 자루는 축에서 날까지 늘어나고 줄어듦 (아래로 오면 길고 크게, 위로 가면 짧고 작게: 크기 1 ± PERSPECTIVE)
+TRAP_AXE_LENGTH = 5.0  # 칸
+TRAP_AXE_SWEEP_HEIGHT = 0.35  # 칸
+TRAP_AXE_PERSPECTIVE = 0.22
 

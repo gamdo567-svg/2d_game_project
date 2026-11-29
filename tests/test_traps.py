@@ -89,14 +89,27 @@ class SpikeTest(unittest.TestCase):
 
 
 class AxeTest(unittest.TestCase):
-    def test_swings_three_tiles(self):
+    def test_swings_seven_tiles_vertically(self):
+        """위아래로 세로 7칸 (2026-11-29 사용자: 좌우가 아니라 위아래, 범위 2배)."""
         axe = AxeTrap(5, 5)
-        cols = set()
+        tiles = set()
         for _ in range(int(config.TRAP_AXE["period"] / DT)):
             axe.update(DT)
-            cols.add(axe.blade_tile[0])
-        self.assertEqual(cols, {4, 5, 6})
-        self.assertEqual(axe.tiles, frozenset({(4, 5), (5, 5), (6, 5)}))
+            tiles.add(axe.blade_tile)
+        self.assertEqual(tiles, {(5, r) for r in range(2, 9)})
+        self.assertEqual(axe.tiles, frozenset(tiles))
+
+    def test_perspective_near_is_bigger(self):
+        axe = AxeTrap(5, 5)
+        period = config.TRAP_AXE["period"]
+        axe.time = period / 4  # 위 끝 (안쪽, 멀리)
+        far, far_h = axe.depth_scale, axe.blade_height
+        axe.time = period * 3 / 4  # 아래 끝 (보는 사람 쪽, 가까이)
+        near = axe.depth_scale
+        axe.time = 0.0  # 가운데: 바닥을 스침
+        self.assertGreater(near, 1.0)
+        self.assertLess(far, 1.0)
+        self.assertLess(axe.blade_height, far_h)
 
     def test_only_dodge_avoids(self):
         axe = AxeTrap(5, 5)
@@ -112,10 +125,10 @@ class AxeTest(unittest.TestCase):
         self.assertEqual(jumper.receive_attack(attack), HIT)
 
     def test_hit_pushes_player_along_swing(self):
-        lines = ["#########", "#.......#", "#...A...#", "#.......#", "#########"]
+        lines = ["#######"] + ["#.....#"] * 3 + ["#..A..#"] + ["#.....#"] * 3 + ["#######"]
         scene = room(lines)
         axe = scene.axes[0]
-        scene.player = Player(scene.grid, 5, 2, can_enter=scene.can_enter)  # 축 오른쪽 칸
+        scene.player = Player(scene.grid, 3, 5, can_enter=scene.can_enter)  # 축 바로 위 칸
         inp = InputState()
         for _ in range(int(1.0 / DT)):
             scene.update(DT, inp)
@@ -124,19 +137,20 @@ class AxeTest(unittest.TestCase):
         self.assertEqual(scene.player.max_hp - scene.player.hp, config.TRAP_AXE["damage"])
         for _ in range(int(0.3 / DT)):
             scene.update(DT, inp)
-        self.assertEqual(scene.player.col, 6)  # 날이 오른쪽으로 가며 밀어냄
-        self.assertEqual(axe.row, scene.player.row)
+        self.assertEqual(scene.player.col, 4)  # 날이 지나는 세로줄 밖(오른쪽)으로
+        self.assertEqual(scene.player.row, 5)
+        self.assertEqual(scene.player.max_hp - scene.player.hp, config.TRAP_AXE["damage"])  # 또 맞지 않음
 
     def test_hit_once_per_pass(self):
         axe = AxeTrap(5, 5)
         hits = 0
         for _ in range(int(config.TRAP_AXE["period"] / DT)):
-            axe.update(DT, (6, 5))
+            axe.update(DT, (5, 8))
             attack = axe.attack()
-            if attack and (6, 5) in attack.tiles:
+            if attack and (5, 8) in attack.tiles:
                 axe.on_hit()
                 hits += 1
-        self.assertEqual(hits, 1)  # 한 번 왕복에 오른쪽 칸을 지나는 동안 한 번
+        self.assertEqual(hits, 1)  # 한 번 왕복에 위 끝 칸을 지나는 동안 한 번
 
 
 class MonsterSafeTest(unittest.TestCase):

@@ -2,8 +2,9 @@
 
 - SpikeTrap (맵 글자 `^`, 바닥 1칸): 일정 주기로 쉼 → 예고(가시 끝이 삐죽, 덜컹) → 솟음 → 들어감.
   솟아 있는 동안 그 칸의 주인공이 맞는다 (한 번 솟을 때 한 번만). 점프(공중)·회피 무적으로 피한다 (사용자 결정).
-- AxeTrap (맵 글자 `A`, 축 칸): 천장에 매달린 진자 도끼가 축 칸을 가운데로 가로 3칸을 좌우로 왕복한다 (사용자 결정).
-  날이 지금 지나가는 칸의 주인공이 맞고 날이 가는 쪽으로 밀려난다. 회피 무적으로만 피한다 (점프로는 못 넘음, 사용자 결정).
+- AxeTrap (맵 글자 `A`, 축 칸): 천장에 매달린 진자 도끼가 축 칸을 가운데로 세로 7칸을 위아래로 왕복한다
+  (2026-11-29 사용자: ~~가로 3칸 좌우~~ → 위아래로 원근감 있게, 범위 2배). 날이 지금 지나가는 칸의 주인공이 맞고 세로줄 밖(옆)으로
+  튕겨 난다. 회피 무적으로만 피한다 (점프로는 못 넘음, 사용자 결정).
 - 함정에는 주인공만 맞는다 (몬스터는 지나가도 안 맞음, 사용자 결정). 지나갈 수 없는 칸은 아니다.
 시간은 dt(초), 판정은 칸 좌표.
 """
@@ -73,36 +74,35 @@ class SpikeTrap:
 
 
 class AxeTrap:
-    def __init__(self, col: int, row: int, offset: float = 0.0) -> None:
-        self.col, self.row = col, row  # 축 칸 (날이 지나가는 줄의 가운데)
+    """진자 도끼 (2026-11-29 사용자: 좌우가 아니라 위아래로 원근감 있게, 범위 2배): 축 칸을 가운데로 세로(행)로 왕복한다.
+    날이 보는 사람 쪽(아래 행)으로 오면 가깝고 크게, 안쪽(위 행)으로 가면 멀고 작게 보인다 (그리기는 장면)."""
+
+    def __init__(self, col: int, row: int, offset: float = 0.0, is_wall=None) -> None:
+        self.col, self.row = col, row  # 축 칸 (날이 지나는 세로줄의 가운데)
         self.time = offset
+        self.is_wall = is_wall or (lambda c, r: False)
         self.hit_tile: Tile | None = None  # 날이 이 칸을 지나는 동안 이미 맞힘
 
     @property
     def swing(self) -> float:
-        """날의 가로 자리 (칸, 축 칸 가운데에서). -reach ~ +reach, 진자처럼 양 끝에서 느려짐."""
+        """날의 세로 자리 (칸, 축 칸 가운데에서 위 +). -reach ~ +reach, 진자처럼 양 끝에서 느려짐."""
         spec = config.TRAP_AXE
         return spec["reach"] * math.sin(2 * math.pi * self.time / spec["period"])
 
     @property
-    def angle(self) -> float:
-        """그림의 기울기 (라디안, 오른쪽으로 기울면 +): 축에서 날까지 TRAP_AXE_BLADE_LENGTH 칸 진자가 swing 만큼 옆에 오는 각."""
-        return math.asin(max(-1.0, min(1.0, self.swing / config.TRAP_AXE_BLADE_LENGTH)))
-
-    @property
     def moving_dir(self) -> int:
-        """날이 가는 쪽 (+1 오른쪽, -1 왼쪽)."""
+        """날이 가는 쪽 (+1 위, -1 아래)."""
         spec = config.TRAP_AXE
         return 1 if math.cos(2 * math.pi * self.time / spec["period"]) >= 0 else -1
 
     @property
     def blade_tile(self) -> Tile:
-        return self.col + round(self.swing), self.row
+        return self.col, self.row + round(self.swing)
 
     @property
     def tiles(self) -> frozenset[Tile]:
         reach = config.TRAP_AXE["reach"]
-        return frozenset((self.col + dx, self.row) for dx in range(-reach, reach + 1))
+        return frozenset((self.col, self.row + dy) for dy in range(-reach, reach + 1))
 
     def update(self, dt: float, player_tile: Tile | None = None) -> None:
         self.time += dt
@@ -111,12 +111,26 @@ class AxeTrap:
 
     def attack(self) -> EnemyAttack | None:
         tile = self.blade_tile
-        if self.hit_tile == tile:
+        if self.hit_tile == tile or self.is_wall(*tile):
             return None
         spec = config.TRAP_AXE
+        d = self.moving_dir
+        # 날이 지나는 세로줄 밖(옆)으로 튕겨 냄 — 날이 가는 쪽으로 밀면 그 앞에서 또 맞음. 오른쪽이 막히면 장면이 왼쪽으로
         return EnemyAttack(frozenset({tile}), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
-                           direction=(self.moving_dir, 0), knockback=spec["knock"], side_push=(self.moving_dir, 0),
-                           perfect_dodgeable=False)
+                           direction=(0, d), knockback=spec["knock"], side_push=(1, 0), perfect_dodgeable=False)
 
     def on_hit(self) -> None:
         self.hit_tile = self.blade_tile
+
+    # ----- 원근 (그리기용, 칸 단위) -----
+    @property
+    def blade_height(self) -> float:
+        """날의 바닥에서 높이 (칸): 바닥 근처를 스치다 양 끝에서 떠오름 (길이 LENGTH 진자)."""
+        length = config.TRAP_AXE_LENGTH
+        d = min(abs(self.swing), length * 0.95)
+        return config.TRAP_AXE_SWEEP_HEIGHT + (length - math.sqrt(length * length - d * d))
+
+    @property
+    def depth_scale(self) -> float:
+        """가까울수록(아래로 올수록) 크게: 1 ± TRAP_AXE_PERSPECTIVE."""
+        return 1.0 - config.TRAP_AXE_PERSPECTIVE * self.swing / config.TRAP_AXE["reach"]
