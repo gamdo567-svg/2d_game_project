@@ -3,11 +3,11 @@
 - spike.png (32×48 × 4장, 아래 32×32 가 칸): PixelLab 철판(구멍 9개, pixellab/spike_base.png)을 칸 아래에 두고,
   구멍마다 쇠가시를 계산으로 세운다 (PixelLab 이 그린 '솟은 가시'는 판에 납작하게 붙어 솟는 느낌이 없어서).
   0 들어감 · 1 끝이 삐죽 (2픽셀) · 2 반쯤 (6픽셀) · 3 다 솟음 (12픽셀). 뒷줄 가시부터 그려 앞줄이 앞에 보이게.
-- axe.png (48×128): PixelLab 진자 도끼 (pixellab/axe.png) 그대로. 위 가운데가 축 고리.
+- axe.png (64×160): PixelLab 진자 도끼에서 날을 앞뒤로 향하게 약 60° 돌린 상태 (pixellab/axe_34.png, 2026-11-29 사용자:
+  위아래로 움직이는 칼날이 아님). 맨 위 천장 판(0~5줄)은 지움 — 게임이 자루를 늘이고 줄여 원근을 그림. 위 가운데가 축 고리.
 실행: python assets/concepts/traps/build_traps.py
 """
 import os
-import shutil
 
 from PIL import Image
 
@@ -56,7 +56,9 @@ def main():
                     spike(px, hx, TOP + hy, h)
         sheet.alpha_composite(frame, (W * f, 0))
     sheet.save(os.path.join(OUT, 'spike.png'))
-    shutil.copy(os.path.join(SRC, 'axe.png'), os.path.join(OUT, 'axe.png'))
+    axe = Image.open(os.path.join(SRC, 'axe_34.png')).convert('RGBA')
+    axe.paste((0, 0, 0, 0), (0, 0, axe.width, 6))  # 천장 판
+    axe.save(os.path.join(OUT, 'axe.png'))
     print('traps ->', OUT)
 
 

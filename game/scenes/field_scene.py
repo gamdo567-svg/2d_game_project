@@ -373,24 +373,39 @@ class FieldScene:
         alpha = 0.5 / (1.0 + axe.blade_height)
         renderer.fill_shade(x - tile * 0.4 * k, y - tile * 0.32, x + tile * 0.4 * k, y - tile * 0.12, alpha)
 
-    def _draw_axe(self, renderer, axe) -> None:
-        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게): 날은 (행 + 높이) 자리에 가까울수록 크게,
-        자루는 천장의 축에서 날 위까지 늘였다 줄인 그림 (아래로 오면 길게, 안쪽으로 가면 짧게 접힘)."""
+    def _axe_blade_geometry(self, axe, swing: float) -> tuple[float, float, float]:
+        """날 조각 위 끝의 화면 y, 그 높이(화면 픽셀), 크기 배율 (swing 자리에서)."""
+        import math
         w, h = config.TRAP_AXE_SPRITE
         s, tile = config.RENDER_SCALE, self.grid.tile_size
-        k = axe.depth_scale
+        reach = config.TRAP_AXE["reach"]
+        length = config.TRAP_AXE_LENGTH
+        d = min(abs(swing), length * 0.95)
+        height = config.TRAP_AXE_SWEEP_HEIGHT + (length - math.sqrt(length * length - d * d))
+        k = 1.0 - config.TRAP_AXE_PERSPECTIVE * swing / reach
+        _, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
+        blade_y = row_y + (swing + height) * tile
+        top = config.TRAP_AXE_BLADE_TOP
+        blade_top_y = blade_y + (config.TRAP_AXE_BLADE_Y - top) * s * k
+        return blade_top_y, (h - top) * s * k, k
+
+    def _draw_axe(self, renderer, axe) -> None:
+        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게, 위아래로 움직이는 칼날): 날은 앞뒤로 향해 서 있어
+        좁은 초승달로 보이고, (행 + 높이) 자리에 가까울수록 크게, 자루는 천장의 축에서 날 위까지 늘였다 줄임
+        (아래로 오면 길게, 안쪽으로 가면 짧게 접힘). 빠르게 지나가는 동안 지나온 자리에 잔상."""
+        w, h = config.TRAP_AXE_SPRITE
+        s, tile = config.RENDER_SCALE, self.grid.tile_size
         path = str(config.TRAP_IMAGE_DIR / "axe.png")
+        top = config.TRAP_AXE_BLADE_TOP
         x, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
         pivot_y = row_y + (config.TRAP_AXE_LENGTH + config.TRAP_AXE_SWEEP_HEIGHT) * tile
-        blade_y = row_y + (axe.swing + axe.blade_height) * tile  # 날 가운데 (화면)
-        top = config.TRAP_AXE_BLADE_TOP
-        blade_h = h - top
-        blade_center_from_top = config.TRAP_AXE_BLADE_Y - top  # 날 조각 위에서 날 가운데까지
-        blade_top_y = blade_y + blade_center_from_top * s * k  # 날 조각 위 끝 (화면)
+        for lag, alpha in config.TRAP_AXE_TRAIL:  # 잔상: 지나온 자리 (빠를 때만 떨어져 보임)
+            bt, bh, k = self._axe_blade_geometry(axe, axe.swing_at(axe.time - lag))
+            renderer.draw_image_part(path, 0, top, w, h - top, x, bt - bh / 2, w * s * k, bh, opacity=alpha)
+        blade_top_y, bh, k = self._axe_blade_geometry(axe, axe.swing)
         rod_len = max(1.0, pivot_y - blade_top_y)
         renderer.draw_image_part(path, 0, 0, w, top, x, (pivot_y + blade_top_y) / 2, w * s * k, rod_len)  # 자루 (늘이고 줄임)
-        bh = blade_h * s * k
-        renderer.draw_image_part(path, 0, top, w, blade_h, x, blade_top_y - bh / 2, w * s * k, bh)  # 날
+        renderer.draw_image_part(path, 0, top, w, h - top, x, blade_top_y - bh / 2, w * s * k, bh)  # 날
 
     def _draw_webs(self, renderer) -> None:
         """바닥 거미줄: 넓은 거미줄은 칸들 가운데에 한 장(칸 수에 맞춤), 일자 거미줄 자리는 칸마다 가닥. 끝 1초 동안 옅어짐."""

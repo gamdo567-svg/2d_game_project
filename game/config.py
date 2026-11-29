@@ -952,12 +952,15 @@ TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15,
 TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0.15}
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
-TRAP_AXE_SPRITE = (48, 128)  # 도끼 그림 (원본, 위 가운데가 축 고리)
-TRAP_AXE_BLADE_TOP = 92  # 그림에서 날이 시작하는 줄 (위는 자루, 아래는 날 — 따로 그림)
-TRAP_AXE_BLADE_Y = 110  # 그림 위에서 날 가운데까지 (원본 픽셀)
+# 도끼 그림 (원본, 위 가운데가 축 고리). 같은 날 사용자: 칼날이 위아래로 움직이는 칼날이 아님 → 날을 앞뒤로 향하게 약 60° 돌린 그림
+#   (완전한 옆면은 6픽셀로 알아보기 어려워 초승달이 좁게 보이는 각도)
+TRAP_AXE_SPRITE = (64, 160)
+TRAP_AXE_BLADE_TOP = 116  # 그림에서 날이 시작하는 줄 (위는 자루, 아래는 날 — 따로 그림)
+TRAP_AXE_BLADE_Y = 132  # 그림 위에서 날 가운데까지 (원본 픽셀)
 # 원근: 축은 날이 지나는 줄 가운데 위 LENGTH 칸 높이(천장). 날은 바닥 SWEEP_HEIGHT 칸 높이를 스치고 양 끝에서 떠오름.
 #   화면에서 날 = 행 + 높이, 자루는 축에서 날까지 늘어나고 줄어듦 (아래로 오면 길고 크게, 위로 가면 짧고 작게: 크기 1 ± PERSPECTIVE)
 TRAP_AXE_LENGTH = 5.0  # 칸
 TRAP_AXE_SWEEP_HEIGHT = 0.35  # 칸
-TRAP_AXE_PERSPECTIVE = 0.22
+TRAP_AXE_PERSPECTIVE = 0.35  # 같은 날 사용자: 원근감이 약함 → 0.22 → 0.35
+TRAP_AXE_TRAIL = ((0.10, 0.18), (0.05, 0.32))  # 날 잔상 (몇 초 전 자리, 불투명도) — 빠르게 지나갈 때 위아래로 움직임이 읽히게
 

@@ -123,6 +123,10 @@ class AxeTrap:
         self.hit_tile = self.blade_tile
 
     # ----- 원근 (그리기용, 칸 단위) -----
+    def swing_at(self, time: float) -> float:
+        spec = config.TRAP_AXE
+        return spec["reach"] * math.sin(2 * math.pi * time / spec["period"])
+
     @property
     def blade_height(self) -> float:
         """날의 바닥에서 높이 (칸): 바닥 근처를 스치다 양 끝에서 떠오름 (길이 LENGTH 진자)."""

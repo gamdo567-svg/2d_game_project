@@ -249,7 +249,8 @@ class Renderer:
         return True
 
     def draw_image_part(self, path: str, left: int, top: int, width: int, height: int,
-                        center_x: float, center_y: float, draw_width: float, draw_height: float) -> bool:
+                        center_x: float, center_y: float, draw_width: float, draw_height: float,
+                        opacity: float = 1.0) -> bool:
         """그림의 (left, top) 에서 width × height 부분(위가 0)을 (center_x, center_y) 가운데에 draw 크기로 그린다 (nearest).
         진자 도끼처럼 자루만 늘이고 줄일 때 쓴다 (2026-11-29). 못 읽으면 False."""
         image = self._image(path)
@@ -258,7 +259,11 @@ class Renderer:
         bottom = image.h - top - height  # pico2d 는 그림 아래쪽부터 센다
         x = round(center_x - draw_width / 2) + round(draw_width) / 2
         y = round(center_y - draw_height / 2) + round(draw_height) / 2
+        if opacity < 1.0:
+            image.opacify(max(0.0, opacity))
         image.clip_composite_draw(left, bottom, width, height, 0, "", x, y, round(draw_width), round(draw_height))
+        if opacity < 1.0:
+            image.opacify(1.0)
         return True
 
     def draw_image_rotated(
