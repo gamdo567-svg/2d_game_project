@@ -952,11 +952,16 @@ TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15,
 TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0.15}
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
-# 도끼 그림 (원본, 위 가운데가 축 고리). 사용자: 날이 위아래로 날카롭게, 세워서 → 세운 양날 도끼 머리를 세로축으로 90° 돌린 모습
-#   (자루는 PixelLab, 날은 build_traps.py 가 같은 색으로 그림)
-TRAP_AXE_SPRITE = (64, 160)
-TRAP_AXE_BLADE_TOP = 113  # 그림에서 날이 시작하는 줄 (위는 자루, 아래는 날 — 따로 그림)
-TRAP_AXE_BLADE_Y = 130  # 그림 위에서 날 가운데(허브)까지 (원본 픽셀)
+# 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).
+# axe_blade.png = 날 (2026-11-30 사용자: 입체감이 없음, 2.5D): 세운 양날 도끼 머리를 입체로 계산해 흔들림 각마다 한 장
+#   (-MAX_TILT ~ +MAX_TILT, + = 날 아래가 보는 쪽으로). 허브가 프레임 (HUB) 자리. build_traps.py 와 같은 값.
+TRAP_AXE_SPRITE = (64, 113)
+TRAP_AXE_ROD_ROWS = 113
+TRAP_AXE_BLADE_FRAME = (44, 48)
+TRAP_AXE_BLADE_HUB = (22, 24)  # 프레임 왼쪽 위에서 허브까지
+TRAP_AXE_BLADE_FRAMES = 9
+TRAP_AXE_BLADE_MAX_TILT = 22.0
+TRAP_AXE_ROD_JOIN = 16  # 자루 아래 끝(쇠테)을 허브 위 이만큼(원본 픽셀)에 — 날 그림의 자루 끝과 겹치게
 # 원근: 축은 날이 지나는 줄 가운데 위 LENGTH 칸 높이(천장). 날은 바닥 SWEEP_HEIGHT 칸 높이를 스치고 양 끝에서 떠오름.
 #   화면에서 날 = 행 + 높이, 자루는 축에서 날까지 늘어나고 줄어듦 (아래로 오면 길고 크게, 위로 가면 짧고 작게: 크기 1 ± PERSPECTIVE)
 TRAP_AXE_LENGTH = 5.0  # 칸

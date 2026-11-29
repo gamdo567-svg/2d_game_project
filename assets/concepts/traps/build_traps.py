@@ -3,10 +3,11 @@
 - spike.png (32×48 × 4장, 아래 32×32 가 칸): PixelLab 철판(구멍 9개, pixellab/spike_base.png)을 칸 아래에 두고,
   구멍마다 쇠가시를 계산으로 세운다 (PixelLab 이 그린 '솟은 가시'는 판에 납작하게 붙어 솟는 느낌이 없어서).
   0 들어감 · 1 끝이 삐죽 (2픽셀) · 2 반쯤 (6픽셀) · 3 다 솟음 (12픽셀). 뒷줄 가시부터 그려 앞줄이 앞에 보이게.
-- axe.png (64×160): 자루·축 고리·쇠테는 PixelLab 진자 도끼(pixellab/axe_34.png, 맨 위 천장 판 0~5줄은 지움 — 게임이 자루를
-  늘이고 줄여 원근을 그림). 날은 같은 색으로 직접 그린 **세운 양날 도끼 머리를 세로축으로 90° 돌린 모습**(날을 옆에서 봄):
-  위·아래로 뾰족한 방추형 날 + 가운데 가로 쇠테 (2026-11-29 사용자: 날이 위아래로 날카롭게, 2026-11-30: 날이 누워 있음 → 세워 줘).
-  PixelLab 으로 5번 그려 봤으나 창끝·삽·닻 모양만 나와서 직접 그림.
+- axe.png (64×113): 자루·축 고리·쇠테만. PixelLab 진자 도끼(pixellab/axe_34.png, 맨 위 천장 판 0~5줄과 옛 날은 지움 —
+  게임이 자루를 늘이고 줄여 원근을 그림).
+- axe_blade.png (44×48 × 9): 날. axe_3d.py 가 세운 양날 도끼 머리(위·아래가 날)를 입체로 계산해 흔들림 각마다 그림
+  (2026-11-29 사용자: 날이 위아래로 날카롭게 / 2026-11-30: 세워 줘, 입체감이 없음 — 2.5D). 허브가 프레임 (22, 24).
+  PixelLab 으로 5번 그려 봤으나 창끝·삽·닻 모양만 나와서 직접 계산함.
 실행: python assets/concepts/traps/build_traps.py
 """
 import os
@@ -26,12 +27,10 @@ DARK = (66, 68, 80, 255)
 MID = (112, 114, 128, 255)
 LIGHT = (176, 180, 194, 255)
 TIP = (236, 238, 246, 255)
-# 도끼 날 (PixelLab 도끼 날의 색)
-B_OUT, B_DK, B_MD, B_M2 = (44, 33, 54), (53, 48, 82), (75, 76, 103), (99, 91, 123)
-B_LT, B_L2, B_ED, B_GL = (121, 115, 141), (142, 137, 165), (183, 177, 213), (218, 216, 222)
-ROD = ((13, 6, 9), (66, 36, 65), (100, 50, 74), (130, 96, 87))
-AXE_EDGE_HALF_H, AXE_EDGE_HALF_W, AXE_EDGE_FLAT = 16, 5, 5  # 반높이, 가운데 반폭, 반폭 그대로인 가운데 줄 수
-AXE_BLADE_TOP = 113  # config.TRAP_AXE_BLADE_TOP 과 같게
+AXE_ROD_ROWS = 113  # axe.png 는 자루만 (config.TRAP_AXE_ROD_ROWS 와 같게)
+AXE_FRAMES, AXE_MAX_TILT = 9, 22.0  # 흔들림 각 -22° ~ +22° (+ = 날 아래가 보는 쪽으로; 실제 진자 각보다 줄여 날이 너무 눕지 않게), config 와 같게
+AXE_YAW, AXE_CAMERA = 55, 20  # 세로축 돌림, 내려다보는 각
+AXE_FRAME, AXE_HUB = (44, 48), (22, 24)
 
 
 def spike(px, x, base_y, h):
@@ -50,55 +49,6 @@ def spike(px, x, base_y, h):
     px[x, base_y - h - 1] = OUTLINE
 
 
-def axe_head() -> Image.Image:
-    """세운 양날 도끼 머리를 세로축으로 90° 돌린 모습 (날을 옆에서 봄, 2026-11-30 사용자: 날이 누워 있음 → 세워 줘):
-    위·아래로 뾰족한 방추형 날 (왼쪽은 빛, 오른쪽은 그늘, 왼쪽 날 선·날끝 반짝임), 가운데 가로 쇠테(허브),
-    위로는 자루 끝이 허브까지 이어짐."""
-    hh, half, flat = AXE_EDGE_HALF_H, AXE_EDGE_HALF_W, AXE_EDGE_FLAT
-
-    def half_w(ay):
-        return half if ay <= flat else half * (hh - ay) / (hh - flat)
-
-    cx, cy = half + 2, hh + 1
-    img = Image.new('RGBA', (2 * half + 5, 2 * hh + 3), (0, 0, 0, 0))
-    p = img.load()
-    for y in range(-hh, hh + 1):
-        w = half_w(abs(y))
-        n = round(w)
-        if w < 0.35:
-            continue
-        for x in range(-n, n + 1):
-            if abs(x) == n:
-                c = B_OUT
-            else:
-                f = (x + n) / (2 * n)  # 0 왼쪽(빛) → 1 오른쪽(그늘)
-                c = B_ED if f < 0.25 else B_L2 if f < 0.45 else B_LT if f < 0.6 else B_M2 if f < 0.8 else B_MD
-                if x == -n + 1:
-                    c = B_GL  # 왼쪽 날 선
-            p[cx + x, cy + y] = c + (255,)
-        if n == 0:
-            p[cx, cy + y] = B_OUT + (255,)
-    for y in (-hh + 1, -hh + 2, -hh + 3, hh - 3, hh - 2, hh - 1):  # 날끝 반짝임
-        if half_w(abs(y)) >= 0.6:
-            p[cx, cy + y] = (240, 238, 246, 255)
-    for y in (-hh + 4, hh - 4):
-        p[cx - 1, cy + y] = B_GL + (255,)
-    for y in range(-hh - 1, -hh + 5):  # 자루 끝
-        p[cx - 2, cy + y] = ROD[0] + (255,)
-        p[cx - 1, cy + y] = ROD[3] + (255,)
-        p[cx, cy + y] = ROD[1] + (255,)
-        p[cx + 1, cy + y] = ROD[0] + (255,)
-    for y in range(-2, 3):  # 허브 (가로 쇠테)
-        for x in range(-half - 1, half + 2):
-            if abs(y) == 2 or abs(x) == half + 1:
-                c = ROD[0]
-            else:
-                c = ROD[3] if y == -1 and x < 0 else ROD[2] if y <= 0 else ROD[1]
-            p[cx + x, cy + y] = c + (255,)
-    p[cx - half + 1, cy - 1] = (195, 149, 124, 255)
-    return img.crop(img.getbbox())
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     plate = Image.open(os.path.join(SRC, 'spike_base.png')).convert('RGBA')
@@ -114,11 +64,18 @@ def main():
         sheet.alpha_composite(frame, (W * f, 0))
     sheet.save(os.path.join(OUT, 'spike.png'))
     base = Image.open(os.path.join(SRC, 'axe_34.png')).convert('RGBA')
-    axe = Image.new('RGBA', base.size, (0, 0, 0, 0))
-    axe.alpha_composite(base.crop((0, 6, base.width, 116)), (0, 6))  # 천장 판(0~5줄)과 옛 날은 뺌
-    head = axe_head()
-    axe.alpha_composite(head, (round(31.5 - head.width / 2), AXE_BLADE_TOP))  # 자루(30~33열) 가운데
-    axe.save(os.path.join(OUT, 'axe.png'))
+    rod = Image.new('RGBA', (base.width, AXE_ROD_ROWS), (0, 0, 0, 0))
+    rod.alpha_composite(base.crop((0, 6, base.width, AXE_ROD_ROWS)), (0, 6))  # 천장 판(0~5줄)과 옛 날은 뺌
+    rod.save(os.path.join(OUT, 'axe.png'))
+    import sys
+    sys.path.insert(0, HERE)
+    import axe_3d
+    fw, fh = AXE_FRAME
+    blade = Image.new('RGBA', (fw * AXE_FRAMES, fh), (0, 0, 0, 0))
+    for i in range(AXE_FRAMES):
+        tilt = -AXE_MAX_TILT + 2 * AXE_MAX_TILT * i / (AXE_FRAMES - 1)
+        blade.alpha_composite(axe_3d.render(AXE_YAW, tilt, AXE_CAMERA, AXE_FRAME, AXE_HUB), (fw * i, 0))
+    blade.save(os.path.join(OUT, 'axe_blade.png'))
     print('traps ->', OUT)
 
 

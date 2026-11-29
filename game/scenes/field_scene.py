@@ -373,39 +373,46 @@ class FieldScene:
         alpha = 0.5 / (1.0 + axe.blade_height)
         renderer.fill_shade(x - tile * 0.4 * k, y - tile * 0.32, x + tile * 0.4 * k, y - tile * 0.12, alpha)
 
-    def _axe_blade_geometry(self, axe, swing: float) -> tuple[float, float, float]:
-        """날 조각 위 끝의 화면 y, 그 높이(화면 픽셀), 크기 배율 (swing 자리에서)."""
+    def _axe_blade_geometry(self, axe, swing: float) -> tuple[float, float, int]:
+        """swing 자리에서 허브(날 가운데)의 화면 y, 크기 배율, 날 그림 프레임 (흔들림 각)."""
         import math
-        w, h = config.TRAP_AXE_SPRITE
-        s, tile = config.RENDER_SCALE, self.grid.tile_size
+        tile = self.grid.tile_size
         reach = config.TRAP_AXE["reach"]
         length = config.TRAP_AXE_LENGTH
         d = min(abs(swing), length * 0.95)
         height = config.TRAP_AXE_SWEEP_HEIGHT + (length - math.sqrt(length * length - d * d))
         k = 1.0 - config.TRAP_AXE_PERSPECTIVE * swing / reach
         _, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
-        blade_y = row_y + (swing + height) * tile
-        top = config.TRAP_AXE_BLADE_TOP
-        blade_top_y = blade_y + (config.TRAP_AXE_BLADE_Y - top) * s * k
-        return blade_top_y, (h - top) * s * k, k
+        hub_y = row_y + (swing + height) * tile
+        n = config.TRAP_AXE_BLADE_FRAMES
+        tilt = max(-1.0, min(1.0, -swing / reach))  # 위(안쪽)로 가면 날 아래가 멀어짐
+        frame = round((tilt + 1.0) / 2.0 * (n - 1))
+        return hub_y, k, frame
+
+    def _draw_axe_blade(self, renderer, x: float, hub_y: float, k: float, frame: int, opacity: float = 1.0) -> None:
+        fw, fh = config.TRAP_AXE_BLADE_FRAME
+        _, hub_top = config.TRAP_AXE_BLADE_HUB
+        s = config.RENDER_SCALE
+        renderer.draw_sprite_frame(str(config.TRAP_IMAGE_DIR / "axe_blade.png"), frame, fw, fh, x,
+                                   hub_y - (fh - hub_top) * s * k, round(fw * s * k), round(fh * s * k),
+                                   opacity=opacity)
 
     def _draw_axe(self, renderer, axe) -> None:
-        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게, 위아래로 움직이는 칼날): 날은 앞뒤로 향해 서 있어
-        좁은 초승달로 보이고, (행 + 높이) 자리에 가까울수록 크게, 자루는 천장의 축에서 날 위까지 늘였다 줄임
+        """원근이 있는 진자 도끼 (2026-11-29 사용자: 위아래로 원근감 있게, 위아래가 날): 날은 입체로 계산한 그림을 흔들림 각에 맞춰
+        고르고 (2026-11-30 사용자: 2.5D 입체감), (행 + 높이) 자리에 가까울수록 크게, 자루는 천장의 축에서 날까지 늘였다 줄임
         (아래로 오면 길게, 안쪽으로 가면 짧게 접힘). 빠르게 지나가는 동안 지나온 자리에 잔상."""
-        w, h = config.TRAP_AXE_SPRITE
+        w, _ = config.TRAP_AXE_SPRITE
         s, tile = config.RENDER_SCALE, self.grid.tile_size
-        path = str(config.TRAP_IMAGE_DIR / "axe.png")
-        top = config.TRAP_AXE_BLADE_TOP
         x, row_y = self.grid.tile_to_pixel(axe.col, axe.row)
         pivot_y = row_y + (config.TRAP_AXE_LENGTH + config.TRAP_AXE_SWEEP_HEIGHT) * tile
         for lag, alpha in config.TRAP_AXE_TRAIL:  # 잔상: 지나온 자리 (빠를 때만 떨어져 보임)
-            bt, bh, k = self._axe_blade_geometry(axe, axe.swing_at(axe.time - lag))
-            renderer.draw_image_part(path, 0, top, w, h - top, x, bt - bh / 2, w * s * k, bh, opacity=alpha)
-        blade_top_y, bh, k = self._axe_blade_geometry(axe, axe.swing)
-        rod_len = max(1.0, pivot_y - blade_top_y)
-        renderer.draw_image_part(path, 0, 0, w, top, x, (pivot_y + blade_top_y) / 2, w * s * k, rod_len)  # 자루 (늘이고 줄임)
-        renderer.draw_image_part(path, 0, top, w, h - top, x, blade_top_y - bh / 2, w * s * k, bh)  # 날
+            self._draw_axe_blade(renderer, x, *self._axe_blade_geometry(axe, axe.swing_at(axe.time - lag)), opacity=alpha)
+        hub_y, k, frame = self._axe_blade_geometry(axe, axe.swing)
+        rod_end = hub_y + config.TRAP_AXE_ROD_JOIN * s * k
+        rod_len = max(1.0, pivot_y - rod_end)
+        renderer.draw_image_part(str(config.TRAP_IMAGE_DIR / "axe.png"), 0, 0, w, config.TRAP_AXE_ROD_ROWS,
+                                 x, (pivot_y + rod_end) / 2, w * s * k, rod_len)  # 자루 (늘이고 줄임)
+        self._draw_axe_blade(renderer, x, hub_y, k, frame)
 
     def _draw_webs(self, renderer) -> None:
         """바닥 거미줄: 넓은 거미줄은 칸들 가운데에 한 장(칸 수에 맞춤), 일자 거미줄 자리는 칸마다 가닥. 끝 1초 동안 옅어짐."""
