@@ -6,6 +6,8 @@
       `G` 골렘(그 칸이 골렘의 발 칸(몸 1×2 의 아래 칸), 그 위 칸은 바닥이어야 함),
       `S` 균열 거미(몸 3×3 의 왼쪽 아래 칸, 2026-11-21), `H` 무너진 방패병(골렘처럼 몸 1×2 의 발 칸, 2026-11-21).
       `^` 가시 함정, `A` 도끼 함정의 축 칸 (2026-11-29, 바닥이라 지나갈 수 있음). 빈 줄은 무시한다.
+      함정 2차 (2026-11-30): `L` 화살 구멍·`F` 불길 분출구·`K` 바위 구멍(벽 칸), `O` 압력판(바닥),
+      `T` 테슬라 코일·`=` 코일 레일 (지나갈 수 없음, 코일 두 대가 마주 보고 레일을 따라 왕복).
     - 막는 소품 (2026-11-19, 지하 미궁 꾸미기): `B` 통, `C` 상자 더미, `I` 부서진 기둥. 벽처럼 지나갈 수 없고,
       그림은 맵 바탕 그림에 바닥 위로 그려진다 (assets/concepts/pixellab/labyrinth/build_map_bg.py).
     - 파일의 **맨 위 줄이 가장 위쪽 행**이다. 게임의 칸 좌표는 (0, 0) 이 왼쪽 아래이므로
@@ -32,8 +34,10 @@ ARROW_SLIT = "L"
 FLAME_VENT = "F"
 BOULDER_HOLE = "K"
 TESLA = "T"
+RAIL = "="  # 테슬라 코일 레일 (2026-11-30): 지나갈 수 없는 홈, 코일이 그 위를 오감
 PLATE = "O"
-TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE: "boulder_holes", TESLA: "teslas"}
+TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE: "boulder_holes", TESLA: "teslas",
+              RAIL: "rails"}
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
 KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE} | set(TRAP_WALLS) | set(PROPS)
 
@@ -68,7 +72,8 @@ class TileMap:
         self.arrow_slits = list(trap_walls.get("arrow_slits", []))  # 화살 발사 벽 (벽 칸)
         self.flame_vents = list(trap_walls.get("flame_vents", []))  # 불길 분출구 (벽 칸)
         self.boulder_holes = list(trap_walls.get("boulder_holes", []))  # 바위 구멍 (벽 칸)
-        self.teslas = list(trap_walls.get("teslas", []))  # 전기 기둥 (지나갈 수 없음)
+        self.teslas = list(trap_walls.get("teslas", []))  # 테슬라 코일 시작 칸 (레일의 한 칸, 지나갈 수 없음)
+        self.rails = list(trap_walls.get("rails", []))  # 코일 레일 (지나갈 수 없음)
         self.plates = list(plates or [])  # 압력판 (바닥 칸)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
 

@@ -778,7 +778,10 @@ class FieldSceneTest(unittest.TestCase):
         renderer = _RecordingRenderer()
         scene.draw(renderer)
         filled = {(c[1][1], c[1][2]) for c in renderer.calls if c[0] == "fill_tile"}
-        self.assertEqual(filled, set(scene.tile_map.walls))
+        # 테슬라 코일 번개는 항상 켜져 있어 (2026-11-30) 그 줄의 예고 칸도 칠한다
+        lines = {t for pair in scene.tesla_pairs for k in range(pair.lo, pair.hi + 1) for t in pair.line_tiles(k)}
+        self.assertTrue(set(scene.tile_map.walls) <= filled)
+        self.assertTrue(filled - set(scene.tile_map.walls) <= lines)
 
     def test_map_size_must_match_grid(self):
         with self.assertRaises(ValueError):

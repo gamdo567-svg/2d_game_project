@@ -1043,16 +1043,21 @@ TRAP_BOULDER_ROLL_SHAKE = {"amplitude": 2, "duration": 0.12, "frequency": 20}
 TRAP_BOULDER = {"rumble": 0.6, "speed": 6.0, "width": 3, "damage": 25, "knock": 2, "knock_time": 0.18, "respawn": 8.0}
 # ③ 불길 분출구 `F`(벽 칸): 쉼 → 예고(연기·불티) → 열린 쪽 length 칸 불기둥. 회피(노랑). 맞으면 피해 + 불이 붙음
 TRAP_FLAME = {"rest": 1.8, "warn": 0.7, "burn": 1.0, "length": 3, "damage": 10}
-# ④ 전기 기둥 `T` 한 쌍(지나갈 수 없음): 쉼 → 예고(기둥 스파크) → 사이 칸 번개 띠. 점프로만 넘음(하늘색)
-TRAP_TESLA = {"rest": 2.0, "warn": 0.6, "arc": 0.4, "strike": 0.15, "damage": 15}  # 번개가 이어진 처음 strike 초만 판정 (나머지는 잦아드는 모습)
+# ④ ~~전기 기둥 `T` 한 쌍: 쉼 → 예고 → 사이 칸 번개 띠~~ → 테슬라 코일 한 쌍 (2026-11-30 사용자 결정): `T` 코일이 `=` 레일을 따라
+#   초당 speed 칸으로 왕복(끝에서 pause 초 멈춤), 두 코일 사이 번개가 항상 이어져 방을 쓸고 지나감. 점프로만 넘음(하늘색).
+#   번개 줄이 칸 가운데에서 half 칸 안에 있을 때 그 줄을 덮음 (점프 체공 약 0.43초 > 2 × half / speed = 0.25초).
+#   끝에서 멈추면 끝 줄을 덮는 시간이 2 × half / speed + pause 로 늘어 점프로 못 넘으므로 pause 는 0 (바로 돌아섬)
+TRAP_TESLA = {"speed": 2.0, "pause": 0.0, "half": 0.25, "damage": 15}
 # 함정 2차 그림 다시 (2026-11-30 사용자: 불이 땅에서 나옴·불 퀄, 바위 퀄·굴러가는 게 어색, 번개가 위에서 나옴)
 # 불줄기 flame_jet.png: PixelLab 이펙트, 오른쪽으로 뿜음 (게임이 방향마다 돌림). nozzle = 프레임 안 분출구 자리 (원본 픽셀)
 TRAP_FLAME_JET = {"frame": (134, 56), "frames": 8, "fps": 14, "nozzle": (9, 28), "grow": 0.1, "fade": 0.18,
                   "mouth": 0.3}  # mouth: 분출구를 벽 칸 가운데에서 열린 쪽으로 옮기는 칸 수 (벽 앞면)
 # 바위 boulder_roll_v/h.png: 3D 로 계산한 16장 (v = 보는 사람 쪽으로 굴러옴, h = 오른쪽으로). 반대 방향은 거꾸로 재생
 TRAP_BOULDER_SPRITE = {"frame": 96, "frames": 16, "hole_scale": 0.34, "mouth_scale": 0.6, "emerge": 0.15}
-# 전기 기둥 tesla.png (38×62): 전극 구가 오른쪽 아래 (orb: 그림 왼쪽에서, 아래에서). 번개는 두 전극 사이에서 바닥 가까이 처짐
-TRAP_TESLA_SPRITE = {"size": (38, 62), "orb": (34, 26), "sink": 4, "sag_floor": 7}
+# 테슬라 코일 tesla.png (48×61): 방전봉 끝이 왼쪽 아래 (orb: 그림 왼쪽에서, 아래에서), 꼭대기 고리 가운데 top.
+#   가로로 이어지면 왼쪽 코일을 뒤집어 방전봉이 마주 보게, 세로로 이어지면 받침 앞 가운데(front, 아래에서)에서 방전.
+#   번개는 두 방전봉 사이에서 칸 아래 끝 + sag_floor 까지 처짐, sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
+TRAP_TESLA_SPRITE = {"size": (48, 61), "orb": (1, 6), "top": (25, 57), "front": 6, "sink": -3, "sag_floor": 8}
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 # 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).
 # axe_blade.png = 날 (2026-11-30 사용자: 입체감이 없음, 2.5D → 각도·모양이 이상함): 세운 양날 도끼 머리를 입체로 계산해 세로축 40° 돌린 한 장.

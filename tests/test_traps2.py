@@ -68,6 +68,19 @@ class OpenDirectionTest(unittest.TestCase):
                               "##########"])
         self.assertEqual(pair_teslas(m.teslas, wall), [((2, 2), (6, 2))])
 
+    def test_vertical_pair(self):
+        m, wall = walls_from(["#########",
+                              "#.==T==.#",
+                              "#.......#",
+                              "#.......#",
+                              "#.==T==.#",
+                              "#########"])
+        (a, b), = pair_teslas(m.teslas, wall)
+        pair = TeslaPair(a, b, frozenset(m.rails), wall)
+        self.assertFalse(pair.horizontal)
+        self.assertEqual((pair.lo, pair.hi), (2, 6))
+        self.assertEqual(pair.line_tiles(4), [(4, 2), (4, 3)])
+
 
 class ArrowTest(unittest.TestCase):
     def test_fires_after_warning_and_breaks_on_wall(self):
@@ -170,25 +183,50 @@ class BoulderTest(unittest.TestCase):
 
 
 class TeslaTest(unittest.TestCase):
-    def test_jump_only(self):
-        lines = ["##########",
-                 "#.T...T..#",
-                 "##########"]
-        scene = scene_of(lines, player=(4, 1))
+    """테슬라 코일 한 쌍 (2026-11-30): 레일을 따라 왕복하며 번개 줄이 쓸고 지나감, 점프로만 넘음, 지나갈 때마다 한 번."""
+    LINES = ["#########",
+             "#=.....=#",
+             "#=.....=#",
+             "#T.....T#",
+             "#.......#",
+             "#########"]
+
+    def test_pair_and_range(self):
+        scene = scene_of(self.LINES, player=(4, 1))
         pair = scene.tesla_pairs[0]
-        attack = TeslaPair((2, 1), (6, 1)).cycle and None
+        self.assertTrue(pair.horizontal)
+        self.assertEqual((pair.lo, pair.hi), (2, 4))
+        self.assertEqual(list(pair.span), [2, 3, 4, 5, 6])
+        self.assertTrue(scene.tile_map.is_wall(1, 3) and scene.tile_map.is_wall(1, 4))  # 레일은 지나갈 수 없음
+
+    def test_sweeps_back_and_forth(self):
+        scene = scene_of(self.LINES, player=(4, 1))
+        pair = scene.tesla_pairs[0]
         spec = config.TRAP_TESLA
-        pair.cycle.time = spec["rest"] + spec["warn"] - 0.01
+        seen = set()
+        for _ in range(int((2 * (pair.hi - pair.lo) / spec["speed"] + 2 * spec["pause"] + 0.2) / DT)):
+            pair.update(DT)
+            seen.add(round(pair.pos))
+            self.assertTrue(pair.lo <= pair.pos <= pair.hi)
+        self.assertEqual(seen, {2, 3, 4})
+        self.assertAlmostEqual(pair.pos, 2.0, delta=0.5)  # 끝까지 갔다 돌아옴
+
+    def test_hits_once_per_pass_and_jump_avoids(self):
+        scene = scene_of(self.LINES, player=(4, 3))
+        pair = scene.tesla_pairs[0]
         hp = scene.player.hp
-        step(scene, 0.3)
-        self.assertEqual(scene.player.hp, hp - spec["damage"])
-        # 점프로 넘으면 안 맞음
-        scene2 = scene_of(lines, player=(4, 1))
+        step(scene, 0.4)  # 처음 줄(3)에 서 있음 → 한 번만
+        self.assertEqual(scene.player.hp, hp - config.TRAP_TESLA["damage"])
+        # 점프로 넘으면 안 맞음: 줄 4 에서 기다렸다 번개가 오기 직전에 점프
+        scene2 = scene_of(self.LINES, player=(4, 4))
         pair2 = scene2.tesla_pairs[0]
-        pair2.cycle.time = spec["rest"] + spec["warn"] - 0.25
-        step(scene2, 0.05, [Action.JUMP])
-        step(scene2, 0.35)
-        self.assertEqual(scene2.player.hp, hp)
+        hp2 = scene2.player.hp
+        lead = 0.13 * config.TRAP_TESLA["speed"]  # 웅크렸다 떠오르는 시간(약 0.1초)만큼 미리 누름
+        while pair2.pos < 4 - config.TRAP_TESLA["half"] - lead:
+            step(scene2, DT)
+        step(scene2, DT, [Action.JUMP])
+        step(scene2, 0.5)
+        self.assertEqual(scene2.player.hp, hp2)
 
 
 class MapTest(unittest.TestCase):

@@ -288,39 +288,89 @@ class FlameVent:
 
 
 class TeslaPair:
-    """④ 전기 기둥 한 쌍 (맵 글자 `T` 두 개, 같은 줄에 사이는 바닥): 기둥에 스파크(예고) → 사이 칸에 번개 띠.
-    점프로만 넘는다(하늘색). 한 번 이어질 때 한 번만 맞는다."""
+    """④ 테슬라 코일 한 쌍 (2026-11-30 사용자 결정: 움직이는 코일로 교체). 맵 글자 `T` 두 개가 같은 줄(행 또는 열)에서 마주 보고,
+    각 코일은 그 줄과 직각으로 뻗은 레일(`=`)에 올라 있다. 두 코일 사이에 번개가 **항상** 이어져 있고, 코일이 레일 끝에서 끝까지
+    함께 왕복하며 번개 줄이 방을 쓸고 지나간다 (가로로 이어지면 위아래로, 세로로 이어지면 좌우로).
+    번개는 바닥 가까이 흐르는 하단 공격이라 점프로만 넘는다(하늘색). 번개 줄이 지나갈 때마다 그 줄에서 한 번만 맞는다."""
 
-    def __init__(self, a: Tile, b: Tile, offset: float = 0.0) -> None:
-        spec = config.TRAP_TESLA
-        self.a, self.b = a, b
-        dx = (b[0] > a[0]) - (b[0] < a[0])
-        dy = (b[1] > a[1]) - (b[1] < a[1])
-        n = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
-        self.tiles = [(a[0] + dx * k, a[1] + dy * k) for k in range(1, n)]
-        self.cycle = Cycle(spec["rest"], spec["warn"], spec["arc"], offset)
-        self.time = 0.0
+    def __init__(self, a: Tile, b: Tile, rails=frozenset(), is_wall=lambda c, r: False, offset: float = 0.0) -> None:
+        self.a, self.b = (a, b) if a <= b else (b, a)
+        (ac, ar), (bc, br) = self.a, self.b
+        self.horizontal = ar == br  # 번개가 가로로 이어짐 → 코일은 위아래로 움직임
+        self.is_wall = is_wall
+        # 코일이 움직이는 축 위의 범위: 두 레일이 함께 이어진 곳 (코일 칸 포함)
+        track = set(rails) | {self.a, self.b}
+
+        def extent(tile):
+            c, r = tile
+            lo = hi = r if self.horizontal else c
+            step = (lambda k: (c, k)) if self.horizontal else (lambda k: (k, r))
+            while step(lo - 1) in track:
+                lo -= 1
+            while step(hi + 1) in track:
+                hi += 1
+            return lo, hi
+
+        (alo, ahi), (blo, bhi) = extent(self.a), extent(self.b)
+        self.lo, self.hi = max(alo, blo), min(ahi, bhi)
+        start = ar if self.horizontal else ac
+        self.lo, self.hi = min(self.lo, start), max(self.hi, start)
+        self.pos = float(start)  # 코일이 있는 축 위치 (칸, 실수)
+        self.dir = 1 if start < self.hi else -1
+        self.pause = 0.0
+        self.time = offset
+        self.hit_line: int | None = None  # 이번에 지나가며 이미 맞힌 줄
 
     @property
-    def phase(self) -> tuple[str, float]:
-        return self.cycle.phase
+    def span(self) -> range:
+        """번개가 이어지는 칸 (축과 직각 방향, 두 코일 사이)."""
+        (ac, ar), (bc, br) = self.a, self.b
+        return range(ac + 1, bc) if self.horizontal else range(ar + 1, br)
+
+    def line(self) -> int | None:
+        """번개가 지금 덮고 있는 줄 (가운데에서 half 칸 안). 칸 사이를 지나는 중이면 None."""
+        k = round(self.pos)
+        return k if abs(self.pos - k) <= config.TRAP_TESLA["half"] else None
+
+    def line_tiles(self, k: int) -> list[Tile]:
+        tiles = [(c, k) if self.horizontal else (k, c) for c in self.span]
+        return [t for t in tiles if not self.is_wall(*t)]
+
+    @property
+    def coil_tiles(self) -> tuple[tuple[float, float], tuple[float, float]]:
+        """두 코일의 지금 자리 (칸 좌표 실수, 칸 왼쪽 아래 기준)."""
+        (ac, ar), (bc, br) = self.a, self.b
+        if self.horizontal:
+            return (ac, self.pos), (bc, self.pos)
+        return (self.pos, ar), (self.pos, br)
 
     def update(self, dt: float) -> None:
+        spec = config.TRAP_TESLA
         self.time += dt
-        self.cycle.update(dt)
+        if self.pause > 0.0:
+            self.pause -= dt
+        elif self.hi > self.lo:
+            self.pos += self.dir * spec["speed"] * dt
+            if self.pos >= self.hi or self.pos <= self.lo:
+                self.pos = max(self.lo, min(self.hi, self.pos))
+                self.dir = -self.dir
+                self.pause = spec["pause"]
+        if self.line() != self.hit_line:
+            self.hit_line = None
 
     def attack(self) -> EnemyAttack | None:
-        """번개가 막 이어진 strike 초 동안만 친다 (띠가 0.4초 내내 판정하면 점프 체공 0.43초로는 넘기 빠듯해서)."""
-        spec = config.TRAP_TESLA
-        name, p = self.cycle.phase
-        if name != ACTIVE or self.cycle.has_hit or p * spec["arc"] > spec["strike"]:
+        k = self.line()
+        if k is None or k == self.hit_line:
             return None
-        return EnemyAttack(frozenset(self.tiles), spec["damage"], parryable=False, dodgeable=False,
-                           jumpable=True, perfect_dodgeable=False)
+        return EnemyAttack(frozenset(self.line_tiles(k)), config.TRAP_TESLA["damage"], parryable=False,
+                           dodgeable=False, jumpable=True, perfect_dodgeable=False)
+
+    def on_hit(self) -> None:
+        self.hit_line = self.line()
 
 
 def pair_teslas(points: list[Tile], is_wall) -> list[tuple[Tile, Tile]]:
-    """전기 기둥을 짝지음: 같은 행·열에서 가장 가까운, 사이가 모두 바닥인 기둥끼리 (한 기둥은 한 짝에만)."""
+    """테슬라 코일을 짝지음: 같은 행·열에서 가장 가까운, 사이가 모두 바닥인 코일끼리 (한 코일은 한 짝에만)."""
     left = sorted(points)
     pairs = []
     while left:

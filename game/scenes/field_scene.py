@@ -94,7 +94,8 @@ class FieldScene:
         self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
         self.plates = list(self.tile_map.plates)
         self.plate_links = link_plates(self.plates, self.boulder_traps)
-        self.tesla_pairs = [TeslaPair(a, b) for a, b in pair_teslas(self.tile_map.teslas, wall)]
+        self.tesla_pairs = [TeslaPair(a, b, frozenset(self.tile_map.rails), wall)
+                            for a, b in pair_teslas(self.tile_map.teslas, wall)]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -296,7 +297,7 @@ class FieldScene:
             pair.update(dt)
             attack = pair.attack()
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
-                pair.cycle.has_hit = True
+                pair.on_hit()
 
     def _knock_aside(self, attack, knock_time: float | None = None) -> None:
         """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 돌진 범위(가로 3칸) 안에 떨어지면
