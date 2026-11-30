@@ -1058,7 +1058,8 @@ TRAP_BOULDER_SPRITE = {"frame": 96, "frames": 16, "hole_scale": 0.34, "mouth_sca
 #   번개가 카트에서 나옴): 위아래로 가면 앞에서 본 수레, 좌우로 가면 옆에서 본 수레. 간 거리 px_per_cycle 픽셀마다 바퀴 그림 frames 장이
 #   한 바퀴 돌고(살 90°), tie_px 마다 침목을 넘으며 1 픽셀 덜컹. 방전은 꼭대기 고리(top: 그림 아래에서)에서 짝 쪽 ground_reach 칸
 #   바닥(칸 아래 끝 + sag_floor)으로 내리꽂히고, 두 바닥 자리 사이를 바닥에 붙어 흐름. sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
-TRAP_TESLA_SPRITE = {"frame": (32, 49), "frames": 8, "top": 43, "sink": -6, "sag_floor": 8, "ground_reach": 0.6,
+#   (같은 날 사용자: 방전이 고리에서 뚝 떨어져 어색 → 코일을 낮추고(49 → 38), 방전은 고리에서 짝 쪽으로 곡선을 그리며 ground_reach 칸 앞 바닥에 내려앉음)
+TRAP_TESLA_SPRITE = {"frame": (32, 38), "frames": 8, "top": 31, "sink": -6, "sag_floor": 8, "ground_reach": 1.0,
                      "tile_px": 32, "px_per_cycle": 7.85, "tie_px": 8}
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 # 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).

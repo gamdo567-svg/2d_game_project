@@ -5,7 +5,7 @@ tesla_coil2/c3.png 테슬라 코일 (2026-11-30: 레일 카트 위 똑바로 선
 - arrow.png (24×7): 오른쪽을 향한 화살 (게임이 방향마다 돌림)
 - plate_down.png: 눌린 압력판 (1 픽셀 내려앉고 어둡게)
 - flame_jet.png (134×56 × 8): 분출구에서 오른쪽으로 뿜는 불줄기 (PixelLab 이펙트 vfx/trap-flame-jet, 게임이 방향마다 돌림)
-- tesla_front.png·tesla_side.png (32×41 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
+- tesla_front.png·tesla_side.png (32×38 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
   front = 앞에서 본 카트(위아래로 굴러감, 바퀴 접지면 무늬가 흐름), side = 옆에서 본 카트(좌우로, 바퀴 살이 돎)
 - rail_v.png·rail_h.png (32×32): 코일 레일 (계산)
 바위는 build_boulder.py 가 3D 로 계산해 만든다 (2026-11-30, 예전 boulder.png·flame.png 는 안 씀).
@@ -52,22 +52,27 @@ def flame_jet() -> Image.Image:
 
 
 CART_W, CART_FRAMES = 32, 8
-CHASSIS_H, WHEEL_R = 8, 5
+CHASSIS_H, WHEEL_R = 7, 5
 
 
 def _coil_image() -> Image.Image:
-    """PixelLab 테슬라 코일 (똑바로 선 모습, tesla_coil2/c3.png 48×48) 에서 받침판을 빼고 코일만 (25×30)."""
-    return Image.open(os.path.join(SRC, 'tesla_coil2', 'c3.png')).convert('RGBA').crop((11, 2, 36, 32))
+    """PixelLab 테슬라 코일 (똑바로 선 모습, tesla_coil2/c3.png 48×48) 에서 받침판을 빼고 코일만 (25×30) →
+    가운데 감긴 코일 9줄을 빼 낮춤 (25×21: 고리 14줄 + 코일 3줄 + 다리 4줄, 같은 날 사용자: 코일이 높아 방전이 뚝 떨어져 보임)."""
+    full = Image.open(os.path.join(SRC, 'tesla_coil2', 'c3.png')).convert('RGBA').crop((11, 2, 36, 32))
+    short = Image.new('RGBA', (full.width, 21), (0, 0, 0, 0))
+    short.paste(full.crop((0, 0, full.width, 14)), (0, 0))
+    short.paste(full.crop((0, 23, full.width, 30)), (0, 14))
+    return short
 
 
 def _cart_frame(coil: Image.Image, side: bool, f: int) -> Image.Image:
     """코일을 얹은 광산 수레 한 장 (32 × H). side: 옆에서 본 수레 (좌우로 굴러감, 바퀴 살이 돎),
     아니면 앞에서 본 수레 (위아래로 굴러감, 바퀴 접지면 무늬가 흐름). f: 바퀴 도는 단계 (0~7).
     수레 통은 쇠테 두른 나무판, 바퀴는 통 아래에 반쯤 가려짐, 코일은 통 위 쇠 받침에 섬."""
-    h = coil.height + 3 + CHASSIS_H + WHEEL_R + 3
+    h = coil.height + 3 + CHASSIS_H + WHEEL_R + 2
     img = Image.new('RGBA', (CART_W, h), (0, 0, 0, 0))
     px = img.load()
-    top = h - WHEEL_R - 3 - CHASSIS_H  # 수레 통 윗줄 (바퀴가 통 아래로 반 넘게 드러남)
+    top = h - WHEEL_R - 2 - CHASSIS_H  # 수레 통 윗줄 (바퀴가 통 아래로 반 넘게 드러남)
     wood, wood_hi, wood_dk = (112, 78, 50, 255), (146, 104, 66, 255), (70, 48, 32, 255)
     band, band_hi, outline = (70, 68, 74, 255), (138, 134, 140, 255), (28, 24, 26, 255)
     rim, rim_hi, spoke, hub = (40, 38, 42, 255), (128, 124, 130, 255), (160, 156, 162, 255), (196, 180, 140, 255)

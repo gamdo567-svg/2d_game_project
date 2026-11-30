@@ -303,13 +303,19 @@ def _draw_coil(renderer, grid, pair, which: int) -> None:
             renderer.draw_line(ax, ay, bx, by, (200, 238, 255))
     gx, gy = _ground(grid, pair, which)  # 고리 → 바닥으로 내리꽂는 방전
     hot = pair.line() is not None
+    # 고리 → 바닥: 고리에서 짝 쪽으로 거의 수평으로 뻗어 나가다 점점 휘어 바닥에 내려앉는 곡선 (2차 베지어)
     if pair.horizontal:
-        _draw_bolt(renderer, rng, tx, ty, gx, gy, 0.0, 6 * s, hot, main=True)
-    else:  # 짝이 위·아래에 있으면 몸통과 겹치지 않게 옆으로 휘어 나갔다 바닥에 꽂힘
+        cx, cy = tx + (gx - tx) * 0.75, ty + 3 * s
+    else:  # 짝이 위·아래면 몸통과 겹치지 않게 옆으로 부풀었다 내려앉음
         side = 1 if which == 0 else -1
-        mx, my = tx + side * 0.45 * grid.tile_size, (ty + gy) / 2
-        _draw_bolt(renderer, rng, tx, ty, mx, my, 0.0, 4 * s, hot, main=True, depth=4)
-        _draw_bolt(renderer, rng, mx, my, gx, gy, 0.0, 4 * s, hot, main=True, depth=4)
+        cx, cy = tx + side * 0.6 * grid.tile_size, (ty + gy) / 2
+    curve = []
+    for i in range(7):
+        u = i / 6
+        curve.append(((1 - u) ** 2 * tx + 2 * (1 - u) * u * cx + u * u * gx,
+                      (1 - u) ** 2 * ty + 2 * (1 - u) * u * cy + u * u * gy))
+    for (ax, ay), (bx, by) in zip(curve, curve[1:]):
+        _draw_bolt(renderer, rng, ax, ay, bx, by, 0.0, 2.5 * s, hot, main=True, depth=2)
     _soft_glow(renderer, gx, gy, 6 * s, 0.5)
     for _ in range(3):  # 바닥에 닿은 자리에서 불티
         a = rng.uniform(0.2, math.pi - 0.2)
