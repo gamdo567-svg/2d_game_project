@@ -6,7 +6,7 @@
 - 주인공은 하나를 방에서 방으로 옮긴다 (Player.enter_room: 체력·검 속성은 그대로).
 - 문(`>` 다음 방, `<` 이전 방)에 다 들어서면 화면이 어두워졌다(FADE) 다음 방의 맞은편 문 앞 칸에서 방 안쪽을 보고 선다.
   넘어가는 동안은 방을 멈춘다. 방에 들어서면 위에 방 이름이 잠깐 뜬다.
-- 마지막 방의 다음 문으로 들어가면 'STAGE CLEAR'.
+- 방마다 그 방 몬스터를 다 잡아야 다음 방 문(쇠창살)이 열린다 (같은 날 사용자 요청). 마지막 방의 다음 문으로 들어가면 'STAGE CLEAR'.
 
 pico2d 를 import 하지 않는다 (그리기는 renderer 로만).
 """
@@ -41,8 +41,8 @@ class Stage:
 
     def _room(self, index: int) -> FieldScene:
         if index not in self.rooms:
-            last = index == len(self.map_paths) - 1
-            self.rooms[index] = FieldScene(map_path=self.map_paths[index], respawn=False, lock_exit=last)
+            # 모든 방: 그 방 몬스터를 다 잡아야 다음 방 문이 열림 (같은 날 사용자 요청, 몬스터가 없는 방은 늘 열림)
+            self.rooms[index] = FieldScene(map_path=self.map_paths[index], respawn=False, lock_exit=True)
         return self.rooms[index]
 
     # ----- 로직 -----

@@ -2,7 +2,7 @@
 
 PixelLab map object (pixellab2/): slit.png 화살 구멍(벽), grate.png 불길 분출구 쇠창살(벽), plate.png 압력판(바닥),
 tesla_coil2/c3.png 테슬라 코일 (2026-11-30: 레일 카트 위 똑바로 선 코일). 이 스크립트가 함정 그림 폴더로 옮기고, 만든다:
-- arrow.png (24×7): 오른쪽을 향한 화살 (게임이 방향마다 돌림)
+- arrow.png (32×11): 오른쪽을 향한 화살 (게임이 방향마다 돌림, 2026-11-30 크게 다시)
 - plate_down.png: 눌린 압력판 (1 픽셀 내려앉고 어둡게)
 - flame_jet.png (134×56 × 8): 분출구에서 오른쪽으로 뿜는 불줄기 (PixelLab 이펙트 vfx/trap-flame-jet, 게임이 방향마다 돌림)
 - tesla_front.png·tesla_side.png (32×38 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
@@ -23,20 +23,39 @@ JET_W, JET_H, JET_FRAMES = 134, 56, 8
 
 
 def arrow() -> Image.Image:
-    img = Image.new('RGBA', (24, 7), (0, 0, 0, 0))
+    """오른쪽을 향한 화살 (32×11, 2026-11-30 사용자: 화살이 안 보임 → 크게): 굵은 나무 살(위 밝게·아래 어둡게·검은 테두리),
+    넓은 쇠 화살촉(빛 받는 윗면), 붉은 깃 셋. 게임이 방향마다 돌린다."""
+    w, h = 32, 11
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     px = img.load()
-    shaft, dark, tip, feather = (150, 108, 70, 255), (60, 40, 30, 255), (200, 200, 210, 255), (220, 210, 190, 255)
-    for x in range(3, 19):
-        px[x, 3] = shaft
-        px[x, 4] = dark
-    for k in range(4):  # 화살촉
-        for y in range(3 - k + 0, 4 + k - 0):
-            if 0 <= y < 7:
-                px[22 - k, y] = tip if k < 3 else dark
-    px[23, 3] = tip
-    for x in range(0, 5):  # 깃
-        px[x, 1 + (x % 2)] = feather
-        px[x, 5 - (x % 2)] = feather
+    edge = (34, 24, 20, 255)
+    wood_hi, wood, wood_dk = (196, 150, 96, 255), (150, 106, 64, 255), (96, 64, 38, 255)
+    steel_hi, steel, steel_dk = (236, 240, 246, 255), (172, 178, 190, 255), (96, 100, 112, 255)
+    red_hi, red, red_dk = (236, 88, 72, 255), (184, 44, 40, 255), (110, 24, 26, 255)
+    cy = 5
+    for x in range(6, 24):  # 살 (3 줄 + 테두리)
+        px[x, cy - 2] = edge
+        px[x, cy - 1] = wood_hi
+        px[x, cy] = wood
+        px[x, cy + 1] = wood_dk
+        px[x, cy + 2] = edge
+    head = {31: 0, 30: 1, 29: 1, 28: 2, 27: 2, 26: 3, 25: 3, 24: 4, 23: 2}  # x → 반폭 (뾰족한 촉 + 미늘 + 꽂는 통)
+    for x, half in head.items():
+        for y in range(cy - half - 1, cy + half + 2):
+            if 0 <= y < h:
+                px[x, y] = edge
+    for x, half in head.items():
+        for y in range(cy - half, cy + half + 1):
+            px[x, y] = steel_hi if y < cy else (steel if y == cy else steel_dk)
+    px[31, cy] = steel_hi
+    for x in range(0, 9):  # 깃: 살 위·아래로 비스듬히 벌어진 붉은 깃 (앞쪽이 좁음)
+        spread = 1 + (9 - x) // 2
+        for side in (-1, 1):
+            for k in range(1, spread + 1):
+                y = cy + side * k
+                if 0 <= y < h:
+                    px[x, y] = edge if k == spread else (red_hi if side < 0 and k == 1 else (red if side < 0 else red_dk))
+        px[x, cy] = wood_dk
     return img
 
 

@@ -147,18 +147,24 @@ def trap_actors(scene) -> list:
 
 
 def _draw_arrow(renderer, grid, arrow) -> None:
-    """화살 (1.5배) + 지나온 길에 흰 줄무늬 잔상 (빠르게 날아오는 게 보이게)."""
+    """화살 (32×11 그림을 원본 크기 × RENDER_SCALE 로, 2026-11-30 사용자: 화살이 안 보임 → 크게) + 지나온 길에 바람 자국
+    (흰 줄 두 가닥이 뒤로 갈수록 옅고 짧게)과 화살 둘레 옅은 빛."""
     s = config.RENDER_SCALE
     x, y = grid.origin_x + arrow.x * grid.tile_size, grid.origin_y + arrow.y * grid.tile_size
     y += 10 * s  # 허리 높이로 날아감
     dx, dy = arrow.d
-    for k, color in ((1, (255, 250, 230)), (2, (220, 210, 190)), (3, (170, 160, 145))):
-        back = k * 0.45 * grid.tile_size
+    px, py = -dy, dx  # 날아가는 쪽과 직각
+    tail = 14 * s  # 화살 꽁무니 (그림 가운데에서)
+    for k, (color, length) in enumerate((((255, 252, 236), 1.1), ((226, 216, 196), 0.9), ((176, 166, 150), 0.7))):
+        back = tail + k * 0.55 * grid.tile_size
         x0, y0 = x - dx * back, y - dy * back
-        x1, y1 = x - dx * (back + 0.4 * grid.tile_size), y - dy * (back + 0.4 * grid.tile_size)
-        renderer.draw_line(x0, y0, x1, y1, color)
-        renderer.draw_line(x0 + dy * s, y0 + dx * s, x1 + dy * s, y1 + dx * s, color)
-    renderer.draw_image_rotated(str(IMG / "arrow.png"), x, y, 36 * s, 11 * s, ANGLE[arrow.d])
+        x1, y1 = x0 - dx * length * 0.5 * grid.tile_size, y0 - dy * length * 0.5 * grid.tile_size
+        for off in (-2, 2):
+            ox, oy = px * off * s, py * off * s
+            renderer.draw_line(x0 + ox, y0 + oy, x1 + ox, y1 + oy, color)
+            renderer.draw_line(x0 + ox + px, y0 + oy + py, x1 + ox + px, y1 + oy + py, color)
+    renderer.fill_mist(x - 9 * s, y - 9 * s, x + 9 * s, y + 9 * s, 0.12)
+    renderer.draw_image_rotated(str(IMG / "arrow.png"), x, y, 32 * s, 11 * s, ANGLE[arrow.d])
 
 
 def _draw_flame_jet(renderer, grid, vent) -> None:

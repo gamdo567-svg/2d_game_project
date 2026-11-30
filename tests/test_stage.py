@@ -1,5 +1,6 @@
 """스테이지 테스트 (pico2d 없이, 2026-11-30): 방마다 다른 크기, 문으로 다음·이전 방, 방 상태 기억, 몬스터가 다시 나타나지 않음,
-마지막 방은 몬스터를 다 잡아야 출구가 열리고 들어가면 클리어, 1스테이지 맵 5개가 읽히고 입구에서 출구까지 이어짐."""
+방마다 몬스터를 다 잡아야 출구가 열리고 마지막 방 출구로 들어가면 클리어, 1스테이지 맵 5개가 읽히고 입구에서 출구까지 이어지며
+함정을 피해 갈 수 없음 (assets/maps/build_stage1.py 의 검사)."""
 import tempfile
 import unittest
 from collections import deque
@@ -103,6 +104,22 @@ class StageTest(unittest.TestCase):
         self.assertTrue(stage.cleared)
 
 
+class EveryRoomLockedTest(unittest.TestCase):
+    def test_first_room_with_monsters_is_locked(self):
+        """마지막 방이 아니어도 그 방 몬스터를 다 잡아야 다음 문이 열림 (2026-11-30 사용자 요청)."""
+        stage = Stage(write_maps(ROOM_B, ROOM_A))
+        room = stage.room
+        self.assertTrue(room.exit_locked)
+        for m in room.monsters:
+            m.hp = 0
+            m.state = "dead"
+        self.assertFalse(room.exit_locked)
+
+    def test_room_without_monsters_is_open(self):
+        stage = Stage(write_maps(ROOM_A, ROOM_B))
+        self.assertFalse(stage.room.exit_locked)
+
+
 class NoRespawnTest(unittest.TestCase):
     def test_stage_monsters_stay_dead(self):
         path, = write_maps(ROOM_B)
@@ -137,6 +154,16 @@ class Stage1MapsTest(unittest.TestCase):
             self.assertIn(tm.next_doors[0], seen, path)
             room = FieldScene(map_path=path, respawn=False)
             self.assertTrue(room.monsters or i == 1, path)  # 1-2 는 함정 회랑
+
+    def test_traps_cannot_be_bypassed(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("build_stage1", config.MAP_DIR / "build_stage1.py")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        for i, make in enumerate(builder.ROOMS, 1):
+            room = make()
+            self.assertEqual(builder.check(i, room), [], f"stage1_{i}")
+            self.assertEqual(room.text(), config.STAGE1_MAPS[i - 1].read_text(encoding="utf-8"), "맵 파일이 생성기와 다름")
 
 
 if __name__ == "__main__":
