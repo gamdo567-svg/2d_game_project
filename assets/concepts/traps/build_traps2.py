@@ -1,23 +1,22 @@
 """함정 2차 그림 (2026-11-30): 화살 발사 벽·굴러오는 바위·불길 분출구·전기 기둥.
 
-PixelLab map object (pixellab2/): slit.png 화살 구멍(벽), grate.png 불길 분출구 쇠창살(벽), boulder.png 바위(96, 3칸),
-plate.png 압력판(바닥), tesla.png 전기 기둥(32×64). 이 스크립트가 함정 그림 폴더로 옮기고, 계산으로 만든다:
+PixelLab map object (pixellab2/): slit.png 화살 구멍(벽), grate.png 불길 분출구 쇠창살(벽), plate.png 압력판(바닥),
+tesla_v2/c3.png 전기 기둥 (2026-11-30 다시: 아래쪽 전극 구). 이 스크립트가 함정 그림 폴더로 옮기고, 만든다:
 - arrow.png (24×7): 오른쪽을 향한 화살 (게임이 방향마다 돌림)
 - plate_down.png: 눌린 압력판 (1 픽셀 내려앉고 어둡게)
-- flame.png (32×48 × 8): 칸 하나를 덮는 불기둥 (바닥에서 솟아 일렁임, 반복 재생)
+- flame_jet.png (134×56 × 8): 분출구에서 오른쪽으로 뿜는 불줄기 (PixelLab 이펙트 vfx/trap-flame-jet, 게임이 방향마다 돌림)
+- tesla.png (38×62): 전기 기둥
+바위는 build_boulder.py 가 3D 로 계산해 만든다 (2026-11-30, 예전 boulder.png·flame.png 는 안 씀).
 실행: python assets/concepts/traps/build_traps2.py
 """
-import math
 import os
-import random
 
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'pixellab2')
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'images', 'traps'))
-FLAME_W, FLAME_H, FLAME_FRAMES = 32, 48, 8
-FLAME_COLORS = [(255, 250, 220), (255, 226, 120), (255, 170, 60), (232, 104, 36), (168, 52, 28), (96, 30, 24)]
+JET_W, JET_H, JET_FRAMES = 134, 56, 8
 
 
 def arrow() -> Image.Image:
@@ -38,34 +37,25 @@ def arrow() -> Image.Image:
     return img
 
 
-def flame_frame(f: int) -> Image.Image:
-    """칸 하나 (32 폭) 위로 솟는 불기둥. 아래가 밝고 위로 갈수록 붉고 어두워지며 끝이 들쭉날쭉 일렁임."""
-    rng = random.Random(100 + f)
-    img = Image.new('RGBA', (FLAME_W, FLAME_H), (0, 0, 0, 0))
-    px = img.load()
-    t = f / FLAME_FRAMES * 2 * math.pi
-    for y in range(FLAME_H):
-        h = (FLAME_H - 1 - y) / (FLAME_H - 1)  # 0 바닥 → 1 꼭대기
-        half = 13 * (1 - h) ** 0.6 + 1.5 * math.sin(t * 2 + y * 0.4)
-        sway = 2.5 * math.sin(t + y * 0.18) * h
-        for x in range(FLAME_W):
-            dx = abs(x - 15.5 - sway)
-            edge = half - dx
-            if edge < 0:
-                continue
-            core = edge / max(1.0, half)  # 0 가장자리 → 1 가운데
-            heat = (1 - h) * 0.65 + core * 0.45 + rng.uniform(-0.05, 0.05)
-            idx = max(0, min(len(FLAME_COLORS) - 1, int((1 - heat) * len(FLAME_COLORS))))
-            alpha = 255 if h < 0.75 else round(255 * max(0.0, (1 - h) / 0.25))
-            if h > 0.55 and rng.random() < (h - 0.55) * 1.6:
-                continue  # 끝은 떨어져 흩어짐
-            px[x, y] = FLAME_COLORS[idx] + (alpha,)
-    return img
+def flame_jet() -> Image.Image:
+    """PixelLab 이펙트(vfx/trap-flame-jet.png, 3열 격자 134×56 × 8)를 가로 한 줄 시트로 옮긴다.
+    불은 오른쪽(+x)으로 뿜고, 분출구(뿜는 자리)는 프레임의 (9, 28)."""
+    src = Image.open(os.path.join(HERE, 'vfx', 'trap-flame-jet.png')).convert('RGBA')
+    sheet = Image.new('RGBA', (JET_W * JET_FRAMES, JET_H), (0, 0, 0, 0))
+    for f in range(JET_FRAMES):
+        x, y = (f % 3) * JET_W, (f // 3) * JET_H
+        sheet.alpha_composite(src.crop((x, y, x + JET_W, y + JET_H)), (f * JET_W, 0))
+    return sheet
+
+
+def tesla() -> Image.Image:
+    """PixelLab 전기 기둥 (tesla_v2/c3.png 64×64 에서 기둥만 38×62): 장식 받침, 구리 코일, 오른쪽 아래 전극 구."""
+    return Image.open(os.path.join(SRC, 'tesla_v2', 'c3.png')).convert('RGBA').crop((13, 1, 51, 63))
 
 
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
-    for name in ('slit', 'grate', 'boulder', 'plate', 'tesla'):
+    for name in ('slit', 'grate', 'plate'):
         Image.open(os.path.join(SRC, name + '.png')).convert('RGBA').save(os.path.join(OUT, name + '.png'))
     arrow().save(os.path.join(OUT, 'arrow.png'))
     plate = Image.open(os.path.join(SRC, 'plate.png')).convert('RGBA')
@@ -78,10 +68,8 @@ def main() -> None:
             if a:
                 px[x, y] = (r * 3 // 4, g * 3 // 4, b * 3 // 4, a)
     down.save(os.path.join(OUT, 'plate_down.png'))
-    sheet = Image.new('RGBA', (FLAME_W * FLAME_FRAMES, FLAME_H), (0, 0, 0, 0))
-    for f in range(FLAME_FRAMES):
-        sheet.alpha_composite(flame_frame(f), (FLAME_W * f, 0))
-    sheet.save(os.path.join(OUT, 'flame.png'))
+    flame_jet().save(os.path.join(OUT, 'flame_jet.png'))
+    tesla().save(os.path.join(OUT, 'tesla.png'))
     print('traps2 ->', OUT)
 
 
