@@ -967,7 +967,7 @@ MINER_RUN = {"windup": 0.7, "speed": 6.0, "tiles": 3, "strike": 0.2, "depth": 2,
 MINER_SWEEP = {"windup": 0.8, "damage": 16, "recover": 1.1, "width": 3, "cooldown": 2.5, "weight": 0.4}
 # ④ 박힌 곡괭이 뽑기: pull 초 동안 끙끙 (이동·방향 전환·공격 없음, 모든 방향에서 맞음, 맞아도 시간이 그대로)
 #   → 뽑힘·반동 release 초. 기절해도 박힌 상태가 남아 기절이 끝나면 남은 시간만큼 마저 뽑음.
-MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 2.4}  # 한 번 당기는 주기 (다시 잡음 → 천천히 체중을 실음 → 버팀 → 숨 돌림)
+MINER_STUCK = {"pull": 2.8, "release": 0.55, "tug_cycle": 2.8}  # 한 주기 = 뽑기 시간 (같은 날 사용자: 끙끙대다 돌아올 때 버벅임 → 주기가 박힌 자세로 끝난 순간 뽑기 시작), 뽑기 0.3 → 0.55초  # 한 번 당기는 주기 (다시 잡음 → 천천히 체중을 실음 → 버팀 → 숨 돌림)
 MINER_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "miner"
 BURN_BODY_MINER = (16, 36)
 MINER_SPRITE_SIZE = 128  # 원본 프레임 (정사각, assets/concepts/miner/build_miner_sheets.py 가 맞춘 캔버스)

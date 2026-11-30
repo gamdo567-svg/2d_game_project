@@ -106,6 +106,7 @@ class Miner:
         self.stuck_point: tuple[float, float] | None = None  # 곡괭이 끝이 박힌 자리 (칸 좌표, 그리기용)
         self.squash_left = 0.0
         self.hitstop_left = 0.0  # 맞는 순간 잠깐 멈춤 (휘두르기·찍기)
+        self.idle_since = 0.0  # 쉼에 들어선 때 (대기 숨쉬기를 첫 장부터 — 동작이 끝나고 넘어갈 때 튀지 않게)
 
     # ----- 조회 -----
     @property
@@ -330,6 +331,8 @@ class Miner:
             self._decide(player_tile, can_place)
 
     def _rest(self, seconds: float = config.MINER_REST_TIME) -> None:
+        if self.state not in (REST, WALK):
+            self.idle_since = self.time
         self.state = REST
         self.state_left = seconds
         self.pattern = None
@@ -568,7 +571,7 @@ class Miner:
                 return "sweep_out", self._phase(config.MINER_SWEEP["recover"])
         if s == WALK and self._move_t < 1.0:
             return "walk", (self.walk_distance / 2.0) % 1.0
-        return "idle", (self.time / 1.6) % 1.0
+        return "idle", ((self.time - self.idle_since) / 1.6) % 1.0
 
     # ----- 그리기 -----
     def warning_color(self) -> tuple[int, int, int]:
