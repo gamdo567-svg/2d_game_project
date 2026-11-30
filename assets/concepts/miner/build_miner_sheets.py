@@ -51,8 +51,11 @@ ALIAS = {
     # 핵심 자세 Pull_Regrip·Pull_Breath (정면은 곡괭이 머리를 inpaint 로 고침) 사이를 PixelLab 이 그림. 젖히는 사이 장은 곡괭이를
     # 머리 위로 뽑아 들어 빼고 끝 장만 씀. 후면은 다시 잡기 자세가 안 나와 예전 비틀기(pull3_north)를 씀.
     "pa_south": "p1_south", "pb_south": "p2_south", "pc_south": "p3_south", "pd_south": "p4_south",
-    "pa_east": "p1_east", "pb_east": "p2_east", "pc_east": "p3_east", "pd_east": "p4_east",
+    # 측면 숨 고르기는 곡괭이 너머로 걸어 나갔다 돌아와 (같은 날 사용자: 제자리걸음·버벅임) 빼고, 다시 잡기를 거꾸로 돌려 원래 자세로
+    "pa_east": "p1_east", "pb_east": "p2_east", "pc_east": "p1_east", "pd_east": "p1_east",
     "pa_north": "pull3_north", "pb_north": "pull3_north", "pc_north": "p3_north", "pd_north": "p4_north",
+    # 휘두르기 마무리 (같은 날 사용자: 제자리걸음) — 내딛는 장(step)은 몸이 옆으로 걸어갔다 미끄러져 돌아와 빼고,
+    # step 자리에는 각 동작의 첫 장(= 휘두른 자세)만, recov 는 끝 두 장(제자리에서 곡괭이를 세움)만 씀.
     # 휘두르기 18장 (같은 날 사용자: 준비·마무리 장 늘리기): 빼기 → 깊게 비틀기(coil) → 휘두름 → 맞는 순간 → 끌려 내딛기(step) → 다시 세움(recov)
     "step_south": "step2_south", "recov_south": "recover2_south",  # 정면 내딛기 자세는 좌우로 뒤집어 휘두른 쪽(오른쪽)에 맞춤
     "step_east": "recover_east", "recov_east": "recover_east",  # 측면은 내딛고 다시 세우는 8장이 한 동작
@@ -61,6 +64,7 @@ ALIAS = {
 # 방향별로 맞출 기준을 바꿈 ("flip:" = 그 그림을 좌우로 뒤집어 기준으로)
 KEY_OVERRIDE = {
     "pb_north": "anim:slam_north:6", "pc_north": "anim:slam_north:6",
+    "pc_east": "anim:slam_east:6", "pd_east": "anim:slam_east:6",
     "step_north": "flip:anim:sweep_north:6",  # 후면 끝 장은 뒤집어 씀 (휘두른 쪽)
     "recov_east": "anim:sweep_east:6",
 }
