@@ -976,7 +976,7 @@ MINER_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, �
 # 동작 시트 (assets/concepts/miner/sheet_plan.json, PixelLab). 장 번호:
 #   idle 4 · walk 6 · slam 13 (0~6 곡괭이를 머리 위로 들어 올림 · 7~11 내리침(9 잔상) · 12 바닥에 박힌 자세)
 #   run 17 (0~6 어깨 뒤로 들고 몸을 숙임 · 7~12 달리기 · 13~16 내리찍어 박힘) · sweep 10 (0~3 허리 옆으로 뺌 · 4~9 가로 휘두름(6~8 잔상))
-#   pull 5 (박힌 곡괭이를 뒤로 젖혀 당김, 곡괭이 끝은 그대로) · release 7 (뽑아 들고 일어섬) · death 7
+#   pull 5 (박힌 곡괭이를 뒤로 젖혀 당김, 장마다 곡괭이 끝을 같은 자리에 고정) · release 7 (뽑아 들고 일어섬) · death 7
 MINER_ANIMS = {
     "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
     "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 5),)},
@@ -1001,7 +1001,7 @@ MINER_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 7, "duration": 
 MINER_RUN_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 5, "duration": 0.22, "frequency": 22}}
 MINER_SWEEP_EFFECT = {**SPIDER_CLAW_EFFECT, "shake": {"amplitude": 2, "duration": 0.08, "frequency": 26}}
 MINER_DUST_EFFECT = {**SENTINEL_DUST_EFFECT, "shake": None}
-MINER_PICK_TIP = {"east": (1.12, -0.28), "west": (-1.12, -0.28), "north": (-1.12, -0.06), "south": (0.97, -0.38)}  # 박힌 곡괭이 끝 (발 칸 가운데에서, 칸)
+MINER_PICK_TIP = {"east": (1.12, -0.28), "west": (-1.12, -0.28), "north": (-0.1, -0.3), "south": (-0.06, -0.8)}  # 박힌 곡괭이 끝 (발 칸 가운데에서, 칸)
 COLOR_MINER = {"cloth": (112, 66, 48), "edge": (38, 28, 30), "helmet": (96, 86, 82), "eye": (230, 160, 60),
                "handle": (110, 74, 50), "iron": (118, 92, 80), "rust": (150, 74, 44)}
 # 테스트용 (2026-11-30 사용자: 곡괭이꾼만 시험하게 이전 몬스터들은 어그로를 끔): 이 종류는 다가가도 때려도 깨어나지 않음 (피해만 받음)

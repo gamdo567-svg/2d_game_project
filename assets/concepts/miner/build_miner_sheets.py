@@ -31,9 +31,16 @@ PLAN_KEYS = {anim.format(view=v): key.format(view=v) for parts in PLAN.values() 
 # 방향마다 고른 실제 애니메이션 (잘 나온 것으로): 이름 → 다른 이름, 또는 "key:<키 그림>" (한 장짜리 정지 그림)
 ALIAS = {
     "idle_south": "key:idle96_south",  # 템플릿이 정면에서 곡괭이를 빼먹어 기본 자세 한 장
-    "slam_north": "slam2_north",  # 후면 내려찍기 두 번째 판 (곡괭이가 앞 왼쪽 바닥에 박힘)
+    # 정면·후면 (2026-11-30 사용자: 앞을 보면 앞으로 내려찍고 앞으로 휘둘러야 함): 앞 바닥에 박는 자세(Front_Embedded)를 끝으로 다시 그린 판
+    "slam_south": "fslam_south",
+    "slam_north": "fslam_north",
+    "pull_south": "fpull_south",  # 앞에 박힌 곡괭이를 뒤로 젖혀 당김 (곡괭이가 머리 위로 튀는 3번째 장은 뺌)
+    "pull_north": "fpull_north",  # 처음 두 장만 박힌 채
+    "release_south": "frelease_south",
+    "release_north": "frelease_north",
+    "sweep_south": "fsweep_south",  # 허리 높이로 앞을 가로지름 (머리 위로 넘어가는 가운데 두 장은 뺌)
+    "sweep_north": "fsweep_north",
     "pull_east": "pull2_east",  # 측면: 박힌 장 → 뒤로 젖혀 당기는 자세 (곡괭이 끝이 그대로)
-    "pull_north": "pull2_north",  # 후면: 처음 세 장만 박힌 채 (그 뒤는 곡괭이를 들어 버려 안 씀)
 }
 
 
@@ -125,6 +132,29 @@ def placed(anim: str, key: str) -> list[Image.Image]:
     return out
 
 
+PIN_SHEETS = {"pull"}  # 장마다 곡괭이 끝을 첫 장 자리에 고정하는 시트 (박힌 곡괭이가 움직이지 않게)
+
+
+def pick_tip(im: Image.Image, view: str) -> tuple[int, int]:
+    """박힌 곡괭이 끝 (그림 좌표): 정면·후면은 가장 아래 점, 측면은 아래쪽에서 몸 가운데(64)에서 가장 먼 점."""
+    a = im.getchannel('A').load()
+    pts = [(x, y) for y in range(im.height) for x in range(im.width) if a[x, y] > 0]
+    if view == 'east':
+        return max(pts, key=lambda p: p[1] + 1.5 * abs(p[0] - SIZE // 2))
+    return max(pts, key=lambda p: (p[1], -abs(p[0] - SIZE // 2)))
+
+
+def pin(frames: list[Image.Image], view: str) -> list[Image.Image]:
+    tx, ty = pick_tip(frames[0], view)
+    out = []
+    for im in frames:
+        x, y = pick_tip(im, view)
+        canvas = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        canvas.paste(im, (tx - x, ty - y), im)
+        out.append(canvas)
+    return out
+
+
 def silhouette(sheet: Image.Image, color: tuple[int, int, int]) -> Image.Image:
     a = sheet.getchannel('A')
     flat = Image.new('RGBA', sheet.size, color + (255,))
@@ -142,6 +172,8 @@ def main() -> None:
                 if isinstance(picks, dict):
                     picks = picks[view]
                 frames += [got[i] for i in picks] if picks is not None else got
+            if sheet_name in PIN_SHEETS:
+                frames = pin(frames, view)
             sheet = Image.new('RGBA', (SIZE * len(frames), SIZE), (0, 0, 0, 0))
             for i, im in enumerate(frames):
                 sheet.alpha_composite(im, (SIZE * i, 0))
