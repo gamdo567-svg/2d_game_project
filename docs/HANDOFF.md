@@ -16,6 +16,13 @@
 
 ---
 
+## 2026-12-01 — 효과음 (Claude Code)
+- 브랜치 / 마지막 커밋: `claude/sfx` (`claude/stage-1` 위에서 시작) / 이 항목을 담은 커밋
+- 한 일: PixelLab 으로 효과음 55개 생성(`assets/sounds/sfx/`, 다듬기 `assets/sounds/process_sfx.py`), 소리 이벤트(`game/audio/sounds.py`)를
+  장면이 모으고 `game/render/sound_player.py` 가 거리별 볼륨으로 재생. 몬스터·함정·주인공·문·클리어. D-066.
+- 현재 상태: 전체 테스트 통과, `python main.py --frames 120` 통과. 소리는 파형으로만 확인했고 실제로 들어 보지 못함.
+- 남은 문제 / 다음 할 일: 소리 크기·종류는 들어 보고 조정 (`SOUND_GAIN`, 프롬프트 다시 생성). 배경음 [미정]. 발소리 없음.
+
 ## 2026-11-30 — 1스테이지 (Claude Code)
 - 브랜치 / 마지막 커밋: `claude/stage-1` (`claude/traps-2` 위에서 시작) / 이 항목을 담은 커밋
 - 한 일: 방 5개(`assets/maps/stage1_1~5.txt`, 24×14 ~ 40×22)를 문 `<`·`>` 로 잇는 스테이지(`game/scenes/stage.py`). 방마다 크기 다름,

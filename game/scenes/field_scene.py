@@ -27,6 +27,7 @@ from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
 from game.combat.traps import ArrowTrap, AxeTrap, BoulderTrap, FlameVent, SpikeTrap, TeslaPair, pair_teslas
+from game.audio.sounds import SoundQueue, monster_sounds
 from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
@@ -112,8 +113,16 @@ class FieldScene:
         self.player = Player(grid, *start, can_enter=self.can_enter)
         self.camera = Camera(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, grid.width_px, grid.height_px)
         self.effects: list[SpriteEffect] = []  # 재생 중인 이펙트 (그리기 전용)
+        self.sounds = SoundQueue()  # 이번 프레임에 난 효과음 (재생은 game/render/sound_player.py, 2026-12-01)
+        self._swing_flip = False
         self.shake = ScreenShake()
         self._follow_player()
+
+    @property
+    def player_tile(self) -> tuple[float, float]:
+        """소리를 듣는 자리 (주인공이 보이는 칸, 칸 가운데 기준)."""
+        col, row = self.player.mover.visual_position
+        return col + 0.5, row + 0.5
 
     def _default_start(self) -> tuple[int, int]:
         """맵에 P 가 없을 때 주인공 자리: 예전 기본 칸이 바닥이면 거기, 아니면 문 앞·첫 바닥 칸 (스테이지 방은 문으로 들어옴)."""
@@ -168,17 +177,26 @@ class FieldScene:
 
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
+        state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
         self.player.update(dt, input_state)
+        self._player_sounds(state0)
+        # 몬스터 소리: 이번 프레임 전 상태 (어그로가 깨우거나 맞아서 바뀌는 것까지 비교)
+        before = {id(m): (m.state, getattr(m, "pattern", None)) for m in self.monsters}
         for shake in self.player.shake_requests:  # 검 속성이 다 차오른 순간 등
             self.shake.start(**shake)
         if self.player.discharge_requested:  # 검의 번개를 끔: 전기 게이지가 찬 상대가 모두 감전 (2026-11-20)
             for target in [*self.dummies, *self.monsters]:
                 target.discharge()  # 안의 전기가 모이기 시작 (잠시 뒤 터짐)
+        if self.player.strikes:  # 칼을 휘두름 (3타 찌르기는 찌르는 소리)
+            first = self.player.strikes[0]
+            self._swing_flip = not self._swing_flip
+            self.sounds.emit("sword_thrust" if first.reach >= 2 else ("sword_swing1" if self._swing_flip else "sword_swing2"))
         for strike in self.player.strikes:
             tiles = attack_tiles(strike, self.tile_map.is_wall)
             for dummy in self.dummies:
                 if (dummy.col, dummy.row) in tiles and dummy.take_hit(strike.damage, strike.direction):
+                    self.sounds.emit("hit_flesh", dummy.col, dummy.row)
                     if strike.element == config.BURN_ELEMENT:
                         dummy.ignite()  # 불 속성 칼: 불이 붙음
                     elif strike.element == config.CHARGE_ELEMENT:
@@ -188,9 +206,12 @@ class FieldScene:
                     continue
                 if isinstance(monster, Sentinel) and monster.blocks((strike.col, strike.row)):
                     monster.on_blocked(strike.direction)  # 정면: 방패가 막음 (피해·불·전기 없음)
+                    self.sounds.emit("guard_block", *monster.center)
                     self._aggro_hit(monster)
                     continue
                 if monster.take_hit(strike.damage, strike.direction):
+                    hard = monster_kind(monster) in ("golem", "sentinel")  # 돌·쇠는 딱딱한 소리
+                    self.sounds.emit("hit_stone" if hard else "hit_flesh", *monster.center)
                     self._aggro_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element == config.BURN_ELEMENT:
                         monster.ignite()
@@ -214,6 +235,10 @@ class FieldScene:
                     self.webs.lob(mouth, tiles, offset)  # 넓은 거미줄 그물이 날아감 (떨어지면 바닥에 깔림)
             else:
                 golem.update(dt, player_tile, can_place)
+            spat = isinstance(golem, Spider) and bool(golem.web_shots or golem.web_lobs)
+            for name in monster_sounds(monster_kind(golem), before[id(golem)], (golem.state, getattr(golem, "pattern", None)),
+                                       bool(golem.attacks), bool(golem.effects), spat):
+                self.sounds.emit(name, *golem.center)
             for attack in golem.attacks:
                 result = self.player.receive_attack(attack)
                 if attack.side_push != (0, 0):
@@ -238,8 +263,13 @@ class FieldScene:
             self.player.snare.root()  # 일자 거미줄에 맞음: 묶임 (회피하면 풀림)
         if any(target.burst_now for target in [*self.dummies, *self.monsters]):
             self.shake.start(**config.SHOCK_SHAKE)  # 모인 전기가 터지는 순간 화면이 짧게 흔들림
+            self.sounds.emit("shock")
         self._update_effects(dt)
         self._follow_player()
+        if self.player.hp < hp0:
+            self.sounds.emit("player_hurt")
+        if locked0 and not self.exit_locked:
+            self.sounds.emit("door_open")  # 몬스터를 다 잡아 출구 쇠창살이 열림
         self.door_request = None  # 문 칸에 다 들어섰으면 스테이지에 알림
         if not self.player.mover.is_moving:
             if player_tile in self.tile_map.back_doors:
@@ -289,12 +319,18 @@ class FieldScene:
         """함정을 돌리고, 주인공이 위험한 칸에 있으면 친다 (점프·회피 판정은 Player.receive_attack)."""
         tile = (self.player.col, self.player.row)
         for spike in self.spikes:
+            up0 = spike.phase[0]
             spike.update(dt)
+            if spike.phase[0] != up0 and spike.phase[0] == "up":
+                self.sounds.emit("spike_up", spike.col, spike.row)
             attack = spike.attack()
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 spike.has_hit = True
         for axe in self.axes:
+            swing0 = axe.swing
             axe.update(dt, tile)
+            if (swing0 < 0) != (axe.swing < 0):  # 날이 가운데를 지나감
+                self.sounds.emit("axe_swing", axe.col, axe.row)
             attack = axe.attack()
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 axe.on_hit()
@@ -304,7 +340,10 @@ class FieldScene:
     def _update_traps2(self, dt: float, tile) -> None:
         """함정 2차 (2026-11-30): 화살(패링하면 부서짐)·불길(맞으면 불이 붙음)·바위(압력판, 맞으면 옆으로 튕김)·번개(점프로만)."""
         for trap in self.arrow_traps:
+            count0 = len(trap.arrows)
             trap.update(dt)
+            if len(trap.arrows) > count0:
+                self.sounds.emit("arrow_fire", trap.col, trap.row)
             for arrow, attack in trap.attacks():
                 if tile in attack.tiles:
                     result = self.player.receive_attack(attack)
@@ -312,17 +351,27 @@ class FieldScene:
                     if result == PARRIED:  # 쳐낸 화살이 부서지며 불꽃
                         self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, arrow.x, arrow.y + 0.3)])
             for x, y, why in trap.broken:
+                self.sounds.emit("arrow_break", x, y)
                 if why == "wall":
                     self._start_effects([SpriteEffect(config.MINER_DUST_EFFECT, x, y)])
         for vent in self.flame_vents:
+            phase0 = vent.phase[0]
             vent.update(dt)
+            if vent.phase[0] != phase0 and vent.phase[0] in ("warn", "active"):
+                self.sounds.emit("flame_warn" if vent.phase[0] == "warn" else "flame_burst", vent.col, vent.row)
             attack = vent.attack()
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 vent.cycle.has_hit = True
                 self.player.burn.ignite()  # 불이 붙음 (회피하면 꺼짐)
+                self.sounds.emit("burn_ignite")
         for boulder in self.boulder_traps:
             rumbling = boulder.state == "rumble"
+            rocks0 = len(boulder.rocks)
             boulder.update(dt)
+            if boulder.state == "rumble" and not rumbling:
+                self.sounds.emit("boulder_rumble", boulder.col, boulder.row)
+            if len(boulder.rocks) > rocks0 - len(boulder.crashed):
+                self.sounds.emit("boulder_roll", *boulder.rocks[-1].center)
             if boulder.state == "rumble" and not rumbling and self._near(boulder.col, boulder.row):
                 self.shake.start(**config.TRAP_BOULDER_RUMBLE_SHAKE)  # 우르르 (가까이 있을 때만)
             for rock, attack in boulder.attacks():
@@ -334,8 +383,13 @@ class FieldScene:
                 self.shake.start(**config.TRAP_BOULDER_ROLL_SHAKE)  # 쿵쿵 구르는 진동 (가까이 있을 때만)
             for point in boulder.crashed:
                 self._start_effects([SpriteEffect(config.SENTINEL_SLAM_EFFECT, *point)])
+                self.sounds.emit("boulder_crash", *point)
         for pair in self.tesla_pairs:
+            line0 = pair.line()
             pair.update(dt)
+            if pair.line() is not None and pair.line() != line0:  # 번개 줄이 새 줄에 닿음: 지직
+                (ac, ar), (bc, br) = pair.coil_tiles
+                self.sounds.emit("tesla_zap", (ac + bc) / 2, (ar + br) / 2)
             attack = pair.attack()
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 pair.on_hit()
@@ -359,8 +413,26 @@ class FieldScene:
                 self.player.knockback_to(c, r, knock_time or config.SENTINEL_CHARGE["knock_time"])
                 return
 
+    def _player_sounds(self, state0: str) -> None:
+        """주인공 소리: 회피·점프 시작, 착지, 검 속성이 입혀짐, 번개 방전."""
+        state = self.player.state
+        if state != state0:
+            if state == "dodge":
+                self.sounds.emit("dodge")
+            elif state == "jump":
+                self.sounds.emit("jump")
+            if state0 == "jump":
+                self.sounds.emit("land")
+        enchant = self.player.enchant
+        if enchant.just_applied and enchant.active:
+            self.sounds.emit(f"enchant_{enchant.active}")
+        if self.player.discharge_requested:
+            self.sounds.emit("discharge")
+
     def _start_effects(self, effects: list[SpriteEffect]) -> None:
         for effect in effects:
+            if effect.spec is config.PARRY_SPARK_EFFECT:
+                self.sounds.emit("parry")  # 패링 성공 (칼이 막은 자리 불꽃과 같이)
             self.effects.append(effect)
             if effect.shake:
                 self.shake.start(**effect.shake)

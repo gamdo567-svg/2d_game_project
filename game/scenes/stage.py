@@ -36,6 +36,15 @@ class Stage:
         self.cleared = False
 
     @property
+    def sounds(self):
+        """지금 방의 효과음 (재생기가 가져감)."""
+        return self.room.sounds
+
+    @property
+    def player_tile(self) -> tuple[float, float]:
+        return self.room.player_tile
+
+    @property
     def room(self) -> FieldScene:
         return self.rooms[self.index]
 
@@ -65,6 +74,7 @@ class Stage:
             elif not self.cleared:
                 self.cleared = True
                 self.banner_left = config.STAGE_CLEAR_TIME
+                room.sounds.emit("stage_clear")
         elif request == "back" and self.index > 0:
             self._leave(self.index - 1, "next")
 

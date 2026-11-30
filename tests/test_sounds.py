@@ -1,0 +1,87 @@
+"""효과음 이벤트 테스트 (pico2d 없이, 2026-12-01): 몬스터 상태 변화·공격이 맞는 소리를 내는지, 장면이 함정·주인공 소리를 모으는지,
+쓰는 소리 파일이 모두 있는지."""
+import json
+import re
+import unittest
+from pathlib import Path
+
+from game import config
+from game.audio.sounds import ENTER_SOUNDS, IMPACT_SOUNDS, SoundQueue, monster_sounds
+from game.input.input_state import Action, InputState
+from game.scenes.field_scene import FieldScene
+from game.world.grid import Grid
+from game.world.tile_map import TileMap
+
+DT = 1 / 60
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def scene_of(lines):
+    return FieldScene(Grid(len(lines[0]), len(lines), 64), TileMap.from_text("\n".join(lines)))
+
+
+def run(scene, seconds, actions=()):
+    inp = InputState()
+    names = []
+    for i in range(int(seconds / DT)):
+        inp.begin_frame()
+        for a in actions:
+            if i % 30 == 0:
+                inp.press(a)
+            elif i % 30 == 5:
+                inp.release(a)
+        scene.update(DT, inp)
+        names += [e.name for e in scene.sounds.take()]
+    return names
+
+
+class MonsterSoundsTest(unittest.TestCase):
+    def test_wake_death_and_impacts(self):
+        self.assertIn("golem_wake", monster_sounds("golem", ("dormant", None), ("waking", None), False, False, False))
+        self.assertIn("spider_death", monster_sounds("spider", ("walk", None), ("dead", None), False, False, False))
+        self.assertEqual(monster_sounds("golem", ("windup", "slam"), ("windup", "slam"), True, False, False), ["golem_slam"])
+        self.assertIn("golem_laser_charge", monster_sounds("golem", ("rest", None), ("windup", "laser"), False, False, False))
+        self.assertIn("sentinel_slam", monster_sounds("sentinel", ("slamming", "slam"), ("slamming", "slam"), False, True, False))
+        self.assertIn("miner_slam", monster_sounds("miner", ("strike", "slam"), ("impact", "slam"), True, False, False))
+        self.assertNotIn("miner_slam", monster_sounds("miner", ("strike", "sweep"), ("impact", "sweep"), True, False, False))
+        self.assertEqual(monster_sounds("golem", ("walk", None), ("walk", None), False, False, False), [])
+
+
+class SceneSoundsTest(unittest.TestCase):
+    def test_queue(self):
+        q = SoundQueue()
+        q.emit("parry")
+        q.emit("arrow_fire", 3, 4)
+        events = q.take()
+        self.assertEqual([e.name for e in events], ["parry", "arrow_fire"])
+        self.assertEqual((events[1].col, events[1].row), (3, 4))
+        self.assertEqual(q.take(), [])
+
+    def test_traps_and_swings(self):
+        scene = scene_of(["##L#######",
+                          "#.....^..#",
+                          "#P.......#",
+                          "##########"])
+        names = run(scene, 4.0, [Action.ATTACK])
+        for name in ("arrow_fire", "spike_up", "sword_swing1"):
+            self.assertIn(name, names)
+
+
+class SoundFilesTest(unittest.TestCase):
+    def test_every_used_sound_has_a_file(self):
+        used = set(IMPACT_SOUNDS.values()) | set(ENTER_SOUNDS.values())
+        for kind in ("golem", "spider", "sentinel", "miner"):
+            used |= {f"{kind}_wake", f"{kind}_death"}
+        sources = (ROOT / "game" / "scenes" / "field_scene.py").read_text(encoding="utf-8")
+        sources += (ROOT / "game" / "scenes" / "stage.py").read_text(encoding="utf-8")
+        used |= set(re.findall(r'emit\("([a-z_0-9]+)"', sources))
+        used |= {f"enchant_{e}" for e in config.SWORD_ELEMENTS} | {"sword_swing1", "sword_swing2", "sword_thrust",
+                                                                     "hit_stone", "hit_flesh", "flame_warn", "flame_burst"}
+        prompts = json.loads((ROOT / "assets" / "sounds" / "sfx_prompts.json").read_text(encoding="utf-8"))
+        for name in used:
+            self.assertTrue((config.SOUND_DIR / f"{name}.wav").exists(), name)
+            self.assertIn(name, prompts)
+
+
+if __name__ == "__main__":
+    unittest.main()

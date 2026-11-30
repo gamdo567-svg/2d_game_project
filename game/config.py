@@ -35,6 +35,17 @@ FIELD_MAP_PATH = MAP_DIR / "test_room.txt"
 # 맵 바탕 그림 (2026-11-19 지하 미궁 타일): 맵 칸 수 × 32 픽셀 한 장. 바닥·벽(윗면 + 3/4 벽돌 앞면)·그늘을 미리 합친 것.
 # assets/concepts/pixellab/labyrinth/build_map_bg.py 가 글자 맵에서 만든다. 없으면 예전처럼 단색 네모로 그린다.
 MAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "maps"
+# 효과음 (2026-12-01 사용자 결정: PixelLab 으로 생성, 몬스터·함정·주인공). 파일 assets/sounds/sfx/<이름>.wav
+SOUND_DIR = PROJECT_ROOT / "assets" / "sounds" / "sfx"
+SOUND_VOLUME = 0.7  # 전체 볼륨 0~1
+SOUND_FULL_RANGE = 5.0  # 칸. 주인공에게서 이만큼 안은 제 크기
+SOUND_MAX_RANGE = 14.0  # 칸. 이보다 멀면 안 들림 (사이는 거리에 비례해 작아짐)
+SOUND_COOLDOWN = 0.08  # 초. 같은 소리가 이보다 짧은 간격으로는 겹쳐 울리지 않음
+SOUND_CHANNELS = 32  # 동시에 울릴 수 있는 소리 수
+# 소리마다 크기 (1 이 기본). 자주 나거나 긴 소리는 작게
+SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_warn": 0.5, "spike_up": 0.6,
+              "axe_swing": 0.7, "arrow_fire": 0.8, "golem_laser_charge": 0.7, "land": 0.6, "jump": 0.6,
+              "sword_swing1": 0.8, "sword_swing2": 0.8, "sword_thrust": 0.8, "miner_pull": 0.8}
 # 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
 STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(1, 6)]
 STAGE1_NAMES = ["1-1", "1-2", "1-3", "1-4", "1-5"]

@@ -13,6 +13,7 @@ from game.core.clock import FrameClock
 from game.input.input_state import Action, InputState
 from game.input.pico2d_input import poll_input
 from game.render.renderer import Renderer
+from game.render.sound_player import SoundPlayer
 from game.scenes.field_scene import FieldScene
 from game.scenes.stage import Stage
 from game.world.grid import Grid
@@ -31,6 +32,7 @@ def run(max_frames: int | None = None, test_room: bool = False) -> int:
         renderer = Renderer(config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
         input_state = InputState()
         clock = FrameClock(config.MAX_DELTA_TIME)
+        sound_player = SoundPlayer()
         if test_room:
             scene = FieldScene(Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE))
         else:
@@ -45,6 +47,7 @@ def run(max_frames: int | None = None, test_room: bool = False) -> int:
                 break
 
             scene.update(dt, input_state)
+            sound_player.play(scene.sounds.take(), scene.player_tile)  # 이번 프레임에 난 효과음 (주인공과 거리로 볼륨)
 
             pico2d.clear_canvas()
             scene.draw(renderer)
