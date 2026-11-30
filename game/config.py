@@ -967,7 +967,7 @@ MINER_RUN = {"windup": 0.7, "speed": 6.0, "tiles": 3, "strike": 0.2, "depth": 2,
 MINER_SWEEP = {"windup": 0.8, "damage": 16, "recover": 0.9, "width": 3, "cooldown": 2.5, "weight": 0.4}
 # ④ 박힌 곡괭이 뽑기: pull 초 동안 끙끙 (이동·방향 전환·공격 없음, 모든 방향에서 맞음, 맞아도 시간이 그대로)
 #   → 뽑힘·반동 release 초. 기절해도 박힌 상태가 남아 기절이 끝나면 남은 시간만큼 마저 뽑음.
-MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 0.7}
+MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 1.6}  # 한 번 당기는 주기 (다시 잡음 → 천천히 체중을 실음 → 버팀 → 숨 돌림)
 MINER_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "miner"
 BURN_BODY_MINER = (16, 36)
 MINER_SPRITE_SIZE = 128  # 원본 프레임 (정사각, assets/concepts/miner/build_miner_sheets.py 가 맞춘 캔버스)
@@ -975,8 +975,9 @@ MINER_SPRITE_FOOT_MARGIN = 24  # 프레임 아래 투명 줄 (발 밑 아래)
 MINER_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, 체력 막대 자리)
 # 동작 시트 (assets/concepts/miner/sheet_plan.json, PixelLab). 장 번호:
 #   idle 4 · walk 6 · slam 13 (0~6 곡괭이를 머리 위로 들어 올림 · 7~11 내리침(9 잔상) · 12 바닥에 박힌 자세)
-#   run 17 (0~6 어깨 뒤로 들고 몸을 숙임 · 7~12 달리기 · 13~16 내리찍어 박힘) · sweep 10 (0~3 허리 옆으로 뺌 · 4~9 가로 휘두름(6~8 잔상))
-#   pull 5 (박힌 곡괭이를 뒤로 젖혀 당김, 장마다 곡괭이 끝을 같은 자리에 고정) · release 7 (뽑아 들고 일어섬) · death 7
+#   run 17 (0~6 어깨 뒤로 들고 몸을 숙임 · 7~12 달리기 · 13~16 내리찍어 박힘)
+#   sweep 10 (세 방향 같은 구성, 같은 날 사용자: 후면은 휘두르기 전에 끝남 → 0~3 허리 옆으로 뺌 · 4 힘을 모음 · 5~6 휘두름 · 7 맞는 순간 · 8~9 끌려감)
+#   pull 8 (0~3 자루를 비틀어 헐겁게 · 4~7 무릎을 굽혀 체중을 싣고 뒤로 젖힘, 장마다 곡괭이 끝을 같은 자리에 고정) · release 7 (뽑아 들고 일어섬) · death 7
 MINER_ANIMS = {
     "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
     "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 5),)},
@@ -986,12 +987,14 @@ MINER_ANIMS = {
     "run_in": {"sheet": "run", "segments": ((0.0, 1.0, 0, 6),)},
     "run": {"sheet": "run", "segments": ((0.0, 1.0, 7, 12),)},
     "run_hit": {"sheet": "run", "segments": ((0.0, 0.95, 13, 15), (0.95, 1.0, 16, 16))},
-    "sweep_in": {"sheet": "sweep", "segments": ((0.0, 0.85, 0, 3), (0.85, 1.0, 4, 5))},
-    "sweep_out": {"sheet": "sweep", "segments": ((0.0, 0.35, 6, 9), (0.35, 1.0, 9, 9))},  # 휘두른 뒤 몸이 끌려감
-    "stuck": {"sheet": "pull", "segments": ((0.0, 0.5, 0, 4), (0.5, 1.0, 4, 0))},  # 당겼다 놓았다 (반복)
+    # 휘두르기 (같은 날 사용자: 임팩트가 없음): 크게 뺐다 → 힘을 모으며 떪 → 순식간에 휘두름 → 맞는 순간(히트스톱) → 곡괭이 무게에 끌려감
+    "sweep_in": {"sheet": "sweep", "segments": ((0.0, 0.65, 0, 3), (0.65, 0.88, 4, 4), (0.88, 1.0, 5, 6))},
+    "sweep_out": {"sheet": "sweep", "segments": ((0.0, 0.15, 7, 7), (0.15, 0.55, 8, 9), (0.55, 1.0, 9, 9))},
+    # 박힌 곡괭이 당기기 한 주기 (같은 날 사용자: 천박함 → 진짜 광부처럼): 자루를 비틀어 헐겁게 → 천천히 체중을 실어 젖힘 → 버티며 떪 → 힘을 뺌
+    "stuck": {"sheet": "pull", "segments": ((0.0, 0.3, 0, 3), (0.3, 0.5, 4, 7), (0.5, 0.75, 7, 7), (0.75, 1.0, 6, 4))},
     "stuck_stun": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박힌 채 기절
     "release": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},
-    "stagger": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # 패링당해 휘청 (임시: 휘두른 뒤 자세 + 흔들림)
+    "stagger": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # (휘두른 뒤 끌려간 자세)  # 패링당해 휘청 (임시: 휘두른 뒤 자세 + 흔들림)
     "stun": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # 기절 (임시: 같은 자세 + 별)
     "dormant": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박아 둔 곡괭이에 기대 웅크림
     "wake": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},  # 곡괭이를 뽑아 들고 일어섬
@@ -999,7 +1002,16 @@ MINER_ANIMS = {
 }
 MINER_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 7, "duration": 0.3, "frequency": 20}}
 MINER_RUN_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 5, "duration": 0.22, "frequency": 22}}
-MINER_SWEEP_EFFECT = {**SPIDER_CLAW_EFFECT, "shake": {"amplitude": 2, "duration": 0.08, "frequency": 26}}
+# 가로 휘두르기 궤적 (2026-11-30 사용자: 임팩트가 없음): 공격 칸을 가로지르는 반달 궤적 (assets/concepts/miner/build_miner_vfx.py).
+#   정면·측면은 인물 위, 후면은 몸 뒤(먼 쪽)라 바닥 쪽에 그림. 자리는 몸 가운데 허리 (칸).
+MINER_SWEEP_ARC = {v: {"path": PROJECT_ROOT / "assets" / "images" / "miner" / f"sweep_arc_{v}.png", "frame_size": 160,
+                       "columns": 8, "frames": 8, "fps": 30, "on_top": v != "north",
+                       "shake": {"amplitude": 4, "duration": 0.14, "frequency": 26}}
+                   for v in ("south", "east", "north")}
+MINER_SWEEP_ARC["west"] = {**MINER_SWEEP_ARC["east"], "path": PROJECT_ROOT / "assets" / "images" / "miner" / "sweep_arc_west.png"}
+MINER_SWEEP_ARC_Y = 0.55  # 발 칸 바닥에서 허리까지 (칸)
+# 임팩트 (원본 픽셀·초): 맞는 순간 잠깐 멈춤(히트스톱), 휘두른 뒤 곡괭이 무게에 몸이 앞으로 끌려감, 힘을 모으거나 버틸 때 떪
+MINER_IMPACT = {"hitstop": 0.08, "drag_px": 5.0, "drag_time": 0.45, "tremble_px": 1.0}
 MINER_DUST_EFFECT = {**SENTINEL_DUST_EFFECT, "shake": None}
 MINER_PICK_TIP = {"east": (1.12, -0.28), "west": (-1.12, -0.28), "north": (-0.1, -0.3), "south": (-0.06, -0.8)}  # 박힌 곡괭이 끝 (발 칸 가운데에서, 칸)
 COLOR_MINER = {"cloth": (112, 66, 48), "edge": (38, 28, 30), "helmet": (96, 86, 82), "eye": (230, 160, 60),

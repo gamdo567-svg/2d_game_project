@@ -31,16 +31,21 @@ PLAN_KEYS = {anim.format(view=v): key.format(view=v) for parts in PLAN.values() 
 # 방향마다 고른 실제 애니메이션 (잘 나온 것으로): 이름 → 다른 이름, 또는 "key:<키 그림>" (한 장짜리 정지 그림)
 ALIAS = {
     "idle_south": "key:idle96_south",  # 템플릿이 정면에서 곡괭이를 빼먹어 기본 자세 한 장
-    # 정면·후면 (2026-11-30 사용자: 앞을 보면 앞으로 내려찍고 앞으로 휘둘러야 함): 앞 바닥에 박는 자세(Front_Embedded)를 끝으로 다시 그린 판
-    "slam_south": "fslam_south",
+    # 정면·후면 (2026-11-30 사용자: 앞을 보면 앞으로 내려찍어야 함): 앞 바닥에 박는 자세를 끝으로 다시 그린 판.
+    # 정면은 다시 (같은 날 사용자: 곡괭이가 측면으로 찍힘): 곡괭이 머리를 보는 사람 쪽으로 고친 박힌 자세(inpaint)를 끝으로
+    "slam_south": "fslam2_south",
     "slam_north": "fslam_north",
-    "pull_south": "fpull_south",  # 앞에 박힌 곡괭이를 뒤로 젖혀 당김 (곡괭이가 머리 위로 튀는 3번째 장은 뺌)
-    "pull_north": "fpull_north",  # 처음 두 장만 박힌 채
-    "release_south": "frelease_south",
+    "release_south": "frelease2_south",
     "release_north": "frelease_north",
     "sweep_south": "fsweep_south",  # 허리 높이로 앞을 가로지름 (머리 위로 넘어가는 가운데 두 장은 뺌)
     "sweep_north": "fsweep_north",
-    "pull_east": "pull2_east",  # 측면: 박힌 장 → 뒤로 젖혀 당기는 자세 (곡괭이 끝이 그대로)
+    # 당기기 (같은 날 사용자: 끙끙대는 모션이 천박함 → 진짜 광부처럼): 자루를 비틀어 헐겁게(pull) → 무릎을 굽혀 체중을 싣고 젖힘(heave)
+    "pull_south": "pull3_south",  # 앞 네 장만 박힌 채 (그 뒤는 곡괭이를 뽑아 들어 안 씀)
+    "pull_east": "pull3_east",
+    "pull_north": "pull3_north",  # 일곱 장까지 박힌 채
+    "heave_south": "heave2_south",  # 박힌 자세 → 뒤로 젖힌 자세 (곡괭이 머리를 고친 Front_Pull). 중간 장은 곡괭이가 옆으로 누워 끝 장만 씀
+    "heave_east": "pull2_east",
+    "heave_north": "pull3_north",
 }
 
 

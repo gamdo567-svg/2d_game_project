@@ -116,7 +116,8 @@ class MinerStuckTest(unittest.TestCase):
 
     def test_pull_time_and_no_attacks(self):
         mn = self._stuck()
-        attacks = run(mn, config.MINER_STUCK["pull"] - 0.05, (8, 4))  # 바로 앞에 있어도 공격 없음
+        hitstop = config.MINER_IMPACT["hitstop"]  # 찍는 순간 잠깐 멈춘 뒤 뽑기 시작
+        attacks = run(mn, config.MINER_STUCK["pull"] + hitstop - 0.05, (8, 4))  # 바로 앞에 있어도 공격 없음
         self.assertEqual(attacks, [])
         self.assertEqual(mn.state, STUCK)
         run(mn, 0.1, (8, 4))

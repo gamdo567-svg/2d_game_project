@@ -105,6 +105,7 @@ class Miner:
         self.stuck_left = 0.0  # 남은 뽑기 시간 (> 0 이면 곡괭이가 박혀 있음, 기절 중에도 남음)
         self.stuck_point: tuple[float, float] | None = None  # 곡괭이 끝이 박힌 자리 (칸 좌표, 그리기용)
         self.squash_left = 0.0
+        self.hitstop_left = 0.0  # 맞는 순간 잠깐 멈춤 (휘두르기·찍기)
 
     # ----- 조회 -----
     @property
@@ -264,6 +265,9 @@ class Miner:
     def _think(self, dt: float, player_tile: Tile, can_place) -> None:
         if self.charge.frozen and self.alive:
             return  # 전기가 모이는 동안·감전: 굳음 (뽑기 시간도 멈춤)
+        if self.hitstop_left > 0.0 and self.alive:
+            self.hitstop_left = max(0.0, self.hitstop_left - dt)  # 맞는 순간 잠깐 멈춤 (무게감)
+            return
         if self._move_t < 1.0:
             before = self._move_t
             self._move_t = min(1.0, self._move_t + dt * self._move_speed)
@@ -454,8 +458,9 @@ class Miner:
             self.sweep_cooldown = spec["cooldown"]
             self.attacks.append(EnemyAttack(self.target_tiles, spec["damage"], direction=self.facing,
                                             **PATTERN_RULES[SWEEP]))
-            fx, fy = self.facing
-            self.effects.append(SpriteEffect(config.MINER_SWEEP_EFFECT, self.col + 0.5 + fx * 0.9, self.row + 0.4 + fy * 0.9))
+            self.effects.append(SpriteEffect(config.MINER_SWEEP_ARC[self.view], self.col + 0.5,
+                                             self.row + config.MINER_SWEEP_ARC_Y))
+            self.hitstop_left = config.MINER_IMPACT["hitstop"]
             self.state = RECOVER
             self.state_left = spec["recover"]
             self.target_tiles = frozenset()
@@ -497,6 +502,7 @@ class Miner:
         self.stuck_point = self._tip_point()
         self.effects.append(SpriteEffect(effect, *self.stuck_point))
         self.squash_left = 0.18
+        self.hitstop_left = config.MINER_IMPACT["hitstop"]
         self.stuck_left = config.MINER_STUCK["pull"]
         self.state = STUCK
         self.state_left = self.stuck_left
@@ -651,14 +657,31 @@ class Miner:
         if look in (BLACK, WHITE):
             path = path.replace(".png", f"_{'black' if look == BLACK else 'white'}.png")
         squash = 0.1 * self.squash_left / 0.18 if self.squash_left > 0.0 else 0.0
-        ox = 0.0
-        if self.state == STUCK:  # 힘쓰며 부르르 (곡괭이 끝은 그림에서 고정)
-            ox = (1 if int(self.time * 30) % 2 else -1) * 0.5 if (self.pose[1] % 1.0) > 0.55 else 0.0
+        ox, oy = self.body_offset()
         w, h = round(size * s * (1 + squash)), round(size * s * (1 - squash))
         foot += config.MINER_SPRITE_FOOT_MARGIN * s * squash
-        if not renderer.draw_sprite_frame(path, index, size, size, cx + ox * s, foot, w, h, flip, opacity):
+        if not renderer.draw_sprite_frame(path, index, size, size, cx + ox * s, foot + oy * s, w, h, flip, opacity):
             return None
         return head
+
+    def body_offset(self) -> tuple[float, float]:
+        """그림을 옮기는 만큼 (원본 픽셀). 휘두른 뒤 곡괭이 무게에 몸이 앞으로 끌려갔다 돌아옴,
+        힘을 모으는 순간(내려찍기 머리 위·휘두르기 직전)과 박힌 곡괭이를 당기며 버티는 순간에 부르르 떪."""
+        imp = config.MINER_IMPACT
+        fx, fy = self.facing
+        ox = oy = 0.0
+        name, p = self.pose
+        if self.state == RECOVER and self.pattern == SWEEP:
+            t = config.MINER_SWEEP["recover"] - max(0.0, self.state_left)
+            if t < imp["drag_time"]:
+                push = imp["drag_px"] * math.sin(math.pi * t / imp["drag_time"])
+                ox, oy = fx * push, fy * push * 0.5
+        shake = (1 if int(self.time * 36) % 2 else -1) * imp["tremble_px"]
+        if (name == "slam_in" and 0.5 <= p < 0.86) or (name == "sweep_in" and 0.65 <= p < 0.88):
+            ox += shake
+        elif name == "stuck" and 0.5 <= p < 0.75:  # 체중을 실어 버팀
+            ox += shake * 0.7
+        return ox, oy
 
     def _draw_shapes(self, renderer, cx: float, bottom: float) -> float:
         """그림이 없을 때의 임시 도형 (작업모·몸·곡괭이). 방향과 동작이 읽히게만."""

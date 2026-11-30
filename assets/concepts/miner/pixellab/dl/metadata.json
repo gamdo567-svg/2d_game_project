@@ -110,6 +110,32 @@
               "Idle/animations/slam_east/east/frame_006.png"
             ]
           },
+          "pull3_south": {
+            "south": [
+              "Idle/animations/pull3_south/south/frame_000.png",
+              "Idle/animations/pull3_south/south/frame_001.png",
+              "Idle/animations/pull3_south/south/frame_002.png",
+              "Idle/animations/pull3_south/south/frame_003.png",
+              "Idle/animations/pull3_south/south/frame_004.png",
+              "Idle/animations/pull3_south/south/frame_005.png",
+              "Idle/animations/pull3_south/south/frame_006.png",
+              "Idle/animations/pull3_south/south/frame_007.png",
+              "Idle/animations/pull3_south/south/frame_008.png"
+            ]
+          },
+          "pull3_east": {
+            "east": [
+              "Idle/animations/pull3_east/east/frame_000.png",
+              "Idle/animations/pull3_east/east/frame_001.png",
+              "Idle/animations/pull3_east/east/frame_002.png",
+              "Idle/animations/pull3_east/east/frame_003.png",
+              "Idle/animations/pull3_east/east/frame_004.png",
+              "Idle/animations/pull3_east/east/frame_005.png",
+              "Idle/animations/pull3_east/east/frame_006.png",
+              "Idle/animations/pull3_east/east/frame_007.png",
+              "Idle/animations/pull3_east/east/frame_008.png"
+            ]
+          },
           "runin_north": {
             "north": [
               "Idle/animations/runin_north/north/frame_000.png",
@@ -161,6 +187,15 @@
               "Idle/animations/pull2_south/south/frame_002.png",
               "Idle/animations/pull2_south/south/frame_003.png",
               "Idle/animations/pull2_south/south/frame_004.png"
+            ]
+          },
+          "heave_south": {
+            "south": [
+              "Idle/animations/heave_south/south/frame_000.png",
+              "Idle/animations/heave_south/south/frame_001.png",
+              "Idle/animations/heave_south/south/frame_002.png",
+              "Idle/animations/heave_south/south/frame_003.png",
+              "Idle/animations/heave_south/south/frame_004.png"
             ]
           },
           "sweepin_east": {
@@ -293,6 +328,17 @@
               "Idle/animations/death/east/frame_006.png"
             ]
           },
+          "fslam2_south": {
+            "south": [
+              "Idle/animations/fslam2_south/south/frame_000.png",
+              "Idle/animations/fslam2_south/south/frame_001.png",
+              "Idle/animations/fslam2_south/south/frame_002.png",
+              "Idle/animations/fslam2_south/south/frame_003.png",
+              "Idle/animations/fslam2_south/south/frame_004.png",
+              "Idle/animations/fslam2_south/south/frame_005.png",
+              "Idle/animations/fslam2_south/south/frame_006.png"
+            ]
+          },
           "run_north": {
             "north": [
               "Idle/animations/run_north/north/frame_000.png",
@@ -328,6 +374,17 @@
               "Idle/animations/release_north/north/frame_006.png"
             ]
           },
+          "frelease2_south": {
+            "south": [
+              "Idle/animations/frelease2_south/south/frame_000.png",
+              "Idle/animations/frelease2_south/south/frame_001.png",
+              "Idle/animations/frelease2_south/south/frame_002.png",
+              "Idle/animations/frelease2_south/south/frame_003.png",
+              "Idle/animations/frelease2_south/south/frame_004.png",
+              "Idle/animations/frelease2_south/south/frame_005.png",
+              "Idle/animations/frelease2_south/south/frame_006.png"
+            ]
+          },
           "slam_north": {
             "north": [
               "Idle/animations/slam_north/north/frame_000.png",
@@ -359,6 +416,15 @@
               "Idle/animations/sweep_north/north/frame_004.png",
               "Idle/animations/sweep_north/north/frame_005.png",
               "Idle/animations/sweep_north/north/frame_006.png"
+            ]
+          },
+          "heave2_south": {
+            "south": [
+              "Idle/animations/heave2_south/south/frame_000.png",
+              "Idle/animations/heave2_south/south/frame_001.png",
+              "Idle/animations/heave2_south/south/frame_002.png",
+              "Idle/animations/heave2_south/south/frame_003.png",
+              "Idle/animations/heave2_south/south/frame_004.png"
             ]
           },
           "runin_east": {
@@ -474,6 +540,19 @@
               "Idle/animations/release_east/east/frame_004.png",
               "Idle/animations/release_east/east/frame_005.png",
               "Idle/animations/release_east/east/frame_006.png"
+            ]
+          },
+          "pull3_north": {
+            "north": [
+              "Idle/animations/pull3_north/north/frame_000.png",
+              "Idle/animations/pull3_north/north/frame_001.png",
+              "Idle/animations/pull3_north/north/frame_002.png",
+              "Idle/animations/pull3_north/north/frame_003.png",
+              "Idle/animations/pull3_north/north/frame_004.png",
+              "Idle/animations/pull3_north/north/frame_005.png",
+              "Idle/animations/pull3_north/north/frame_006.png",
+              "Idle/animations/pull3_north/north/frame_007.png",
+              "Idle/animations/pull3_north/north/frame_008.png"
             ]
           }
         }
@@ -742,5 +821,5 @@
     }
   ],
   "export_version": "3.1",
-  "export_date": "2026-11-30T02:55:00.749422"
+  "export_date": "2026-11-30T04:46:43.779147"
 }
