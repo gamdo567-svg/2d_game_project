@@ -116,6 +116,7 @@ class Golem:
     def __init__(self, col: int, row: int, is_wall: Callable[[int, int], bool],
                  rng: random.Random | None = None, dormant: bool = False) -> None:
         self.spawn = (col, row)
+        self.respawns = True  # 스테이지 방에서는 False: 죽으면 다시 나타나지 않음 (2026-11-30)
         self.starts_dormant = dormant  # True 면 휴면으로 시작하고, 죽었다 다시 나타날 때도 휴면 (어그로 시스템)
         self.aggro_mark_age = -1.0  # 붉은 ! 가 뜬 뒤 흐른 시간 (음수면 없음)
         self.width, self.height = config.GOLEM_BODY  # 몸 칸 수 (가로, 세로). (col, row) 가 왼쪽 아래 = 발 칸
@@ -411,7 +412,9 @@ class Golem:
                 self.aggro_mark_age = -1.0
         if self.state == DEAD:
             self.state_left -= dt
-            if self.state_left <= 0.0 and can_place(*self.spawn):
+            if not self.respawns:
+                self.state_left = max(self.state_left, -1.0)  # 죽은 채 남음 (죽음 동작이 끝난 모습)
+            elif self.state_left <= 0.0 and can_place(*self.spawn):
                 self._respawn()
             return
         if self.state == DORMANT:

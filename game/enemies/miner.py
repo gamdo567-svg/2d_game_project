@@ -64,6 +64,7 @@ class Miner:
     def __init__(self, col: int, row: int, is_wall: Callable[[int, int], bool],
                  rng: random.Random | None = None, dormant: bool = False) -> None:
         self.spawn = (col, row)
+        self.respawns = True  # 스테이지 방에서는 False: 죽으면 다시 나타나지 않음 (2026-11-30)
         self.starts_dormant = dormant
         self.width, self.height = config.MINER_BODY
         self.is_wall = is_wall
@@ -276,7 +277,9 @@ class Miner:
                 self.walk_distance += self._move_t - before
         if self.state == DEAD:
             self.state_left -= dt
-            if self.state_left <= 0.0 and can_place(*self.spawn):
+            if not self.respawns:
+                self.state_left = max(self.state_left, -1.0)  # 죽은 채 남음 (죽음 동작이 끝난 모습)
+            elif self.state_left <= 0.0 and can_place(*self.spawn):
                 self._respawn()
             return
         if self.state == DORMANT:

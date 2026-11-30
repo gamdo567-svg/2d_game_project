@@ -72,6 +72,7 @@ python main.py
 python -m unittest           # 전체 테스트
 python -m unittest -v        # 테스트 이름까지 출력
 python main.py --frames 60   # 60프레임 실행 후 자동 종료
+python main.py --test-room   # 1스테이지 대신 예전 시험 방 하나만
 ```
 
 - `tests/test_smoke.py`는 창을 띄우지 않고(SDL 더미 드라이버) 게임을 30프레임 실행해 정상 종료를 확인합니다.

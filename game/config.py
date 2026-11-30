@@ -35,6 +35,13 @@ FIELD_MAP_PATH = MAP_DIR / "test_room.txt"
 # 맵 바탕 그림 (2026-11-19 지하 미궁 타일): 맵 칸 수 × 32 픽셀 한 장. 바닥·벽(윗면 + 3/4 벽돌 앞면)·그늘을 미리 합친 것.
 # assets/concepts/pixellab/labyrinth/build_map_bg.py 가 글자 맵에서 만든다. 없으면 예전처럼 단색 네모로 그린다.
 MAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "maps"
+# 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
+STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(1, 6)]
+STAGE1_NAMES = ["1-1", "1-2", "1-3", "1-4", "1-5"]
+STAGE_FADE_TIME = 0.35  # 초. 문에 들어서면 이만큼 어두워졌다가 다음 방에서 이만큼 밝아짐
+STAGE_BANNER_TIME = 2.0  # 초. 방에 들어서면 위에 방 이름이 뜨는 시간
+STAGE_CLEAR_TIME = 6.0  # 초. STAGE CLEAR 를 보여 주는 시간
+STAGE_BANNER_COLOR = (255, 232, 180)
 
 
 def map_background_path(map_path) -> str:
@@ -1020,8 +1027,10 @@ MINER_DUST_EFFECT = {**SENTINEL_DUST_EFFECT, "shake": None}
 MINER_PICK_TIP = {"east": (1.12, -0.28), "west": (-1.12, -0.28), "north": (-0.1, -0.3), "south": (-0.06, -0.8)}  # 박힌 곡괭이 끝 (발 칸 가운데에서, 칸)
 COLOR_MINER = {"cloth": (112, 66, 48), "edge": (38, 28, 30), "helmet": (96, 86, 82), "eye": (230, 160, 60),
                "handle": (110, 74, 50), "iron": (118, 92, 80), "rust": (150, 74, 44)}
-# 테스트용 (2026-11-30 사용자: 곡괭이꾼만 시험하게 이전 몬스터들은 어그로를 끔): 이 종류는 다가가도 때려도 깨어나지 않음 (피해만 받음)
-AGGRO_DISABLED_KINDS = ("golem", "spider", "sentinel")
+# 테스트용: 이 종류는 다가가도 때려도 깨어나지 않음 (피해만 받음).
+# ~~(2026-11-30 사용자: 곡괭이꾼만 시험하게 이전 몬스터들은 어그로를 끔) ("golem", "spider", "sentinel")~~
+# → 같은 날 1스테이지를 만들며 모두 다시 켬 (스테이지 방에 모든 몬스터가 나옴)
+AGGRO_DISABLED_KINDS: tuple[str, ...] = ()
 
 # ---------------------------------------------------------------------------
 # 함정 (2026-11-29 사용자 결정, 수치는 [시험용 임시값]). game/combat/traps.py. 주인공만 맞고 몬스터는 안 맞음.

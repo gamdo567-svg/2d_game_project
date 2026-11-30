@@ -36,6 +36,7 @@ from game.enemies.miner import Miner
 from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
+from game.scenes.door_draw import draw_doors
 from game.scenes.trap_draw import draw_trap_floor, trap_actors
 from game.player.player import Player, parry_spark_point
 from game.world.camera import Camera
@@ -65,18 +66,27 @@ def monster_kind(monster) -> str:
 
 
 class FieldScene:
-    def __init__(self, grid: Grid, tile_map: TileMap | None = None) -> None:
-        self.grid = grid
-        # 바탕 그림은 기본 맵 파일에 짝지은 것만 쓴다 (테스트 등에서 맵을 직접 넘기면 단색 네모로 그림)
-        self.map_background = (config.map_background_path(config.FIELD_MAP_PATH)
-                                if tile_map is None else None)
-        self.map_walltop = config.map_walltop_path(config.FIELD_MAP_PATH) if tile_map is None else None
-        self.torches = load_torches(config.map_torches_path(config.FIELD_MAP_PATH)) if tile_map is None else None
+    def __init__(self, grid: Grid | None = None, tile_map: TileMap | None = None, map_path=None,
+                 respawn: bool = True, lock_exit: bool = False) -> None:
+        """grid 를 주지 않으면 맵 크기로 만든다 (2026-11-30 스테이지: 방마다 크기가 다름).
+        map_path: 읽을 맵 파일 (기본 config.FIELD_MAP_PATH). respawn: 죽은 몬스터가 다시 나타나는지 (스테이지 방은 False).
+        lock_exit: 몬스터가 모두 죽을 때까지 다음 방 문(>)이 닫혀 있음 (마지막 방)."""
+        map_path = map_path or config.FIELD_MAP_PATH
+        self.map_path = map_path
+        # 바탕 그림은 맵 파일에 짝지은 것만 쓴다 (테스트 등에서 맵을 직접 넘기면 단색 네모로 그림)
+        self.map_background = config.map_background_path(map_path) if tile_map is None else None
+        self.map_walltop = config.map_walltop_path(map_path) if tile_map is None else None
+        self.torches = load_torches(config.map_torches_path(map_path)) if tile_map is None else None
         self.time = 0.0  # 장면이 흐른 시간 (횃불 불꽃·빛 깜빡임)
-        self.tile_map = tile_map or TileMap.load(config.FIELD_MAP_PATH)
+        self.tile_map = tile_map or TileMap.load(map_path)
+        if grid is None:
+            grid = Grid(self.tile_map.cols, self.tile_map.rows, config.RENDER_TILE_SIZE)
+        self.grid = grid
+        self.lock_exit = lock_exit
+        self.door_request: str | None = None  # 이번 프레임에 밟은 문 ("back" / "next"), 스테이지가 읽음
         if (self.tile_map.cols, self.tile_map.rows) != (grid.cols, grid.rows):
             raise ValueError(f"맵 크기 {self.tile_map.cols}×{self.tile_map.rows} 가 격자 {grid.cols}×{grid.rows} 와 다릅니다.")
-        start = self.tile_map.player_start or (config.PLAYER_START_COL, config.PLAYER_START_ROW)
+        start = self.tile_map.player_start or self._default_start()
         self.dummies = [TrainingDummy(col, row) for col, row in self.tile_map.dummies]
         # 몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)
         self.golems = [Golem(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.golems]
@@ -84,6 +94,8 @@ class FieldScene:
         self.sentinels = [Sentinel(col, row, self.tile_map.is_wall, dormant=True)
                           for col, row in self.tile_map.sentinels]
         self.miners = [Miner(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.miners]
+        for monster in self.monsters:
+            monster.respawns = respawn
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
         self.axes = [AxeTrap(c, r, is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
@@ -104,6 +116,16 @@ class FieldScene:
         self.shake = ScreenShake()
         self._follow_player()
 
+    def _default_start(self) -> tuple[int, int]:
+        """맵에 P 가 없을 때 주인공 자리: 예전 기본 칸이 바닥이면 거기, 아니면 문 앞·첫 바닥 칸 (스테이지 방은 문으로 들어옴)."""
+        col, row = config.PLAYER_START_COL, config.PLAYER_START_ROW
+        if self.tile_map.in_bounds(col, row) and not self.tile_map.is_wall(col, row):
+            return col, row
+        for door in [*self.tile_map.back_doors, *self.tile_map.next_doors]:
+            return door
+        return next((c, r) for r in range(self.tile_map.rows) for c in range(self.tile_map.cols)
+                    if not self.tile_map.is_wall(c, r))
+
     # ----- 로직 -----
     @property
     def monsters(self) -> list:
@@ -115,8 +137,15 @@ class FieldScene:
         """어그로가 끌릴 수 있는 몬스터 (config.AGGRO_DISABLED_KINDS 종류는 빼서 휴면 그대로 — 테스트용)."""
         return [m for m in self.monsters if monster_kind(m) not in config.AGGRO_DISABLED_KINDS]
 
+    @property
+    def exit_locked(self) -> bool:
+        """마지막 방: 몬스터가 하나라도 살아 있으면 다음 방 문이 닫혀 있음."""
+        return self.lock_exit and any(m.alive for m in self.monsters)
+
     def can_enter(self, col: int, row: int) -> bool:
-        """벽·허수아비·몬스터가 있는 칸에는 들어갈 수 없다."""
+        """벽·허수아비·몬스터가 있는 칸, 닫힌 문에는 들어갈 수 없다."""
+        if self.exit_locked and (col, row) in self.tile_map.next_doors:
+            return False
         return (can_enter(self.tile_map, col, row)
                 and not any((d.col, d.row) == (col, row) for d in self.dummies)
                 and not any((col, row) in m.tiles for m in self.monsters))
@@ -212,6 +241,12 @@ class FieldScene:
             self.shake.start(**config.SHOCK_SHAKE)  # 모인 전기가 터지는 순간 화면이 짧게 흔들림
         self._update_effects(dt)
         self._follow_player()
+        self.door_request = None  # 문 칸에 다 들어섰으면 스테이지에 알림
+        if not self.player.mover.is_moving:
+            if player_tile in self.tile_map.back_doors:
+                self.door_request = "back"
+            elif player_tile in self.tile_map.next_doors and not self.exit_locked:
+                self.door_request = "next"
 
     def _aggro_hit(self, monster) -> None:
         if monster_kind(monster) not in config.AGGRO_DISABLED_KINDS:
@@ -395,6 +430,7 @@ class FieldScene:
         for axe in self.axes:  # 도끼 날 그림자 (바닥)
             self._draw_axe_shadow(renderer, axe)
         draw_trap_floor(renderer, grid, self)  # 함정 2차: 압력판·예고 칸·벽 구멍·바위 그림자
+        draw_doors(renderer, grid, self)  # 스테이지 방 문 (어두운 통로·닫힌 쇠창살)
         for monster in self.monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저

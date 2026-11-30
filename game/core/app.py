@@ -14,23 +14,27 @@ from game.input.input_state import Action, InputState
 from game.input.pico2d_input import poll_input
 from game.render.renderer import Renderer
 from game.scenes.field_scene import FieldScene
+from game.scenes.stage import Stage
 from game.world.grid import Grid
 
 
-def run(max_frames: int | None = None) -> int:
+def run(max_frames: int | None = None, test_room: bool = False) -> int:
     """게임을 실행하고, 실행된 프레임 수를 반환한다.
 
     max_frames 를 지정하면 그 프레임 수만큼 실행한 뒤 종료한다 (자동 테스트용).
+    기본은 1스테이지(방 5개, game/scenes/stage.py), test_room 이면 예전 시험 방 하나.
     """
     pico2d.open_canvas(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, sync=config.VSYNC)
     try:
         pico2d.hide_lattice()  # pico2d 기본 격자 배경 끄기
 
-        grid = Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE)
         renderer = Renderer(config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
         input_state = InputState()
         clock = FrameClock(config.MAX_DELTA_TIME)
-        scene = FieldScene(grid)
+        if test_room:
+            scene = FieldScene(Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE))
+        else:
+            scene = Stage(config.STAGE1_MAPS, config.STAGE1_NAMES)
 
         frames = 0
         while True:

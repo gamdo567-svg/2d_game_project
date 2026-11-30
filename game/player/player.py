@@ -443,6 +443,17 @@ class Player:
     def _consume(self, action: Action) -> None:
         self._buffer.pop(action, None)
 
+    def enter_room(self, grid: Grid, col: int, row: int, facing: Facing, can_enter: CanEnter | None = None) -> None:
+        """다른 방(맵)으로 옮겨 (col, row) 에 선다 (2026-11-30 스테이지). 체력·검 속성·불 붙음·쿨타임은 그대로 가져가고,
+        그 방에 남는 것(그림자 분신·회피 잔상·진행 중인 이동)은 정리한다."""
+        self.grid = grid
+        self.mover = GridMover(grid, col, row, speed=config.PLAYER_MOVE_SPEED, can_enter=can_enter)
+        self.facing = facing
+        self.strikes = []
+        self._last_strike = None
+        self.afterimages = []
+        self.clones = ShadowClones()
+
     def receive_attack(self, attack: EnemyAttack) -> str:
         """적의 공격이 터졌다. 결과: MISSED(범위 밖) / AVOIDED(점프·회피 무적) / PARRIED / HIT.
 

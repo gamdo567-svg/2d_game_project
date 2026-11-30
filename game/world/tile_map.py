@@ -8,6 +8,7 @@
       `^` 가시 함정, `A` 도끼 함정의 축 칸 (2026-11-29, 바닥이라 지나갈 수 있음). 빈 줄은 무시한다.
       함정 2차 (2026-11-30): `L` 화살 구멍·`F` 불길 분출구·`K` 바위 구멍(벽 칸), `O` 압력판(바닥),
       `T` 테슬라 코일·`=` 코일 레일 (지나갈 수 없음, 코일 두 대가 마주 보고 레일을 따라 왕복).
+      스테이지 방 (2026-11-30): `<` 이전 방으로 가는 문, `>` 다음 방으로 가는 문 (바닥 칸, 보통 바깥 벽 줄에 냄).
     - 막는 소품 (2026-11-19, 지하 미궁 꾸미기): `B` 통, `C` 상자 더미, `I` 부서진 기둥. 벽처럼 지나갈 수 없고,
       그림은 맵 바탕 그림에 바닥 위로 그려진다 (assets/concepts/pixellab/labyrinth/build_map_bg.py).
     - 파일의 **맨 위 줄이 가장 위쪽 행**이다. 게임의 칸 좌표는 (0, 0) 이 왼쪽 아래이므로
@@ -36,10 +37,13 @@ BOULDER_HOLE = "K"
 TESLA = "T"
 RAIL = "="  # 테슬라 코일 레일 (2026-11-30): 지나갈 수 없는 홈, 코일이 그 위를 오감
 PLATE = "O"
+# 스테이지 방 문 (2026-11-30): 바닥 칸. 밟으면 이전 방(<)·다음 방(>)으로 넘어간다 (game/scenes/stage.py)
+BACK_DOOR = "<"
+NEXT_DOOR = ">"
 TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE: "boulder_holes", TESLA: "teslas",
               RAIL: "rails"}
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
-KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE} | set(TRAP_WALLS) | set(PROPS)
+KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE, BACK_DOOR, NEXT_DOOR} | set(TRAP_WALLS) | set(PROPS)
 
 
 class TileMap:
@@ -54,7 +58,8 @@ class TileMap:
                  axes: list[tuple[int, int]] | None = None,
                  miners: list[tuple[int, int]] | None = None,
                  trap_walls: dict[str, list[tuple[int, int]]] | None = None,
-                 plates: list[tuple[int, int]] | None = None) -> None:
+                 plates: list[tuple[int, int]] | None = None,
+                 doors: dict[str, list[tuple[int, int]]] | None = None) -> None:
         if cols <= 0 or rows <= 0:
             raise ValueError("맵 크기는 1 이상이어야 합니다.")
         self.cols = cols
@@ -75,6 +80,9 @@ class TileMap:
         self.teslas = list(trap_walls.get("teslas", []))  # 테슬라 코일 시작 칸 (레일의 한 칸, 지나갈 수 없음)
         self.rails = list(trap_walls.get("rails", []))  # 코일 레일 (지나갈 수 없음)
         self.plates = list(plates or [])  # 압력판 (바닥 칸)
+        doors = doors or {}
+        self.back_doors = list(doors.get(BACK_DOOR, []))  # 이전 방으로 가는 문 (바닥 칸)
+        self.next_doors = list(doors.get(NEXT_DOOR, []))  # 다음 방으로 가는 문 (바닥 칸)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
 
     @classmethod
@@ -97,6 +105,7 @@ class TileMap:
         miners: list[tuple[int, int]] = []
         trap_walls: dict[str, list[tuple[int, int]]] = {name: [] for name in TRAP_WALLS.values()}
         plates: list[tuple[int, int]] = []
+        doors: dict[str, list[tuple[int, int]]] = {BACK_DOOR: [], NEXT_DOOR: []}
         props: list[tuple[int, int, str]] = []
         start = None
         for i, line in enumerate(lines):
@@ -132,8 +141,10 @@ class TileMap:
                     trap_walls[TRAP_WALLS[ch]].append((col, row))
                 elif ch == PLATE:
                     plates.append((col, row))
+                elif ch in doors:
+                    doors[ch].append((col, row))
         return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners,
-                   trap_walls, plates)
+                   trap_walls, plates, doors)
 
     @classmethod
     def load(cls, path: str | Path) -> TileMap:

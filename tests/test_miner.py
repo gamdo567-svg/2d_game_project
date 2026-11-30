@@ -217,10 +217,13 @@ class MinerSceneTest(unittest.TestCase):
         scene = FieldScene(Grid(10, 4, 64), TileMap.from_text("\n".join(lines)))
         self.assertEqual(len(scene.miners), 1)
         golem = scene.golems[0]
-        scene.aggro.update((1, 2), scene.aggro_monsters)
-        self.assertTrue(golem.dormant)  # 2칸 거리지만 어그로가 꺼져 깨어나지 않음
-        self.assertIs(scene.aggro.target, scene.miners[0])
-        self.assertNotIn(golem, scene.aggro_monsters)
+        # 어그로를 끈 종류는 깨어나지 않음. 지금 설정은 모두 켬 (2026-11-30 1스테이지) → 이 테스트에서만 골렘을 끔
+        from unittest import mock
+        with mock.patch.object(config, "AGGRO_DISABLED_KINDS", ("golem",)):
+            scene.aggro.update((1, 2), scene.aggro_monsters)
+            self.assertTrue(golem.dormant)  # 2칸 거리지만 어그로가 꺼져 깨어나지 않음
+            self.assertIs(scene.aggro.target, scene.miners[0])
+            self.assertNotIn(golem, scene.aggro_monsters)
 
 
 if __name__ == "__main__":

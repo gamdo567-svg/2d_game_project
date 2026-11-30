@@ -36,7 +36,9 @@ FACE_TOP = 6  # 앞에서 보이는 벽에서 윗면이 차지하는 줄 수 (�
 # 그 부분은 바탕 그림이 아니라 따로 '<이름>_walltop.png'(줄마다 OVERHANG 높이 띠)로 내보내, 게임이 인물과 줄 순서대로 그린다
 # (벽 뒤 칸에 선 인물의 발이 벽 윗면에 가려짐). 값은 game/config.py MAP_WALL_OVERHANG 과 같아야 한다.
 OVERHANG = 12
-BLOCKING = {'B': 'barrel', 'C': 'crates', 'I': 'pillar'}  # game/world/tile_map.py PROPS 와 같음
+BLOCKING = {'B': 'barrel', 'C': 'crates', 'I': 'pillar'}
+# 벽으로 그리는 글자: 벽 + 벽에 박힌 함정 (화살 구멍 L·불길 분출구 F·바위 구멍 K, 2026-11-30 스테이지 방)
+WALL_CHARS = '#LFK'  # game/world/tile_map.py PROPS 와 같음
 DECALS = [('bones', 2), ('rubble', 3), ('pots', 2)]  # 밟고 지나가는 소품 (그림, 비중)
 DECAL_CHANCE = 0.025  # 바닥 칸마다 소품이 놓일 확률 (칸 좌표로 정해져 늘 같음)
 SAND_SHARE = 0.16  # 바닥에서 모래·부스러기 구역의 대략 비율
@@ -142,7 +144,7 @@ def build(name):
     props = {n: p.crop(p.getbbox()) for n, p in props.items()}
 
     def wall(c, r):  # r = 그림의 줄 (0 = 맨 위). 맵 밖은 벽으로 본다. 소품 칸은 바닥으로 그린다
-        return not (0 <= c < cols and 0 <= r < rows) or lines[r][c] == '#'
+        return not (0 <= c < cols and 0 <= r < rows) or lines[r][c] in WALL_CHARS
 
     def front(c, r):
         return wall(c, r) and not wall(c, r + 1)
@@ -222,7 +224,7 @@ def build(name):
     for r in range(rows):
         for c in range(cols):
             ch = lines[r][c]
-            if ch in 'PDGS':
+            if ch in 'PDGSHMTA<>O^=':  # 인물·함정·문 둘레에는 밟는 소품을 놓지 않음
                 special |= {(c + dx, r + dy) for dx in (-1, 0, 1) for dy in (-2, -1, 0, 1)}
     for r in range(rows):
         for c in range(cols):

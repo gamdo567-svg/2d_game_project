@@ -1,0 +1,143 @@
+"""스테이지 테스트 (pico2d 없이, 2026-11-30): 방마다 다른 크기, 문으로 다음·이전 방, 방 상태 기억, 몬스터가 다시 나타나지 않음,
+마지막 방은 몬스터를 다 잡아야 출구가 열리고 들어가면 클리어, 1스테이지 맵 5개가 읽히고 입구에서 출구까지 이어짐."""
+import tempfile
+import unittest
+from collections import deque
+from pathlib import Path
+
+from game import config
+from game.input.input_state import Action, InputState
+from game.player.facing import Facing
+from game.scenes.field_scene import FieldScene
+from game.scenes.stage import Stage
+from game.world.tile_map import TileMap
+
+DT = 1 / 60
+
+ROOM_A = ["#####>####",
+          "#........#",
+          "#........#",
+          "#...P....#",
+          "##########"]
+ROOM_B = ["######>#####",
+          "#..........#",
+          "#..........#",
+          "#....M.....#",
+          "#..........#",
+          "######<#####"]
+
+
+def write_maps(*rooms) -> list[Path]:
+    folder = Path(tempfile.mkdtemp())
+    paths = []
+    for i, lines in enumerate(rooms):
+        path = folder / f"room{i}.txt"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        paths.append(path)
+    return paths
+
+
+def walk(stage, action, seconds):
+    inp = InputState()
+    for _ in range(int(seconds / DT)):
+        inp.begin_frame()
+        inp.press(action)
+        stage.update(DT, inp)
+    inp.release(action)
+
+
+def idle(stage, seconds):
+    inp = InputState()
+    for _ in range(int(seconds / DT)):
+        inp.begin_frame()
+        stage.update(DT, inp)
+
+
+class StageTest(unittest.TestCase):
+    def setUp(self):
+        self.paths = write_maps(ROOM_A, ROOM_B)
+        self.stage = Stage(self.paths)
+
+    def test_rooms_have_own_size(self):
+        room = self.stage.room
+        self.assertEqual((room.grid.cols, room.grid.rows), (10, 5))
+
+    def test_next_door_moves_to_next_room_back_door(self):
+        stage = self.stage
+        player = stage.player
+        player.enter_room(stage.room.grid, 5, 2, Facing.UP, stage.room.can_enter)  # 위 문 (5, 4) 아래 두 칸
+        walk(stage, Action.MOVE_UP, 0.8)  # (5, 4) = 문
+        idle(stage, config.STAGE_FADE_TIME + 0.1)
+        self.assertEqual(stage.index, 1)
+        self.assertIs(stage.room.player, player)  # 같은 주인공
+        self.assertEqual((player.col, player.row), (6, 1))  # 아래 문(6, 0) 앞 칸
+        self.assertEqual(player.facing, Facing.UP)
+        self.assertEqual((stage.room.grid.cols, stage.room.grid.rows), (12, 6))
+
+    def test_back_and_room_memory(self):
+        stage = self.stage
+        stage._arrive(1, "back")
+        miner = stage.room.miners[0]
+        miner.hp = 0
+        miner.state = "dead"
+        walk(stage, Action.MOVE_DOWN, 0.4)  # 아래 문으로
+        idle(stage, config.STAGE_FADE_TIME + 0.1)
+        self.assertEqual(stage.index, 0)
+        self.assertEqual((stage.player.col, stage.player.row), (5, 3))  # 위 문(5, 4) 앞 칸
+        stage._arrive(1, "back")
+        self.assertIs(stage.room.miners[0], miner)  # 같은 방 (상태 기억)
+
+    def test_last_room_locked_until_clear(self):
+        stage = self.stage
+        stage._arrive(1, "back")
+        room = stage.room
+        self.assertTrue(room.exit_locked)
+        self.assertFalse(room.can_enter(6, 5))
+        for m in room.monsters:
+            m.hp = 0
+            m.state = "dead"
+        self.assertFalse(room.exit_locked)
+        self.assertTrue(room.can_enter(6, 5))
+        stage.player.enter_room(room.grid, 6, 4, Facing.UP, room.can_enter)
+        walk(stage, Action.MOVE_UP, 0.4)
+        self.assertTrue(stage.cleared)
+
+
+class NoRespawnTest(unittest.TestCase):
+    def test_stage_monsters_stay_dead(self):
+        path, = write_maps(ROOM_B)
+        room = FieldScene(map_path=path, respawn=False)
+        miner = room.miners[0]
+        self.assertFalse(miner.respawns)
+        miner.take_hit(10_000, (0, 1))
+        idle_room = InputState()
+        for _ in range(int((config.MINER_RESPAWN_TIME + 2) / DT)):
+            idle_room.begin_frame()
+            room.update(DT, idle_room)
+        self.assertFalse(miner.alive)
+
+
+class Stage1MapsTest(unittest.TestCase):
+    def test_five_rooms_load_and_connect(self):
+        self.assertEqual(len(config.STAGE1_MAPS), 5)
+        for i, path in enumerate(config.STAGE1_MAPS):
+            tm = TileMap.load(path)
+            self.assertGreaterEqual(tm.cols, 16)
+            self.assertGreaterEqual(tm.rows, 9)
+            start = tm.player_start if i == 0 else tm.back_doors[0]
+            self.assertTrue(tm.next_doors, path)
+            seen, queue = {start}, deque([start])
+            while queue:
+                c, r = queue.popleft()
+                for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = (c + dc, r + dr)
+                    if n not in seen and tm.in_bounds(*n) and not tm.is_wall(*n):
+                        seen.add(n)
+                        queue.append(n)
+            self.assertIn(tm.next_doors[0], seen, path)
+            room = FieldScene(map_path=path, respawn=False)
+            self.assertTrue(room.monsters or i == 1, path)  # 1-2 는 함정 회랑
+
+
+if __name__ == "__main__":
+    unittest.main()
