@@ -1056,10 +1056,12 @@ TRAP_FLAME_JET = {"frame": (134, 56), "frames": 8, "fps": 14, "nozzle": (9, 28),
 TRAP_BOULDER_SPRITE = {"frame": 96, "frames": 16, "hole_scale": 0.34, "mouth_scale": 0.6, "emerge": 0.15}
 # 테슬라 코일 카트 tesla_front.png / tesla_side.png (32×49 × 8, 같은 날 사용자: 카트가 기울어 굴러가는 느낌이 없음·코일이 너무 큼·
 #   번개가 카트에서 나옴): 위아래로 가면 앞에서 본 수레, 좌우로 가면 옆에서 본 수레. 간 거리 px_per_cycle 픽셀마다 바퀴 그림 frames 장이
-#   한 바퀴 돌고(살 90°), tie_px 마다 침목을 넘으며 1 픽셀 덜컹. 방전은 꼭대기 고리(top: 그림 아래에서)에서 짝 쪽 ground_reach 칸
-#   바닥(칸 아래 끝 + sag_floor)으로 내리꽂히고, 두 바닥 자리 사이를 바닥에 붙어 흐름. sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
-#   (같은 날 사용자: 방전이 고리에서 뚝 떨어져 어색 → 코일을 낮추고(49 → 38), 방전은 고리에서 짝 쪽으로 곡선을 그리며 ground_reach 칸 앞 바닥에 내려앉음)
-TRAP_TESLA_SPRITE = {"frame": (32, 38), "frames": 8, "top": 31, "sink": -6, "sag_floor": 8, "ground_reach": 1.0,
+#   한 바퀴 돌고(살 90°), tie_px 마다 침목을 넘으며 1 픽셀 덜컹. 꼭대기 고리(top: 그림 아래에서)는 둘레 잔 방전.
+#   ~~방전은 고리에서 짝 쪽 바닥으로 내리꽂혀 바닥을 타고 흐름~~ (같은 날 사용자: 뚝 떨어져 어색 → 코일을 낮춤(49 → 38) → 그래도 어색)
+#   sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
+#   (같은 날 사용자: 여전히 오줌 발사처럼 내려꽂음, 전면 수정 OK → 번개는 밑동 방전 구(ball: 그림 가운데에서 x, 아래에서 y) 사이를
+#    살짝(sag) 처지며 곧게 이음, 고리는 둘레 잔 방전만. glow_floor: 바닥 빛 높이)
+TRAP_TESLA_SPRITE = {"frame": (32, 38), "frames": 8, "top": 31, "sink": -6, "ball": (10.5, 16), "sag": 4, "glow_floor": 3,
                      "tile_px": 32, "px_per_cycle": 7.85, "tie_px": 8}
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 # 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).

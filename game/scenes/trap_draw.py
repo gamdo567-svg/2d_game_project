@@ -258,18 +258,16 @@ def _torus(grid, pair, which: int) -> tuple[float, float]:
     return x, bottom + spec["top"] * s
 
 
-def _ground(grid, pair, which: int) -> tuple[float, float]:
-    """방전이 내리꽂히는 바닥 자리: 코일에서 짝 쪽으로 조금 나간 바닥 (번개 줄의 끝)."""
+def _ball(grid, pair, which: int) -> tuple[float, float]:
+    """번개가 나가는 밑동 방전 구 (화면 좌표). 가로로 이어지면 짝 쪽 막대 끝 구, 세로로 이어지면 받침 앞 가운데 구."""
     spec = config.TRAP_TESLA_SPRITE
     s = config.RENDER_SCALE
-    t = grid.tile_size
     col, row = pair.coil_tiles[which]
-    x, _ = _coil_base(grid, col, row)
-    toward = 1 if which == 0 else -1  # a(0) 는 왼쪽·아래, 짝은 오른쪽·위
+    x, bottom = _coil_base(grid, col, row)
+    bx, by = spec["ball"]
     if pair.horizontal:
-        return x + toward * spec["ground_reach"] * t, grid.origin_y + row * t + spec["sag_floor"] * s
-    reach = spec["ground_reach"] if which == 1 else 1.0  # 아래 코일은 몸이 가리는 뒤쪽을 지나 한 칸 위 바닥으로
-    return x, grid.origin_y + (row + toward * reach) * t + spec["sag_floor"] * s
+        x += (bx if which == 0 else -bx) * s  # a(0) 는 왼쪽 코일 → 오른쪽 구
+    return x, bottom + by * s
 
 
 def _cart_frame(pair) -> int:
@@ -301,26 +299,8 @@ def _draw_coil(renderer, grid, pair, which: int) -> None:
         pts = _bolt(rng, tx, ty, tx + math.cos(a) * d, ty + math.sin(a) * d * 0.6, 0.0, 2 * s, depth=2)
         for (ax, ay), (bx, by) in zip(pts, pts[1:]):
             renderer.draw_line(ax, ay, bx, by, (200, 238, 255))
-    gx, gy = _ground(grid, pair, which)  # 고리 → 바닥으로 내리꽂는 방전
-    hot = pair.line() is not None
-    # 고리 → 바닥: 고리에서 짝 쪽으로 거의 수평으로 뻗어 나가다 점점 휘어 바닥에 내려앉는 곡선 (2차 베지어)
-    if pair.horizontal:
-        cx, cy = tx + (gx - tx) * 0.75, ty + 3 * s
-    else:  # 짝이 위·아래면 몸통과 겹치지 않게 옆으로 부풀었다 내려앉음
-        side = 1 if which == 0 else -1
-        cx, cy = tx + side * 0.6 * grid.tile_size, (ty + gy) / 2
-    curve = []
-    for i in range(7):
-        u = i / 6
-        curve.append(((1 - u) ** 2 * tx + 2 * (1 - u) * u * cx + u * u * gx,
-                      (1 - u) ** 2 * ty + 2 * (1 - u) * u * cy + u * u * gy))
-    for (ax, ay), (bx, by) in zip(curve, curve[1:]):
-        _draw_bolt(renderer, rng, ax, ay, bx, by, 0.0, 2.5 * s, hot, main=True, depth=2)
-    _soft_glow(renderer, gx, gy, 6 * s, 0.5)
-    for _ in range(3):  # 바닥에 닿은 자리에서 불티
-        a = rng.uniform(0.2, math.pi - 0.2)
-        d = rng.uniform(4, 10) * s
-        renderer.draw_line(gx, gy, gx + math.cos(a) * d, gy + math.sin(a) * d * 0.5, (220, 245, 255))
+    bx, by = _ball(grid, pair, which)  # 밑동 방전 구가 빛남
+    _soft_glow(renderer, bx, by, (6 if pair.line() is not None else 5) * s, 0.6)
 
 
 def _bolt(rng, x0: float, y0: float, x1: float, y1: float, sag: float, rough: float, depth: int = 5) -> list:
@@ -360,16 +340,19 @@ def _draw_bolt(renderer, rng, x0, y0, x1, y1, sag, rough, hot: bool, main: bool,
 
 
 def _draw_arc(renderer, grid, pair) -> None:
-    """바닥을 타고 기어가는 번개 (점프로 넘는 하단 공격): 두 코일이 내리꽂은 바닥 자리 사이를 바닥에 붙어 흐름.
-    0.04초마다 모양이 바뀌고, 번개 줄이 칸 가운데를 지나는 동안(맞는 때) 더 굵고 밝게."""
+    """두 코일의 밑동 방전 구 사이에 늘 이어진 번개 띠 (점프로 넘는 하단 공격, 2026-11-30 사용자: 고리에서 떨어지는 방전이 어색):
+    가로면 살짝 처지며 곧게, 세로면 바닥 위를 곧게. 흰 심 2 픽셀 + 곁가닥, 0.04초마다 모양이 바뀜, 바닥에 옅은 빛.
+    번개 줄이 칸 가운데를 지나는 동안(맞는 때) 더 굵고 밝게."""
+    spec = config.TRAP_TESLA_SPRITE
     s = config.RENDER_SCALE
-    x0, y0 = _ground(grid, pair, 0)
-    x1, y1 = _ground(grid, pair, 1)
+    x0, y0 = _ball(grid, pair, 0)
+    x1, y1 = _ball(grid, pair, 1)
     rng = random.Random(int(pair.time * 25) * 31 + pair.a[0])
     hot = pair.line() is not None
+    sag = spec["sag"] * s if pair.horizontal else 0.0
     if pair.horizontal:  # 번개 아래 바닥 빛 (얇게)
-        renderer.fill_glow(x0, y0 - 2 * s, x1, y0 + 3 * s, 0.22 if hot else 0.12)
-    else:
-        renderer.fill_glow(x0 - 3 * s, y0, x0 + 3 * s, y1, 0.22 if hot else 0.12)
-    for k in range(3 if hot else 2):
-        _draw_bolt(renderer, rng, x0, y0, x1, y1, rng.uniform(-2, 2) * s, (5 if k == 0 else 8) * s, hot, main=k == 0)
+        floor = min(y0, y1) - spec["ball"][1] * s + spec["glow_floor"] * s
+        renderer.fill_glow(x0, floor - 2 * s, x1, floor + 3 * s, 0.2 if hot else 0.1)
+    for k in range(4 if hot else 3):  # 흰 심 두 가닥(서로 꼬임) + 하늘색 곁가닥
+        _draw_bolt(renderer, rng, x0, y0, x1, y1, sag + rng.uniform(-1.5, 1.5) * s, (4 if k < 2 else 7) * s, hot,
+                   main=k < 2)

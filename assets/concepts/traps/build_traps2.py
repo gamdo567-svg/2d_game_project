@@ -53,6 +53,7 @@ def flame_jet() -> Image.Image:
 
 CART_W, CART_FRAMES = 32, 8
 CHASSIS_H, WHEEL_R = 7, 5
+BALL_X = 5  # 앞모습 방전 구의 x (왼쪽), 오른쪽은 대칭
 
 
 def _coil_image() -> Image.Image:
@@ -127,6 +128,21 @@ def _cart_frame(coil: Image.Image, side: bool, f: int) -> Image.Image:
         for x in range(10, 22):
             px[x, y] = outline if x in (10, 21) or y == top - 3 else (band_hi if y == top - 2 else band)
     img.alpha_composite(coil, ((CART_W - coil.width) // 2, top - 3 - coil.height + 1))
+    # 밑동 방전 구 (2026-11-30 사용자: 고리에서 떨어지는 방전이 어색 → 번개는 밑동에서 나감):
+    # 앞모습은 받침을 가로지르는 놋쇠 막대 양 끝의 구, 옆모습은 받침 앞 가운데 구 하나
+    brass, brass_hi, ball, ball_hi = (150, 112, 52, 255), (214, 170, 90, 255), (176, 214, 236, 255), (240, 250, 255, 255)
+    yb = top - 2
+    balls = (BALL_X, CART_W - 1 - BALL_X) if not side else (CART_W // 2,)
+    if not side:
+        for x in range(BALL_X + 1, CART_W - 1 - BALL_X):
+            if not 10 <= x <= 21:  # 받침 밖으로 나온 막대만
+                px[x, yb] = brass_hi
+                px[x, yb + 1] = brass
+    for bx in balls:
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                px[bx + dx, yb + dy] = outline if abs(dx) + abs(dy) == 2 else (ball_hi if (dx, dy) == (-1, -1) or (dx, dy) == (0, -1) else ball)
+        px[bx, yb] = ball_hi
     return img
 
 
