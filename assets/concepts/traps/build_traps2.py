@@ -1,14 +1,17 @@
 """함정 2차 그림 (2026-11-30): 화살 발사 벽·굴러오는 바위·불길 분출구·전기 기둥.
 
 PixelLab map object (pixellab2/): slit.png 화살 구멍(벽), grate.png 불길 분출구 쇠창살(벽), plate.png 압력판(바닥),
-tesla_coil/c0.png 테슬라 코일 (2026-11-30: 레일 위를 오가는 코일). 이 스크립트가 함정 그림 폴더로 옮기고, 만든다:
+tesla_coil2/c3.png 테슬라 코일 (2026-11-30: 레일 카트 위 똑바로 선 코일). 이 스크립트가 함정 그림 폴더로 옮기고, 만든다:
 - arrow.png (24×7): 오른쪽을 향한 화살 (게임이 방향마다 돌림)
 - plate_down.png: 눌린 압력판 (1 픽셀 내려앉고 어둡게)
 - flame_jet.png (134×56 × 8): 분출구에서 오른쪽으로 뿜는 불줄기 (PixelLab 이펙트 vfx/trap-flame-jet, 게임이 방향마다 돌림)
-- tesla.png (48×61): 테슬라 코일 / rail_v.png·rail_h.png (32×32): 코일 레일 (계산)
+- tesla_front.png·tesla_side.png (32×41 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
+  front = 앞에서 본 카트(위아래로 굴러감, 바퀴 접지면 무늬가 흐름), side = 옆에서 본 카트(좌우로, 바퀴 살이 돎)
+- rail_v.png·rail_h.png (32×32): 코일 레일 (계산)
 바위는 build_boulder.py 가 3D 로 계산해 만든다 (2026-11-30, 예전 boulder.png·flame.png 는 안 씀).
 실행: python assets/concepts/traps/build_traps2.py
 """
+import math
 import os
 
 from PIL import Image
@@ -48,10 +51,87 @@ def flame_jet() -> Image.Image:
     return sheet
 
 
-def tesla() -> Image.Image:
-    """PixelLab 테슬라 코일 (tesla_coil/c0.png 64×64 에서 48×61): 바퀴 달린 수레 위 구리 코일과 꼭대기 고리,
-    왼쪽 아래로 놋쇠 방전봉 (2026-11-30 사용자: 움직이는 테슬라 코일로)."""
-    return Image.open(os.path.join(SRC, 'tesla_coil', 'c0.png')).convert('RGBA').crop((9, 1, 57, 62))
+CART_W, CART_FRAMES = 32, 8
+CHASSIS_H, WHEEL_R = 8, 5
+
+
+def _coil_image() -> Image.Image:
+    """PixelLab 테슬라 코일 (똑바로 선 모습, tesla_coil2/c3.png 48×48) 에서 받침판을 빼고 코일만 (25×30)."""
+    return Image.open(os.path.join(SRC, 'tesla_coil2', 'c3.png')).convert('RGBA').crop((11, 2, 36, 32))
+
+
+def _cart_frame(coil: Image.Image, side: bool, f: int) -> Image.Image:
+    """코일을 얹은 광산 수레 한 장 (32 × H). side: 옆에서 본 수레 (좌우로 굴러감, 바퀴 살이 돎),
+    아니면 앞에서 본 수레 (위아래로 굴러감, 바퀴 접지면 무늬가 흐름). f: 바퀴 도는 단계 (0~7).
+    수레 통은 쇠테 두른 나무판, 바퀴는 통 아래에 반쯤 가려짐, 코일은 통 위 쇠 받침에 섬."""
+    h = coil.height + 3 + CHASSIS_H + WHEEL_R + 3
+    img = Image.new('RGBA', (CART_W, h), (0, 0, 0, 0))
+    px = img.load()
+    top = h - WHEEL_R - 3 - CHASSIS_H  # 수레 통 윗줄 (바퀴가 통 아래로 반 넘게 드러남)
+    wood, wood_hi, wood_dk = (112, 78, 50, 255), (146, 104, 66, 255), (70, 48, 32, 255)
+    band, band_hi, outline = (70, 68, 74, 255), (138, 134, 140, 255), (28, 24, 26, 255)
+    rim, rim_hi, spoke, hub = (40, 38, 42, 255), (128, 124, 130, 255), (160, 156, 162, 255), (196, 180, 140, 255)
+    cy = h - WHEEL_R - 1  # 바퀴 가운데 (통 아랫줄 높이)
+
+    def wheel_side(cx: int) -> None:
+        a0 = f * (math.pi / 2) / CART_FRAMES  # 살 둘(십자) → 90° 마다 같은 모양
+        for y in range(cy - WHEEL_R, cy + WHEEL_R + 1):
+            for x in range(cx - WHEEL_R, cx + WHEEL_R + 1):
+                d = math.hypot(x - cx, y - cy)
+                if d <= WHEEL_R + 0.4:
+                    px[x, y] = (rim_hi if (y - cy) < -1 else rim) if d > WHEEL_R - 1.2 else (66, 64, 70, 255)
+        for k in range(2):
+            a = a0 + k * math.pi / 2
+            for r in range(-WHEEL_R + 1, WHEEL_R):
+                px[round(cx + math.cos(a) * r), round(cy + math.sin(a) * r)] = spoke
+        px[cx, cy] = hub
+
+    def wheel_front(wx: int) -> None:
+        for y in range(cy - WHEEL_R, cy + WHEEL_R + 1):
+            if y < cy - 2:
+                continue  # 앞에서 보면 바퀴는 통 아래로 밑동만 보임
+            for x in range(wx, wx + 5):
+                notch = (y + f) % 4 == 0  # 접지면 무늬가 아래로 흐름 (굴러오는 느낌)
+                edge = x in (wx, wx + 4)
+                px[x, y] = outline if edge else (rim if notch else rim_hi if x == wx + 1 else spoke)
+
+    if side:
+        for cx in (8, 23):
+            wheel_side(cx)
+    else:
+        for x in range(9, 23):  # 굴대
+            px[x, cy - 1] = outline
+            px[x, cy] = band
+        for wx in (7, 20):  # 레일(가운데에서 ±6) 위
+            wheel_front(wx)
+    x0, x1 = 2, 29
+    for y in range(top, top + CHASSIS_H):  # 수레 통: 나무판 + 위·아래 쇠테, 테두리
+        for x in range(x0, x1 + 1):
+            if x in (x0, x1) or y == top + CHASSIS_H - 1:
+                c = outline
+            elif y in (top, top + CHASSIS_H - 2):
+                c = band_hi if y == top else band
+            elif x in (x0 + 1, x1 - 1, 15, 16) and side or x in (x0 + 1, x1 - 1) and not side:
+                c = band  # 세로 쇠테
+            else:
+                c = wood_hi if y == top + 1 else (wood_dk if (x + y * 3) % 7 == 0 else wood)
+            px[x, y] = c
+    for x in (x0 + 1, x1 - 1):  # 리벳
+        px[x, top + 2] = hub
+    for y in range(top - 3, top):  # 코일 쇠 받침
+        for x in range(10, 22):
+            px[x, y] = outline if x in (10, 21) or y == top - 3 else (band_hi if y == top - 2 else band)
+    img.alpha_composite(coil, ((CART_W - coil.width) // 2, top - 3 - coil.height + 1))
+    return img
+
+
+def cart_sheet(side: bool) -> Image.Image:
+    coil = _coil_image()
+    frames = [_cart_frame(coil, side, f) for f in range(CART_FRAMES)]
+    sheet = Image.new('RGBA', (CART_W * CART_FRAMES, frames[0].height), (0, 0, 0, 0))
+    for i, fr in enumerate(frames):
+        sheet.alpha_composite(fr, (i * CART_W, 0))
+    return sheet
 
 
 def rail() -> Image.Image:
@@ -93,7 +173,8 @@ def main() -> None:
                 px[x, y] = (r * 3 // 4, g * 3 // 4, b * 3 // 4, a)
     down.save(os.path.join(OUT, 'plate_down.png'))
     flame_jet().save(os.path.join(OUT, 'flame_jet.png'))
-    tesla().save(os.path.join(OUT, 'tesla.png'))
+    cart_sheet(side=False).save(os.path.join(OUT, 'tesla_front.png'))
+    cart_sheet(side=True).save(os.path.join(OUT, 'tesla_side.png'))
     rail().save(os.path.join(OUT, 'rail_v.png'))
     rail().rotate(90).save(os.path.join(OUT, 'rail_h.png'))
     print('traps2 ->', OUT)

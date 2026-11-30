@@ -233,7 +233,7 @@ def _draw_boulder(renderer, grid, boulder) -> None:
 
 
 def _coil_base(grid, col: float, row: float) -> tuple[float, float]:
-    """코일 그림의 아래 가운데 (화면 좌표). col·row 는 칸 왼쪽 아래 기준 실수 (움직이는 중)."""
+    """코일 카트 그림의 아래 가운데 (화면 좌표). col·row 는 칸 왼쪽 아래 기준 실수 (움직이는 중)."""
     spec = config.TRAP_TESLA_SPRITE
     s = config.RENDER_SCALE
     x = grid.origin_x + (col + 0.5) * grid.tile_size
@@ -249,47 +249,72 @@ def _soft_glow(renderer, x: float, y: float, r: float, alpha: float) -> None:
         renderer.fill_glow(x - h, y - w, x + h, y + w, alpha / 4)
 
 
-def _orb(grid, pair, which: int) -> tuple[float, float]:
-    """코일의 방전 자리 (화면 좌표). 가로로 이어지면 받침 옆 낮은 전극(짝을 바라봄), 세로로 이어지면 받침 앞 가운데."""
+def _torus(grid, pair, which: int) -> tuple[float, float]:
+    """코일 꼭대기 고리 (방전이 나가는 곳, 화면 좌표)."""
     spec = config.TRAP_TESLA_SPRITE
     s = config.RENDER_SCALE
-    w, _ = spec["size"]
-    ox, oy = spec["orb"]
     col, row = pair.coil_tiles[which]
     x, bottom = _coil_base(grid, col, row)
+    return x, bottom + spec["top"] * s
+
+
+def _ground(grid, pair, which: int) -> tuple[float, float]:
+    """방전이 내리꽂히는 바닥 자리: 코일에서 짝 쪽으로 조금 나간 바닥 (번개 줄의 끝)."""
+    spec = config.TRAP_TESLA_SPRITE
+    s = config.RENDER_SCALE
+    t = grid.tile_size
+    col, row = pair.coil_tiles[which]
+    x, _ = _coil_base(grid, col, row)
+    toward = 1 if which == 0 else -1  # a(0) 는 왼쪽·아래, 짝은 오른쪽·위
     if pair.horizontal:
-        off = (ox - w / 2) * s
-        return x + (-off if which == 0 else off), bottom + oy * s
-    return x, bottom + spec["front"] * s
+        return x + toward * spec["ground_reach"] * t, grid.origin_y + row * t + spec["sag_floor"] * s
+    reach = spec["ground_reach"] if which == 1 else 1.0  # 아래 코일은 몸이 가리는 뒤쪽을 지나 한 칸 위 바닥으로
+    return x, grid.origin_y + (row + toward * reach) * t + spec["sag_floor"] * s
+
+
+def _cart_frame(pair) -> int:
+    """레일 위를 간 거리만큼 바퀴가 돈다."""
+    spec = config.TRAP_TESLA_SPRITE
+    travel = pair.pos * spec["tile_px"]
+    return int(travel / spec["px_per_cycle"] * spec["frames"]) % spec["frames"]
 
 
 def _draw_coil(renderer, grid, pair, which: int) -> None:
-    """테슬라 코일 (PixelLab): 레일 위를 오감. 가로로 이어지면 왼쪽 코일은 뒤집어 방전봉이 마주 보게.
-    꼭대기 고리에서 잔 번개가 늘 튀고, 끝에서 멈춰 돌아설 때 더 세짐. 움직일 때 바퀴 밑으로 불티."""
+    """레일 위 카트에 얹힌 테슬라 코일 (PixelLab 코일 + 계산 카트). 위아래로 가면 앞에서 본 카트, 좌우로 가면 옆에서 본 카트,
+    간 거리만큼 바퀴가 돈다. 꼭대기 고리가 빛나며 잔 번개가 튀고, 고리에서 짝 쪽 바닥으로 방전이 내리꽂힌다."""
     spec = config.TRAP_TESLA_SPRITE
     s = config.RENDER_SCALE
-    w, h = spec["size"]
+    w, h = spec["frame"]
     col, row = pair.coil_tiles[which]
     x, bottom = _coil_base(grid, col, row)
-    flip = pair.horizontal and which == 0  # 방전봉이 그림 왼쪽이라 왼쪽 코일을 뒤집어 오른쪽(짝)을 보게
-    renderer.draw_sprite_frame(str(IMG / "tesla.png"), 0, w, h, x, bottom, w * s, h * s, flip_horizontal=flip)
+    sheet = "tesla_front.png" if pair.horizontal else "tesla_side.png"
+    travel = pair.pos * spec["tile_px"]
+    bob = s if travel % spec["tie_px"] < 1.5 and 0.0 < travel % spec["tie_px"] else 0  # 침목을 넘을 때마다 덜컹
+    renderer.draw_sprite_frame(str(IMG / sheet), _cart_frame(pair), w, h, x, bottom + bob, w * s, h * s)
+    rng = random.Random(int(pair.time * 25) * 13 + which * 7)
+    tx, ty = _torus(grid, pair, which)
     near_end = min(abs(pair.pos - pair.lo), abs(pair.pos - pair.hi)) < 0.4  # 돌아서는 끝에서 세짐
-    strength = 1.0 if near_end else 0.55
-    rng = random.Random(int(pair.time * 30) + which * 7)
-    tx, ty = spec["top"]
-    top = (x + (tx - w / 2) * s * (-1 if flip else 1), bottom + ty * s)
-    for _ in range(int(2 + 4 * strength)):  # 꼭대기 고리에서 튀는 잔 번개 (짧게 꺾인 선)
-        a = rng.uniform(0, math.pi)
-        d = rng.uniform(5, 9 + 6 * strength) * s
-        mx = top[0] + math.cos(a) * d * 0.5 + rng.uniform(-2, 2) * s
-        my = top[1] + math.sin(a) * d * 0.5
-        renderer.draw_line(top[0], top[1], mx, my, (210, 240, 255))
-        renderer.draw_line(mx, my, top[0] + math.cos(a) * d, top[1] + math.sin(a) * d, (120, 200, 255))
-    ex, ey = _orb(grid, pair, which)
-    _soft_glow(renderer, ex, ey, (4 + 3 * strength) * s, 0.5 + 0.2 * strength)
-    if pair.pause <= 0.0 and rng.random() < 0.5:  # 바퀴 밑 불티
-        fx = x + rng.uniform(-8, 8) * s
-        renderer.fill_rect(fx, bottom + s, fx + s, bottom + 2 * s, (255, 220, 150))
+    _soft_glow(renderer, tx, ty, (6 if near_end else 5) * s, 0.6)
+    for _ in range(4 if near_end else 2):  # 고리 둘레 잔 번개
+        a = rng.uniform(0, 2 * math.pi)
+        d = rng.uniform(4, 9) * s
+        pts = _bolt(rng, tx, ty, tx + math.cos(a) * d, ty + math.sin(a) * d * 0.6, 0.0, 2 * s, depth=2)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            renderer.draw_line(ax, ay, bx, by, (200, 238, 255))
+    gx, gy = _ground(grid, pair, which)  # 고리 → 바닥으로 내리꽂는 방전
+    hot = pair.line() is not None
+    if pair.horizontal:
+        _draw_bolt(renderer, rng, tx, ty, gx, gy, 0.0, 6 * s, hot, main=True)
+    else:  # 짝이 위·아래에 있으면 몸통과 겹치지 않게 옆으로 휘어 나갔다 바닥에 꽂힘
+        side = 1 if which == 0 else -1
+        mx, my = tx + side * 0.45 * grid.tile_size, (ty + gy) / 2
+        _draw_bolt(renderer, rng, tx, ty, mx, my, 0.0, 4 * s, hot, main=True, depth=4)
+        _draw_bolt(renderer, rng, mx, my, gx, gy, 0.0, 4 * s, hot, main=True, depth=4)
+    _soft_glow(renderer, gx, gy, 6 * s, 0.5)
+    for _ in range(3):  # 바닥에 닿은 자리에서 불티
+        a = rng.uniform(0.2, math.pi - 0.2)
+        d = rng.uniform(4, 10) * s
+        renderer.draw_line(gx, gy, gx + math.cos(a) * d, gy + math.sin(a) * d * 0.5, (220, 245, 255))
 
 
 def _bolt(rng, x0: float, y0: float, x1: float, y1: float, sag: float, rough: float, depth: int = 5) -> list:
@@ -311,38 +336,34 @@ def _bolt(rng, x0: float, y0: float, x1: float, y1: float, sag: float, rough: fl
     return [(px, py - sag * math.sin(math.pi * i / n)) for i, (px, py) in enumerate(pts)]
 
 
-def _draw_arc(renderer, grid, pair) -> None:
-    """두 코일 사이에 늘 이어진 번개 (점프로 넘는 하단 공격): 가로면 두 전극 사이에서 바닥 가까이 처지며 흐르고,
-    세로면 위 코일 받침에서 아래 코일 받침으로 바닥을 타고 흐름. 흰 심 2 픽셀 + 점마다 작은 푸른 번짐, 바닥 빛·불티,
-    0.04초마다 모양이 바뀜. 번개 줄이 칸 가운데를 지나는 동안(맞는 때) 더 굵고 밝게."""
-    spec = config.TRAP_TESLA_SPRITE
+def _draw_bolt(renderer, rng, x0, y0, x1, y1, sag, rough, hot: bool, main: bool, depth: int = 5) -> list:
+    """번개 한 가닥: 흰 심 2 픽셀 + 점마다 작은 푸른 번짐 (main), 곁가닥은 하늘색 1 픽셀."""
     s = config.RENDER_SCALE
-    x0, y0 = _orb(grid, pair, 0)
-    x1, y1 = _orb(grid, pair, 1)
+    pts = _bolt(rng, x0, y0, x1, y1, sag, rough, depth)
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        if main:
+            g = (4 if hot else 3) * s
+            renderer.fill_glow(ax - g, ay - g, ax + g, ay + g, 0.14 if hot else 0.1)
+            renderer.draw_line(ax, ay, bx, by, (255, 255, 255))
+            vertical = abs(bx - ax) < abs(by - ay)
+            ox, oy = (1, 0) if vertical else (0, 1)  # 심을 2 픽셀로
+            renderer.draw_line(ax + ox, ay + oy, bx + ox, by + oy, (255, 255, 255) if hot else (190, 235, 255))
+        else:
+            renderer.draw_line(ax, ay, bx, by, (150, 215, 255))
+    return pts
+
+
+def _draw_arc(renderer, grid, pair) -> None:
+    """바닥을 타고 기어가는 번개 (점프로 넘는 하단 공격): 두 코일이 내리꽂은 바닥 자리 사이를 바닥에 붙어 흐름.
+    0.04초마다 모양이 바뀌고, 번개 줄이 칸 가운데를 지나는 동안(맞는 때) 더 굵고 밝게."""
+    s = config.RENDER_SCALE
+    x0, y0 = _ground(grid, pair, 0)
+    x1, y1 = _ground(grid, pair, 1)
     rng = random.Random(int(pair.time * 25) * 31 + pair.a[0])
     hot = pair.line() is not None
-    if pair.horizontal:
-        floor = grid.origin_y + pair.pos * grid.tile_size + spec["sag_floor"] * s
-        sag = y0 - floor
-        renderer.fill_glow(x0, floor - 2 * s, x1, floor + 3 * s, 0.22 if hot else 0.12)  # 번개 아래 바닥 빛 (얇게)
+    if pair.horizontal:  # 번개 아래 바닥 빛 (얇게)
+        renderer.fill_glow(x0, y0 - 2 * s, x1, y0 + 3 * s, 0.22 if hot else 0.12)
     else:
-        sag = 0.0
-        y0 += grid.tile_size * 0.55  # 아래 코일은 받침 뒤쪽(먼 쪽)에서 나감
+        renderer.fill_glow(x0 - 3 * s, y0, x0 + 3 * s, y1, 0.22 if hot else 0.12)
     for k in range(3 if hot else 2):
-        pts = _bolt(rng, x0, y0, x1, y1, sag + rng.uniform(-3, 2) * s, (9 if k == 0 else 13) * s)
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-            if k == 0:
-                g = (4 if hot else 3) * s  # 점마다 작은 번짐 (겹쳐서 번개를 따라 퍼진 빛)
-                renderer.fill_glow(ax - g, ay - g, ax + g, ay + g, 0.14 if hot else 0.1)
-                renderer.draw_line(ax, ay, bx, by, (255, 255, 255))
-                ox, oy = (0, 1) if pair.horizontal else (1, 0)  # 심을 2 픽셀로
-                renderer.draw_line(ax + ox, ay + oy, bx + ox, by + oy, (255, 255, 255) if hot else (190, 235, 255))
-            else:
-                renderer.draw_line(ax, ay, bx, by, (150, 215, 255))
-        if k == 0:  # 바닥 가까이 닿은 자리에서 불티
-            low = min(pts, key=lambda q: q[1]) if pair.horizontal else pts[rng.randrange(len(pts))]
-            for _ in range(4 if hot else 2):
-                a = rng.uniform(0.2, math.pi - 0.2)
-                d = rng.uniform(4, 12) * s
-                renderer.draw_line(low[0], low[1], low[0] + math.cos(a) * d, low[1] + math.sin(a) * d * 0.6,
-                                   (220, 245, 255))
+        _draw_bolt(renderer, rng, x0, y0, x1, y1, rng.uniform(-2, 2) * s, (5 if k == 0 else 8) * s, hot, main=k == 0)

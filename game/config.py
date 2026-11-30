@@ -1054,10 +1054,12 @@ TRAP_FLAME_JET = {"frame": (134, 56), "frames": 8, "fps": 14, "nozzle": (9, 28),
                   "mouth": 0.3}  # mouth: 분출구를 벽 칸 가운데에서 열린 쪽으로 옮기는 칸 수 (벽 앞면)
 # 바위 boulder_roll_v/h.png: 3D 로 계산한 16장 (v = 보는 사람 쪽으로 굴러옴, h = 오른쪽으로). 반대 방향은 거꾸로 재생
 TRAP_BOULDER_SPRITE = {"frame": 96, "frames": 16, "hole_scale": 0.34, "mouth_scale": 0.6, "emerge": 0.15}
-# 테슬라 코일 tesla.png (48×61): 방전봉 끝이 왼쪽 아래 (orb: 그림 왼쪽에서, 아래에서), 꼭대기 고리 가운데 top.
-#   가로로 이어지면 왼쪽 코일을 뒤집어 방전봉이 마주 보게, 세로로 이어지면 받침 앞 가운데(front, 아래에서)에서 방전.
-#   번개는 두 방전봉 사이에서 칸 아래 끝 + sag_floor 까지 처짐, sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
-TRAP_TESLA_SPRITE = {"size": (48, 61), "orb": (1, 6), "top": (25, 57), "front": 6, "sink": -3, "sag_floor": 8}
+# 테슬라 코일 카트 tesla_front.png / tesla_side.png (32×49 × 8, 같은 날 사용자: 카트가 기울어 굴러가는 느낌이 없음·코일이 너무 큼·
+#   번개가 카트에서 나옴): 위아래로 가면 앞에서 본 수레, 좌우로 가면 옆에서 본 수레. 간 거리 px_per_cycle 픽셀마다 바퀴 그림 frames 장이
+#   한 바퀴 돌고(살 90°), tie_px 마다 침목을 넘으며 1 픽셀 덜컹. 방전은 꼭대기 고리(top: 그림 아래에서)에서 짝 쪽 ground_reach 칸
+#   바닥(칸 아래 끝 + sag_floor)으로 내리꽂히고, 두 바닥 자리 사이를 바닥에 붙어 흐름. sink 만큼 그림을 칸 아래로 내림 (원본 픽셀)
+TRAP_TESLA_SPRITE = {"frame": (32, 49), "frames": 8, "top": 43, "sink": -6, "sag_floor": 8, "ground_reach": 0.6,
+                     "tile_px": 32, "px_per_cycle": 7.85, "tie_px": 8}
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 # 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).
 # axe_blade.png = 날 (2026-11-30 사용자: 입체감이 없음, 2.5D → 각도·모양이 이상함): 세운 양날 도끼 머리를 입체로 계산해 세로축 40° 돌린 한 장.
