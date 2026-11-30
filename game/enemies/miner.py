@@ -677,9 +677,9 @@ class Miner:
                 push = imp["drag_px"] * math.sin(math.pi * t / imp["drag_time"])
                 ox, oy = fx * push, fy * push * 0.5
         shake = (1 if int(self.time * 36) % 2 else -1) * imp["tremble_px"]
-        if (name == "slam_in" and 0.5 <= p < 0.86) or (name == "sweep_in" and 0.65 <= p < 0.88):
+        if (name == "slam_in" and 0.5 <= p < 0.86) or (name == "sweep_in" and 0.7 <= p < 0.88):
             ox += shake
-        elif name == "stuck" and 0.5 <= p < 0.75:  # 체중을 실어 버팀
+        elif name == "stuck" and 0.22 <= p < 0.5:  # 체중을 실어 버팀
             ox += shake * 0.7
         return ox, oy
 

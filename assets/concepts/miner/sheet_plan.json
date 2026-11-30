@@ -124,68 +124,153 @@
    }
   ],
   [
-   "sweep_{view}",
+   "coil_{view}",
    "sweep_windup_{view}",
    {
     "south": [
      0,
      1,
-     2,
-     5,
-     6,
-     6
+     1
     ],
     "east": [
      0,
-     2,
-     3,
-     4,
-     5,
-     6
+     1,
+     1
     ],
     "north": [
      0,
      1,
+     2
+    ]
+   }
+  ],
+  [
+   "sweep_{view}",
+   "sweep_windup_{view}",
+   {
+    "south": [
+     1,
      2,
+     5
+    ],
+    "east": [
+     2,
+     3,
+     4
+    ],
+    "north": [
+     1,
+     2,
+     5
+    ]
+   }
+  ],
+  [
+   "step_{view}",
+   "anim:sweep_{view}:6",
+   {
+    "south": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "east": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "north": [
+     0,
+     4,
+     4,
+     4
+    ]
+   }
+  ],
+  [
+   "recov_{view}",
+   "anim:step_{view}:4",
+   {
+    "south": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "east": [
      5,
-     "6f",
-     "6f"
+     6,
+     7,
+     8
+    ],
+    "north": [
+     1,
+     2,
+     3,
+     4
     ]
    }
   ]
  ],
  "pull": [
   [
-   "pull_{view}",
+   "pa_{view}",
    "anim:slam_{view}:6",
    {
     "south": [
-     "6s-2",
-     "6s+2",
-     "6s-2",
-     "6s+1"
+     0,
+     1,
+     2,
+     3,
+     4
     ],
     "east": [
      0,
      1,
      2,
-     3
+     3,
+     4
     ],
     "north": [
      0,
      1,
      2,
-     2
+     3,
+     4
     ]
    }
   ],
   [
-   "heave_{view}",
-   "anim:slam_{view}:6",
+   "pb_{view}",
+   "anim:pa_{view}:4",
    {
     "south": [
-     0,
      4,
+     4,
+     4
+    ],
+    "east": [
+     1,
+     4,
+     4
+    ],
+    "north": [
+     5,
+     6,
+     6
+    ]
+   }
+  ],
+  [
+   "pc_{view}",
+   "anim:pb_{view}:4",
+   {
+    "south": [
+     1,
+     2,
+     3,
      4,
      4
     ],
@@ -193,13 +278,36 @@
      1,
      2,
      3,
+     4,
+     4
+    ],
+    "north": [
+     0,
+     3,
+     4,
+     4,
+     4
+    ]
+   }
+  ],
+  [
+   "pd_{view}",
+   "anim:pc_{view}:4",
+   {
+    "south": [
+     3,
+     4,
+     4
+    ],
+    "east": [
+     2,
+     3,
      4
     ],
     "north": [
      3,
      4,
-     5,
-     6
+     4
     ]
    }
   ]

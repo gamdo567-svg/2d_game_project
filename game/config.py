@@ -964,10 +964,10 @@ MINER_SLAM = {"windup": 1.15, "track": 0.8, "depth": 2, "damage": 30, "cooldown"
 MINER_RUN = {"windup": 0.7, "speed": 6.0, "tiles": 3, "strike": 0.2, "depth": 2, "damage": 22,
              "min": 2, "max": 6, "lateral": 1, "cooldown": 5.0}
 # ③ 크게 가로 휘두르기 (빨강: 패링 가능). 몸 앞 1칸 × 가로 3칸, 돌지 않음, 박히지 않음, 후딜 recover.
-MINER_SWEEP = {"windup": 0.8, "damage": 16, "recover": 0.9, "width": 3, "cooldown": 2.5, "weight": 0.4}
+MINER_SWEEP = {"windup": 0.8, "damage": 16, "recover": 1.1, "width": 3, "cooldown": 2.5, "weight": 0.4}
 # ④ 박힌 곡괭이 뽑기: pull 초 동안 끙끙 (이동·방향 전환·공격 없음, 모든 방향에서 맞음, 맞아도 시간이 그대로)
 #   → 뽑힘·반동 release 초. 기절해도 박힌 상태가 남아 기절이 끝나면 남은 시간만큼 마저 뽑음.
-MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 1.6}  # 한 번 당기는 주기 (다시 잡음 → 천천히 체중을 실음 → 버팀 → 숨 돌림)
+MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 2.4}  # 한 번 당기는 주기 (다시 잡음 → 천천히 체중을 실음 → 버팀 → 숨 돌림)
 MINER_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "miner"
 BURN_BODY_MINER = (16, 36)
 MINER_SPRITE_SIZE = 128  # 원본 프레임 (정사각, assets/concepts/miner/build_miner_sheets.py 가 맞춘 캔버스)
@@ -976,8 +976,8 @@ MINER_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, �
 # 동작 시트 (assets/concepts/miner/sheet_plan.json, PixelLab). 장 번호:
 #   idle 4 · walk 6 · slam 13 (0~6 곡괭이를 머리 위로 들어 올림 · 7~11 내리침(9 잔상) · 12 바닥에 박힌 자세)
 #   run 17 (0~6 어깨 뒤로 들고 몸을 숙임 · 7~12 달리기 · 13~16 내리찍어 박힘)
-#   sweep 10 (세 방향 같은 구성, 같은 날 사용자: 후면은 휘두르기 전에 끝남 → 0~3 허리 옆으로 뺌 · 4 힘을 모음 · 5~6 휘두름 · 7 맞는 순간 · 8~9 끌려감)
-#   pull 8 (0~3 자루를 비틀어 헐겁게 · 4~7 무릎을 굽혀 체중을 싣고 뒤로 젖힘, 장마다 곡괭이 끝을 같은 자리에 고정) · release 7 (뽑아 들고 일어섬) · death 7
+#   sweep 18 (세 방향 같은 구성: 0~3 허리 옆으로 뺌 · 4~6 깊게 비틂 · 7~8 휘두름 · 9 맞는 순간 · 10~13 끌려 내딛음 · 14~17 다시 세움)
+#   pull 16 (0~4 다시 잡기 · 5~7 뒤로 젖혀 버팀 · 8~12 숨 고르기 · 13~15 다시 쥠) · release 7 (뽑아 들고 일어섬) · death 7
 MINER_ANIMS = {
     "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
     "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 5),)},
@@ -988,14 +988,16 @@ MINER_ANIMS = {
     "run": {"sheet": "run", "segments": ((0.0, 1.0, 7, 12),)},
     "run_hit": {"sheet": "run", "segments": ((0.0, 0.95, 13, 15), (0.95, 1.0, 16, 16))},
     # 휘두르기 (같은 날 사용자: 임팩트가 없음): 크게 뺐다 → 힘을 모으며 떪 → 순식간에 휘두름 → 맞는 순간(히트스톱) → 곡괭이 무게에 끌려감
-    "sweep_in": {"sheet": "sweep", "segments": ((0.0, 0.65, 0, 3), (0.65, 0.88, 4, 4), (0.88, 1.0, 5, 6))},
-    "sweep_out": {"sheet": "sweep", "segments": ((0.0, 0.15, 7, 7), (0.15, 0.55, 8, 9), (0.55, 1.0, 9, 9))},
+    # 18장 (같은 날 사용자: 준비·마무리 장 늘리기): 0~3 뺌 · 4~6 깊게 비틂 · 7~8 휘두름 · 9 맞는 순간 · 10~13 끌려 내딛음 · 14~17 다시 세움
+    "sweep_in": {"sheet": "sweep", "segments": ((0.0, 0.45, 0, 3), (0.45, 0.7, 4, 6), (0.7, 0.88, 6, 6), (0.88, 1.0, 7, 8))},
+    "sweep_out": {"sheet": "sweep", "segments": ((0.0, 0.1, 9, 9), (0.1, 0.5, 10, 13), (0.5, 1.0, 14, 17))},
     # 박힌 곡괭이 당기기 한 주기 (같은 날 사용자: 천박함 → 진짜 광부처럼): 자루를 비틀어 헐겁게 → 천천히 체중을 실어 젖힘 → 버티며 떪 → 힘을 뺌
-    "stuck": {"sheet": "pull", "segments": ((0.0, 0.3, 0, 3), (0.3, 0.5, 4, 7), (0.5, 0.75, 7, 7), (0.75, 1.0, 6, 4))},
+    # 16장 (같은 날 사용자: 디테일 부족): 0~4 다시 잡기(웅크려 손을 내려 쥠) · 5~7 젖혀 버팀(떪) · 8~12 숨 고르기(자루에 기대 어깨 들썩) · 13~15 다시 쥠
+    "stuck": {"sheet": "pull", "segments": ((0.0, 0.22, 0, 4), (0.22, 0.5, 5, 7), (0.5, 0.78, 8, 12), (0.78, 1.0, 13, 15))},
     "stuck_stun": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박힌 채 기절
     "release": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},
-    "stagger": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # (휘두른 뒤 끌려간 자세)  # 패링당해 휘청 (임시: 휘두른 뒤 자세 + 흔들림)
-    "stun": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # 기절 (임시: 같은 자세 + 별)
+    "stagger": {"sheet": "sweep", "segments": ((0.0, 1.0, 13, 13),)},  # (휘두른 뒤 끌려 내디딘 자세)  # 패링당해 휘청 (임시: 휘두른 뒤 자세 + 흔들림)
+    "stun": {"sheet": "sweep", "segments": ((0.0, 1.0, 13, 13),)},  # 기절 (임시: 같은 자세 + 별)
     "dormant": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박아 둔 곡괭이에 기대 웅크림
     "wake": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},  # 곡괭이를 뽑아 들고 일어섬
     "death": {"sheet": "death", "segments": ((0.0, 1.0, 0, 6),)},

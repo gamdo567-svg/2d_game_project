@@ -47,6 +47,22 @@ ALIAS = {
     "heave_south": "heave2_south",  # 박힌 자세 → 뒤로 젖힌 자세 (곡괭이 머리를 고친 Front_Pull). 중간 장은 곡괭이가 옆으로 누워 끝 장만 씀
     "heave_east": "pull2_east",
     "heave_north": "pull3_north",
+    # 끙끙대기 16장 (같은 날 사용자: 디테일 부족 → 동작 단계 늘리기): 다시 잡기(pa) → 젖혀 버팀(pb) → 숨 고르기(pc) → 다시 쥐기(pd).
+    # 핵심 자세 Pull_Regrip·Pull_Breath (정면은 곡괭이 머리를 inpaint 로 고침) 사이를 PixelLab 이 그림. 젖히는 사이 장은 곡괭이를
+    # 머리 위로 뽑아 들어 빼고 끝 장만 씀. 후면은 다시 잡기 자세가 안 나와 예전 비틀기(pull3_north)를 씀.
+    "pa_south": "p1_south", "pb_south": "p2_south", "pc_south": "p3_south", "pd_south": "p4_south",
+    "pa_east": "p1_east", "pb_east": "p2_east", "pc_east": "p3_east", "pd_east": "p4_east",
+    "pa_north": "pull3_north", "pb_north": "pull3_north", "pc_north": "p3_north", "pd_north": "p4_north",
+    # 휘두르기 18장 (같은 날 사용자: 준비·마무리 장 늘리기): 빼기 → 깊게 비틀기(coil) → 휘두름 → 맞는 순간 → 끌려 내딛기(step) → 다시 세움(recov)
+    "step_south": "step2_south", "recov_south": "recover2_south",  # 정면 내딛기 자세는 좌우로 뒤집어 휘두른 쪽(오른쪽)에 맞춤
+    "step_east": "recover_east", "recov_east": "recover_east",  # 측면은 내딛고 다시 세우는 8장이 한 동작
+    "recov_north": "recover_north",
+}
+# 방향별로 맞출 기준을 바꿈 ("flip:" = 그 그림을 좌우로 뒤집어 기준으로)
+KEY_OVERRIDE = {
+    "pb_north": "anim:slam_north:6", "pc_north": "anim:slam_north:6",
+    "step_north": "flip:anim:sweep_north:6",  # 후면 끝 장은 뒤집어 씀 (휘두른 쪽)
+    "recov_east": "anim:sweep_east:6",
 }
 
 
@@ -61,7 +77,30 @@ def find_anim(name: str) -> str:
     raise FileNotFoundError(name)
 
 
+# PixelLab 이 휘두름 궤적(흰·하늘색 띠)을 그려 넣은 동작 중, 궤적이 필요 없는 것 (내딛기·마무리): 그 픽셀을 지움
+STRIP_TRAIL = {"step2_south", "step_north", "recover_east"}
+
+
+def strip_trail(im: Image.Image) -> Image.Image:
+    """흰·하늘색 궤적 픽셀을 지움 (몸·곡괭이의 갈색·회색은 이보다 어둡고 붉음)."""
+    im = im.copy()
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a and ((r > 175 and g > 175 and b > 175) or (b > r + 18 and b > 140)):
+                px[x, y] = (0, 0, 0, 0)
+    return im
+
+
 def frames_of(name: str) -> list[Image.Image]:
+    frames = _frames_of(name)
+    if ALIAS.get(name, name) in STRIP_TRAIL:
+        frames = [strip_trail(f) for f in frames]
+    return frames
+
+
+def _frames_of(name: str) -> list[Image.Image]:
     name = ALIAS.get(name, name)
     if name.startswith('key:'):
         im = Image.open(os.path.join(KEYS, name[4:] + '.png')).convert('RGBA')
@@ -110,6 +149,12 @@ _placed_cache: dict[str, list[Image.Image]] = {}
 
 
 def reference(key: str) -> Image.Image:
+    if key.startswith('flip:'):
+        return reference(key[5:]).transpose(Image.FLIP_LEFT_RIGHT)
+    return _reference(key)
+
+
+def _reference(key: str) -> Image.Image:
     """맞출 기준 그림 (출력 캔버스 좌표): keys/ 의 96 그림 이름, 또는 "anim:<애니메이션>:<장>" (이미 맞춘 다른 동작의 장)."""
     if key.startswith('anim:'):
         _, anim, index = key.split(':')
@@ -124,6 +169,7 @@ def placed(anim: str, key: str) -> list[Image.Image]:
     """애니메이션의 장들을 출력 캔버스(SIZE)에 맞춰 놓은 것 (첫 장을 기준 그림에 겹침)."""
     if anim in _placed_cache:
         return _placed_cache[anim]
+    key = KEY_OVERRIDE.get(anim, key)
     frames = frames_of(anim)
     if ALIAS.get(anim, '').startswith('key:'):
         _placed_cache[anim] = frames  # 이미 출력 캔버스에 놓인 정지 그림
