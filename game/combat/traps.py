@@ -395,23 +395,57 @@ def pair_teslas(points: list[Tile], is_wall) -> list[tuple[Tile, Tile]]:
 IDLE, RUMBLE, ROLL, GONE = "idle", "rumble", "roll", "gone"
 
 
-class BoulderTrap:
-    """② 굴러오는 바위 (바위 구멍 `K` = 벽 칸, 압력판 `O` = 바닥 칸): 압력판을 밟으면 가장 가까운 구멍에서 바위가 떨며 예고(앞길 노랑)
-    → 열린 쪽으로 굴러와 벽에 부딪히면 부서지고 → respawn 초 뒤 다시 생긴다. 바위는 가로 width 칸 (구멍 줄을 가운데로).
-    회피 무적으로 통과(노랑). 맞으면 피해와 함께 굴러가는 길 옆으로 튕겨 난다 (한 번 굴러올 때 한 번)."""
+class Rock:
+    """굴러가는 바위 하나 (BoulderTrap 이 여러 개를 굴림). 그리기는 예전 BoulderTrap 과 같은 이름(center·d·roll_angle·time·pos·state)을 씀."""
 
-    def __init__(self, col: int, row: int, is_wall) -> None:
+    state = ROLL
+
+    def __init__(self, trap: "BoulderTrap") -> None:
+        self.trap = trap
+        self.pos = 0.0  # 구멍에서 굴러온 거리 (칸)
+        self.roll_angle = 0.0
+        self.has_hit = False
+
+    @property
+    def d(self) -> Tile:
+        return self.trap.d
+
+    @property
+    def time(self) -> float:
+        return self.trap.time
+
+    @property
+    def center(self) -> tuple[float, float]:
+        """바위 가운데 (칸 좌표 실수)."""
+        dx, dy = self.trap.d
+        return self.trap.col + 0.5 + dx * (self.pos + 1.0), self.trap.row + 0.5 + dy * (self.pos + 1.0)
+
+
+class BoulderTrap:
+    """② 굴러오는 바위 (바위 구멍 `K` = 벽 칸): interval 초마다 구멍에서 바위가 rumble 초 덜컹이며 예고(앞길 노랑)한 뒤
+    열린 쪽으로 굴러 나오고, 벽에 부딪히면 부서진다. 길이 길면 여러 바위가 동시에 굴러감.
+    (2026-12-01 사용자: 압력판을 밟아 내려오게 하지 말고 3초마다 계속 내려오게 → 압력판을 없앰)
+    바위는 가로 width 칸 (구멍 줄을 가운데로). 회피 무적으로 통과(노랑). 맞으면 피해와 함께 굴러가는 길 옆으로 튕겨 난다 (바위마다 한 번)."""
+
+    def __init__(self, col: int, row: int, is_wall, offset: float = 0.0) -> None:
         self.col, self.row = col, row
         self.is_wall = is_wall
         self.d = open_direction(col, row, is_wall, reach=40)
-        self.state = IDLE
-        self.state_left = 0.0
-        self.pos = 0.0  # 구멍에서 굴러온 거리 (칸)
-        self.has_hit = False
-        self.crashed: tuple[float, float] | None = None  # 이번 프레임에 부서진 자리 (장면이 이펙트를 냄)
-        self.roll_angle = 0.0
+        self.rocks: list[Rock] = []
+        self.rumble_left = 0.0  # 덜컹이는 중 남은 시간 (0 이면 쉼)
+        self.next_in = config.TRAP_BOULDER["interval"] - offset  # 다음 덜컹임까지
+        self.crashed: list[tuple[float, float]] = []  # 이번 프레임에 부서진 자리 (장면이 이펙트를 냄)
         self.time = 0.0
         self.length = len(line_tiles(col, row, self.d, 40, is_wall))
+
+    @property
+    def state(self) -> str:
+        """구멍 상태 (그리기): 덜컹이는 중이면 RUMBLE, 아니면 IDLE (구멍 안에 다음 바위가 보임)."""
+        return RUMBLE if self.rumble_left > 0.0 else IDLE
+
+    @property
+    def state_left(self) -> float:
+        return self.rumble_left
 
     def lanes(self) -> list[int]:
         """바위가 덮는 줄 (굴러가는 쪽의 옆 방향 좌표)."""
@@ -434,57 +468,36 @@ class BoulderTrap:
                 tiles.add(t)
         return frozenset(tiles)
 
-    def front(self) -> frozenset[Tile]:
-        """지금 바위가 덮은 칸 (바위 가운데가 있는 줄 가로 width 칸, 벽 칸 제외)."""
-        k = math.floor(self.pos) + 1
+    def front(self, rock: Rock) -> frozenset[Tile]:
+        """그 바위가 덮은 칸 (바위 가운데가 있는 줄 가로 width 칸, 벽 칸 제외)."""
+        k = math.floor(rock.pos) + 1
         return frozenset(t for t in (self._tile(lane, k) for lane in self.lanes()) if not self.is_wall(*t))
-
-    def trigger(self) -> bool:
-        if self.state != IDLE:
-            return False
-        self.state = RUMBLE
-        self.state_left = config.TRAP_BOULDER["rumble"]
-        return True
 
     def update(self, dt: float) -> None:
         spec = config.TRAP_BOULDER
         self.time += dt
-        self.crashed = None
-        if self.state == RUMBLE:
-            self.state_left -= dt
-            if self.state_left <= 0.0:
-                self.state, self.pos, self.has_hit = ROLL, 0.0, False
-        elif self.state == ROLL:
-            self.pos += spec["speed"] * dt
-            self.roll_angle += spec["speed"] * dt * 360.0 / (math.pi * spec["width"])
-            if self.pos >= self.length - 1:  # 벽에 부딪혀 부서짐
-                self.pos = float(max(0, self.length - 1))
-                self.state, self.state_left = GONE, spec["respawn"]
-                self.crashed = self.center
-        elif self.state == GONE:
-            self.state_left -= dt
-            if self.state_left <= 0.0:
-                self.state = IDLE
+        self.crashed = []
+        self.next_in -= dt
+        if self.next_in <= 0.0:  # 덜컹이기 시작 (다음 바위)
+            self.next_in += spec["interval"]
+            self.rumble_left = spec["rumble"]
+        elif self.rumble_left > 0.0:
+            self.rumble_left -= dt
+            if self.rumble_left <= 0.0:
+                self.rumble_left = 0.0
+                self.rocks.append(Rock(self))
+        for rock in list(self.rocks):
+            rock.pos += spec["speed"] * dt
+            rock.roll_angle += spec["speed"] * dt * 360.0 / (math.pi * spec["width"])
+            if rock.pos >= self.length - 1:  # 벽에 부딪혀 부서짐
+                rock.pos = float(max(0, self.length - 1))
+                self.crashed.append(rock.center)
+                self.rocks.remove(rock)
 
-    @property
-    def center(self) -> tuple[float, float]:
-        """바위 가운데 (칸 좌표 실수)."""
-        dx, dy = self.d
-        return self.col + 0.5 + dx * (self.pos + 1.0), self.row + 0.5 + dy * (self.pos + 1.0)
-
-    def attack(self) -> EnemyAttack | None:
-        if self.state != ROLL or self.has_hit:
-            return None
+    def attacks(self) -> list[tuple[Rock, EnemyAttack]]:
+        """아직 아무도 맞히지 않은 바위마다 공격."""
         spec = config.TRAP_BOULDER
         side = (abs(self.d[1]), abs(self.d[0]))
-        return EnemyAttack(self.front(), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
-                           direction=self.d, knockback=spec["knock"], side_push=side, perfect_dodgeable=False)
-
-
-def link_plates(plates: list[Tile], boulders: list[BoulderTrap]) -> dict[Tile, BoulderTrap]:
-    """압력판마다 가장 가까운 바위 구멍 (맨해튼 거리)."""
-    out = {}
-    for p in plates:
-        if boulders:
-            out[p] = min(boulders, key=lambda b: abs(b.col - p[0]) + abs(b.row - p[1]))
-    return out
+        return [(rock, EnemyAttack(self.front(rock), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
+                                   direction=self.d, knockback=spec["knock"], side_push=side, perfect_dodgeable=False))
+                for rock in self.rocks if not rock.has_hit]

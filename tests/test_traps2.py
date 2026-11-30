@@ -4,7 +4,7 @@ import unittest
 
 from game import config
 from game.combat.enemy_attack import AVOIDED, HIT, PARRIED
-from game.combat.traps import (ACTIVE, GONE, IDLE, ROLL, ArrowTrap, BoulderTrap, FlameVent, TeslaPair, open_direction,
+from game.combat.traps import (ACTIVE, IDLE, RUMBLE, ArrowTrap, BoulderTrap, FlameVent, TeslaPair, open_direction,
                                pair_teslas)
 from game.input.input_state import Action, InputState
 from game.player.player import Player
@@ -151,35 +151,41 @@ class FlameTest(unittest.TestCase):
 
 
 class BoulderTest(unittest.TestCase):
+    """굴러오는 바위 (2026-12-01): 압력판 없이 interval 초마다 덜컹인 뒤 굴러 나오고, 길이 길면 여러 개가 동시에 굴러감."""
     LINES = ["####K#####",
              "#........#",
              "#........#",
-             "#...O....#",
+             "#........#",
              "#........#",
              "#........#",
              "##########"]
 
-    def test_plate_triggers_roll_and_hits_once_with_side_push(self):
-        scene = scene_of(self.LINES, player=(4, 3))  # 압력판 위
+    def test_rolls_every_interval_and_hits_once_with_side_push(self):
+        scene = scene_of(self.LINES, player=(4, 3))
         boulder = scene.boulder_traps[0]
-        step(scene, DT * 2)
-        self.assertNotEqual(boulder.state, IDLE)
+        spec = config.TRAP_BOULDER
+        step(scene, spec["interval"] - 0.05)
+        self.assertEqual(boulder.state, IDLE)
+        self.assertFalse(boulder.rocks)
+        step(scene, 0.1)
+        self.assertEqual(boulder.state, RUMBLE)  # 저절로 덜컹임
         hp = scene.player.hp
-        step(scene, 1.5)
-        self.assertEqual(scene.player.hp, hp - config.TRAP_BOULDER["damage"])
+        step(scene, spec["rumble"] + 0.6)
+        self.assertEqual(scene.player.hp, hp - spec["damage"])
         self.assertNotIn(scene.player.col, boulder.lanes())  # 길 밖으로 튕겨 남
 
-    def test_crash_and_respawn(self):
-        _, wall = walls_from(self.LINES)
-        b = BoulderTrap(4, 6, wall)
-        self.assertEqual(b.d, (0, -1))
-        b.trigger()
-        for _ in range(int(3.0 / DT)):
+    def test_stream_of_rocks_crash_at_wall(self):
+        lines = ["####K#####"] + ["#........#"] * 20 + ["##########"]
+        _, wall = walls_from(lines)
+        b = BoulderTrap(4, 21, wall)
+        spec = config.TRAP_BOULDER
+        crashed, most = 0, 0
+        for _ in range(int((spec["interval"] * 3 + 4.0) / DT)):
             b.update(DT)
-        self.assertEqual(b.state, GONE)
-        for _ in range(int((config.TRAP_BOULDER["respawn"] + 0.1) / DT)):
-            b.update(DT)
-        self.assertEqual(b.state, IDLE)
+            crashed += len(b.crashed)
+            most = max(most, len(b.rocks))
+        self.assertGreaterEqual(most, 2)  # 20칸 길: 앞 바위가 부서지기 전에 다음 바위가 나옴
+        self.assertGreaterEqual(crashed, 2)
 
 
 class TeslaTest(unittest.TestCase):

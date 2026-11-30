@@ -26,8 +26,7 @@ from game.input.input_state import InputState
 from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
-from game.combat.traps import (ArrowTrap, AxeTrap, BoulderTrap, FlameVent, SpikeTrap, TeslaPair, link_plates,
-                               pair_teslas)
+from game.combat.traps import ArrowTrap, AxeTrap, BoulderTrap, FlameVent, SpikeTrap, TeslaPair, pair_teslas
 from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
@@ -106,8 +105,6 @@ class FieldScene:
         self.arrow_traps = [ArrowTrap(c, r, wall, wave["arrow"] * (c + r)) for c, r in self.tile_map.arrow_slits]
         self.flame_vents = [FlameVent(c, r, wall, wave["flame"] * (c + r)) for c, r in self.tile_map.flame_vents]
         self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
-        self.plates = list(self.tile_map.plates)
-        self.plate_links = link_plates(self.plates, self.boulder_traps)
         self.tesla_pairs = [TeslaPair(a, b, frozenset(self.tile_map.rails), wall)
                             for a, b in pair_teslas(self.tile_map.teslas, wall)]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
@@ -250,6 +247,11 @@ class FieldScene:
             elif player_tile in self.tile_map.next_doors and not self.exit_locked:
                 self.door_request = "next"
 
+    def _near(self, col: float, row: float) -> bool:
+        """화면에 보일 만큼 가까운지 (멀리서 구르는 바위로 화면이 흔들리지 않게)."""
+        return (abs(col - self.player.col) <= config.SCREEN_WIDTH / self.grid.tile_size / 2 + 1
+                and abs(row - self.player.row) <= config.SCREEN_HEIGHT / self.grid.tile_size / 2 + 1)
+
     def _aggro_hit(self, monster) -> None:
         if monster_kind(monster) not in config.AGGRO_DISABLED_KINDS:
             self.aggro.on_hit(monster)
@@ -318,18 +320,20 @@ class FieldScene:
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 vent.cycle.has_hit = True
                 self.player.burn.ignite()  # 불이 붙음 (회피하면 꺼짐)
-        if tile in self.plate_links and self.plate_links[tile].trigger():
-            self.shake.start(**config.TRAP_BOULDER_RUMBLE_SHAKE)  # 우르르
         for boulder in self.boulder_traps:
+            rumbling = boulder.state == "rumble"
             boulder.update(dt)
-            attack = boulder.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
-                boulder.has_hit = True
-                self._knock_aside(attack, config.TRAP_BOULDER["knock_time"])
-            if boulder.state == "roll" and int(boulder.time * 6) != int((boulder.time - dt) * 6):
-                self.shake.start(**config.TRAP_BOULDER_ROLL_SHAKE)  # 쿵쿵 구르는 진동
-            if boulder.crashed:
-                self._start_effects([SpriteEffect(config.SENTINEL_SLAM_EFFECT, *boulder.crashed)])
+            if boulder.state == "rumble" and not rumbling and self._near(boulder.col, boulder.row):
+                self.shake.start(**config.TRAP_BOULDER_RUMBLE_SHAKE)  # 우르르 (가까이 있을 때만)
+            for rock, attack in boulder.attacks():
+                if tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                    rock.has_hit = True
+                    self._knock_aside(attack, config.TRAP_BOULDER["knock_time"])
+            if boulder.rocks and int(boulder.time * 6) != int((boulder.time - dt) * 6) and any(
+                    self._near(*rock.center) for rock in boulder.rocks):
+                self.shake.start(**config.TRAP_BOULDER_ROLL_SHAKE)  # 쿵쿵 구르는 진동 (가까이 있을 때만)
+            for point in boulder.crashed:
+                self._start_effects([SpriteEffect(config.SENTINEL_SLAM_EFFECT, *point)])
         for pair in self.tesla_pairs:
             pair.update(dt)
             attack = pair.attack()
@@ -408,7 +412,8 @@ class FieldScene:
 
     def _repaint_walls(self, renderer) -> None:
         """화면에 보이는 벽 칸을 바탕 그림에서 다시 그린다 (불줄기·화살 위에 벽이 오게). 바탕 그림이 벽으로 그린 칸
-        (벽·벽에 박힌 함정)만: 레일·코일·소품 칸은 바탕 그림에서 바닥이라 빼고, 그 위 그림(레일)이 지워지지 않게 한다."""
+        (벽·벽에 박힌 함정)만: 레일·코일·소품 칸은 바탕 그림에서 바닥이라 빼고, 그 위 그림(레일)이 지워지지 않게 한다.
+        앞면이 보이는 벽(바로 아래가 바닥)은 덮지 않는다: 비스듬히 보이는 벽면 앞의 불·화살은 벽면 위에 보여야 함 (2026-12-01 사용자)."""
         if not self.map_background or not os.path.exists(self.map_background):
             return
         if not any(v.phase[0] in ("active", "warn") for v in self.flame_vents) and not any(
@@ -425,6 +430,8 @@ class FieldScene:
             for col in range(c0, c1 + 1):
                 if (col, row) in skip or not self.tile_map.is_wall(col, row):
                     continue
+                if row > 0 and not self.tile_map.is_wall(col, row - 1):
+                    continue  # 앞면이 보이는 벽: 그 앞의 불·화살이 벽면 위에
                 x, y = grid.tile_to_pixel(col, row)
                 renderer.draw_image_part(self.map_background, col * lt, (self.tile_map.rows - 1 - row) * lt, lt, lt,
                                          x, y, t, t)

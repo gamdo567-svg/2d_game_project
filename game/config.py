@@ -1050,11 +1050,13 @@ TRAP_SIDE_MOUNT = {"grate": {"size": (48, 48), "visible": 22, "protrude": 18, "l
 # 함정 2차 (2026-11-30 사용자 결정: 네 가지, 주인공만 맞음. 수치는 Claude 제안 [시험용 임시값])
 # ① 화살 발사 벽 `L`: 주기 period 초 중 마지막 warn 초 예고(구멍 번쩍·앞길 옅은 빨강) → 화살 초당 speed 칸, 최대 range 칸. 패링 가능(빨강)
 TRAP_ARROW = {"period": 2.5, "warn": 0.5, "speed": 10.0, "range": 12, "damage": 12}
-# ② 굴러오는 바위 `K`(구멍, 벽 칸)·압력판 `O`: 밟으면 rumble 초 떨며 예고 → 초당 speed 칸, 가로 width 칸. 회피로 통과(노랑)
-#   맞으면 피해·길 옆으로 knock 칸. 벽에 부딪혀 부서지고 respawn 초 뒤 다시 생김
+# ② 굴러오는 바위 `K`(구멍, 벽 칸): ~~압력판 `O` 를 밟으면~~ interval 초마다 rumble 초 떨며 예고 → 초당 speed 칸, 가로 width 칸.
+#   (2026-12-01 사용자: 누르면 내려오지 말고 3초마다 계속) 길이 길면 여러 개가 동시에 굴러감. 회피로 통과(노랑)
+#   맞으면 피해·길 옆으로 knock 칸. 벽에 부딪혀 부서짐
 TRAP_BOULDER_RUMBLE_SHAKE = {"amplitude": 3, "duration": 0.6, "frequency": 18}
 TRAP_BOULDER_ROLL_SHAKE = {"amplitude": 2, "duration": 0.12, "frequency": 20}
-TRAP_BOULDER = {"rumble": 0.6, "speed": 6.0, "width": 3, "damage": 25, "knock": 2, "knock_time": 0.18, "respawn": 8.0}
+TRAP_BOULDER = {"rumble": 0.6, "speed": 6.0, "width": 3, "damage": 25, "knock": 2, "knock_time": 0.18, "interval": 3.0}
+TRAP_BOULDER_AHEAD = 3  # 굴러가는 바위 앞쪽 이만큼 줄만 진한 노랑 예고 (나머지 길은 옅게)
 # ③ 불길 분출구 `F`(벽 칸): 쉼 → 예고(연기·불티) → 열린 쪽 length 칸 불기둥. 회피(노랑). 맞으면 피해 + 불이 붙음
 TRAP_FLAME = {"rest": 1.8, "warn": 0.7, "burn": 1.0, "length": 3, "damage": 10}
 # ④ ~~전기 기둥 `T` 한 쌍: 쉼 → 예고 → 사이 칸 번개 띠~~ → 테슬라 코일 한 쌍 (2026-11-30 사용자 결정): `T` 코일이 `=` 레일을 따라

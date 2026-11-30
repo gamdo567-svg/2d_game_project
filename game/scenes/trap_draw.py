@@ -26,13 +26,7 @@ def _warn(renderer, grid, tiles, kind: str, strength: float, inset: int = 4) -> 
 
 
 def draw_trap_floor(renderer, grid, scene) -> None:
-    player = (scene.player.col, scene.player.row)
     s = config.RENDER_SCALE
-    for col, row in scene.plates:  # 압력판 (밟고 있거나 바위가 움직이는 동안 눌림)
-        boulder = scene.plate_links.get((col, row))
-        down = (col, row) == player or (boulder is not None and boulder.state in (RUMBLE, ROLL))
-        x, y = grid.tile_to_pixel(col, row)
-        renderer.draw_image_centered(str(IMG / ("plate_down.png" if down else "plate.png")), x, y)
     for trap in scene.arrow_traps:
         if trap.warning:  # 앞길 옅은 빨강 (패링 가능)
             _warn(renderer, grid, trap.path, "parryable", trap.warn_progress * 0.6, inset=12)
@@ -46,11 +40,18 @@ def draw_trap_floor(renderer, grid, scene) -> None:
         if boulder.state == RUMBLE:
             _warn(renderer, grid, boulder.path_area(), "unparryable",
                   1.0 - boulder.state_left / config.TRAP_BOULDER["rumble"])
-        elif boulder.state == ROLL:
-            _warn(renderer, grid, boulder.path_area(), "unparryable", 1.0, inset=10)
-            cx, cy = boulder.center
+        elif boulder.rocks:  # 길은 옅게, 바위마다 곧 지나갈 앞쪽 몇 줄만 진하게 (계속 굴러와 길 전체가 늘 진하면 시끄러움)
+            _warn(renderer, grid, boulder.path_area(), "unparryable", 0.15, inset=14)
+        area = boulder.path_area()
+        for rock in boulder.rocks:
+            k0 = math.floor(rock.pos) + 1
+            ahead = {boulder._tile(lane, k) for lane in boulder.lanes()
+                     for k in range(k0, k0 + config.TRAP_BOULDER_AHEAD + 1)} & area
+            _warn(renderer, grid, ahead, "unparryable", 1.0, inset=10)
+        for rock in boulder.rocks:
+            cx, cy = rock.center
             px, py = grid.origin_x + cx * grid.tile_size, grid.origin_y + cy * grid.tile_size
-            r = config.TRAP_BOULDER["width"] * grid.tile_size * 0.42 * _emerge_scale(boulder)
+            r = config.TRAP_BOULDER["width"] * grid.tile_size * 0.42 * _emerge_scale(rock)
             base = py - grid.tile_size * 0.5 + 9 * s  # 바위가 바닥을 디딘 자리 (그림의 아래 끝보다 조금 위)
             for k in range(6):  # 바닥 그림자: 위아래로 갈수록 좁아지는 띠를 겹쳐 둥글게, 바위 밑에 깔림
                 w = math.sqrt(1.0 - (k / 6) ** 2)
@@ -142,8 +143,6 @@ def _draw_hole(renderer, grid, boulder) -> None:
     ox, oy = (t * 0.45, half) if dx else (half, t * 0.45)  # 굴 입구 반폭 (가로·세로)
     renderer.fill_shade(x - ox, y - oy, x + ox, y + oy, 0.75)
     renderer.fill_shade(x - ox + 6 * s, y - oy + 6 * s, x + ox - 6 * s, y + oy - 6 * s, 0.6)  # 안쪽은 더 어두움
-    if boulder.state not in (IDLE, RUMBLE):
-        return
     scale = spec["hole_scale"]
     jx = jy = 0.0
     if boulder.state == RUMBLE:
@@ -174,8 +173,8 @@ def trap_actors(scene) -> list:
     """(정렬 행, 그리기 함수) 목록. 행이 클수록(위쪽·먼 쪽) 먼저 그린다."""
     actors = []
     for boulder in scene.boulder_traps:
-        if boulder.state == ROLL:
-            actors.append((boulder.center[1] - 1.0, lambda r, g, b=boulder: _draw_boulder(r, g, b)))
+        for rock in boulder.rocks:
+            actors.append((rock.center[1] - 1.0, lambda r, g, b=rock: _draw_boulder(r, g, b)))
     for pair in scene.tesla_pairs:
         for which, (_, row) in enumerate(pair.coil_tiles):
             actors.append((row, lambda r, g, p=pair, i=which: _draw_coil(r, g, p, i)))
