@@ -1044,6 +1044,9 @@ TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
 # 박자 물결 (2026-11-30 1스테이지 미로, [제안]): 칸 (col + row) 하나마다 이만큼(초) 늦게 작동 → 줄지어 놓은 화살·불길·도끼가 차례로
 TRAP_WAVE = {"arrow": 0.25, "flame": 0.25, "axe": 0.35}
+# 옆벽 함정 그림 (PixelLab 48×48, 오른쪽을 향함): 오른쪽 visible 픽셀만 잘라 벽 가장자리에서 protrude 픽셀 바닥 쪽으로 나오게 (원본 픽셀)
+TRAP_SIDE_MOUNT = {"grate": {"size": (48, 48), "visible": 22, "protrude": 18, "lift": 0},
+                   "slit": {"size": (48, 48), "visible": 20, "protrude": 16, "lift": 0}}
 # 함정 2차 (2026-11-30 사용자 결정: 네 가지, 주인공만 맞음. 수치는 Claude 제안 [시험용 임시값])
 # ① 화살 발사 벽 `L`: 주기 period 초 중 마지막 warn 초 예고(구멍 번쩍·앞길 옅은 빨강) → 화살 초당 speed 칸, 최대 range 칸. 패링 가능(빨강)
 TRAP_ARROW = {"period": 2.5, "warn": 0.5, "speed": 10.0, "range": 12, "damage": 12}

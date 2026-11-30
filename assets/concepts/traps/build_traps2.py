@@ -8,7 +8,8 @@ tesla_coil2/c3.png 테슬라 코일 (2026-11-30: 레일 카트 위 똑바로 선
 - tesla_front.png·tesla_side.png (32×38 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
   front = 앞에서 본 카트(위아래로 굴러감, 바퀴 접지면 무늬가 흐름), side = 옆에서 본 카트(좌우로, 바퀴 살이 돎)
 - rail_v.png·rail_h.png (32×32): 코일 레일 (계산)
-- grate_side/back.png·slit_side/back.png (32×32): 옆벽(오른쪽으로)·아래쪽 벽(위로) 윗면에 박힌 불길 분출구·화살 구멍 (계산)
+- grate_side(_left).png·slit_side(_left).png (48×48): 옆벽에서 뻗어 나온 분출구·사격대 (PixelLab pixellab2/side/)
+- grate_back.png·slit_back.png (32×32): 아래쪽 벽(위로 쏨) 윗면 그림 (계산, 지금 맵에는 없음)
 바위는 build_boulder.py 가 3D 로 계산해 만든다 (2026-11-30, 예전 boulder.png·flame.png 는 안 씀).
 실행: python assets/concepts/traps/build_traps2.py
 """
@@ -267,10 +268,14 @@ def main() -> None:
     cart_sheet(side=False).save(os.path.join(OUT, 'tesla_front.png'))
     cart_sheet(side=True).save(os.path.join(OUT, 'tesla_side.png'))
     slit_front().save(os.path.join(OUT, 'slit.png'))
-    for name, make in (('grate', grate_side), ('slit', slit_side)):  # 옆벽(오른쪽으로)·뒤벽(위로) 그림
-        side = make()
+    # 옆벽 함정 (같은 날 사용자: 직접 그린 옆벽 그림이 구리고 벽 위에 올려진 느낌 → PixelLab 1방향 오브젝트 후보 중 고름,
+    # 벽에서 오른쪽으로 뻗어 나온 쇠 파이프 분출구·쇠띠 두른 돌 사격대 48×48. 게임은 튀어나온 부분만 잘라 그림, 왼쪽은 뒤집은 그림)
+    for name, src in (('grate', 'flame_spout.png'), ('slit', 'arrow_block.png')):
+        side = Image.open(os.path.join(SRC, 'side', src)).convert('RGBA')
         side.save(os.path.join(OUT, f'{name}_side.png'))
-        side.rotate(90).save(os.path.join(OUT, f'{name}_back.png'))
+        side.transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(OUT, f'{name}_side_left.png'))
+    for name, make in (('grate', grate_side), ('slit', slit_side)):  # 아래쪽 벽(위로 쏨) 그림 — 지금 맵에는 없음 (계산)
+        make().rotate(90).save(os.path.join(OUT, f'{name}_back.png'))
     rail().save(os.path.join(OUT, 'rail_v.png'))
     rail().rotate(90).save(os.path.join(OUT, 'rail_h.png'))
     print('traps2 ->', OUT)

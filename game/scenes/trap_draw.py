@@ -94,13 +94,31 @@ def _mount_image(kind: str, d) -> tuple[str, bool]:
     return f"{kind}_side.png", d == (-1, 0)
 
 
+def _draw_side_mount(renderer, grid, kind: str, dx: int, x: float, y: float) -> None:
+    """옆벽 함정 (PixelLab 그림, 오른쪽을 향함 / 왼쪽은 뒤집은 그림): 그림에서 주둥이 쪽 visible 픽셀만 잘라,
+    벽 가장자리에서 protrude 픽셀 바닥 쪽으로 나오게 그린다 → 뒤쪽은 벽 속에 묻혀 벽에서 뻗어 나온 것처럼 보임."""
+    spec = config.TRAP_SIDE_MOUNT[kind]
+    s = config.RENDER_SCALE
+    w, h = spec["size"]
+    vis = spec["visible"]
+    edge = x + dx * grid.tile_size / 2
+    mouth = edge + dx * spec["protrude"] * s
+    cx = mouth - dx * vis * s / 2
+    name = f"{kind}_side.png" if dx > 0 else f"{kind}_side_left.png"
+    left = w - vis if dx > 0 else 0
+    renderer.draw_image_part(str(IMG / name), left, 0, vis, h, cx, y + spec["lift"] * s, vis * s, h * s)
+
+
 def draw_trap_walls(renderer, grid, scene) -> None:
     """벽 칸을 다시 덮은 뒤 벽 위에 그리는 것: 화살 구멍·불길 분출구(방향에 맞는 그림), 예고 때 구멍 번쩍임, 바위 굴."""
     s = config.RENDER_SCALE
     for kind, traps in (("slit", scene.arrow_traps), ("grate", scene.flame_vents)):
         for trap in traps:
-            name, flip = _mount_image(kind, trap.d)
             x, y = grid.tile_to_pixel(trap.col, trap.row)
+            if trap.d[0] != 0:  # 옆벽: 벽 옆면에서 바닥 쪽으로 튀어나온 부분만 (같은 날 사용자: 벽 위에 올려진 느낌)
+                _draw_side_mount(renderer, grid, kind, trap.d[0], x, y)
+                continue
+            name, flip = _mount_image(kind, trap.d)
             renderer.draw_sprite_frame(str(IMG / name), 0, 32, 32, x, y - 16 * s, 32 * s, 32 * s, flip_horizontal=flip)
     for trap in scene.arrow_traps:
         if trap.warning and int(trap.warn_progress * 10) % 2 == 0:  # 예고: 구멍이 번쩍
