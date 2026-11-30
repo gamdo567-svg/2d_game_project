@@ -40,7 +40,8 @@ ALIAS = {
     "sweep_south": "fsweep_south",  # 허리 높이로 앞을 가로지름 (머리 위로 넘어가는 가운데 두 장은 뺌)
     "sweep_north": "fsweep_north",
     # 당기기 (같은 날 사용자: 끙끙대는 모션이 천박함 → 진짜 광부처럼): 자루를 비틀어 헐겁게(pull) → 무릎을 굽혀 체중을 싣고 젖힘(heave)
-    "pull_south": "pull3_south",  # 앞 네 장만 박힌 채 (그 뒤는 곡괭이를 뽑아 들어 안 씀)
+    # 정면: PixelLab 의 비트는 장은 곡괭이가 옆으로 눕고 몸이 떠서 안 씀 → 박힌 자세(내려찍기 끝 장)를 계산으로 흔듦 (shear)
+    "pull_south": "fslam2_south",
     "pull_east": "pull3_east",
     "pull_north": "pull3_north",  # 일곱 장까지 박힌 채
     "heave_south": "heave2_south",  # 박힌 자세 → 뒤로 젖힌 자세 (곡괭이 머리를 고친 Front_Pull). 중간 장은 곡괭이가 옆으로 누워 끝 장만 씀
@@ -137,7 +138,9 @@ def placed(anim: str, key: str) -> list[Image.Image]:
     return out
 
 
-PIN_SHEETS = {"pull"}  # 장마다 곡괭이 끝을 첫 장 자리에 고정하는 시트 (박힌 곡괭이가 움직이지 않게)
+# 장마다 곡괭이 끝을 첫 장 자리에 고정하는 시트. 당기기에 썼다가 뺌 (2026-11-30 사용자: 끙끙댈 때 몸이 너무 벗어남 —
+# PixelLab 이 장마다 곡괭이 끝을 조금씩 다른 자리에 그려, 끝을 맞추면 몸 전체가 옆으로 밀렸음). 한 동작 안의 장은 그린 자리 그대로.
+PIN_SHEETS: set[str] = set()
 
 
 def pick_tip(im: Image.Image, view: str) -> tuple[int, int]:
@@ -160,6 +163,21 @@ def pin(frames: list[Image.Image], view: str) -> list[Image.Image]:
     return out
 
 
+SHEAR_PIVOT = 100  # 이 줄 아래(발목·발·박힌 곡괭이 끝)는 움직이지 않음
+
+
+def shear(im: Image.Image, dx: int) -> Image.Image:
+    """윗몸을 옆으로 기울임: 맨 위 줄은 dx 픽셀, SHEAR_PIVOT 줄은 0 으로 줄마다 고르게 (자루를 좌우로 흔드는 장).
+    2026-11-30 사용자: 끙끙댈 때 몸이 벗어나고 곡괭이 모양이 이상함 → PixelLab 장 대신 박힌 자세 한 장을 계산으로 흔듦."""
+    top = im.getbbox()[1]
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    for y in range(im.height):
+        shift = round(dx * (SHEAR_PIVOT - y) / max(1, SHEAR_PIVOT - top)) if y < SHEAR_PIVOT else 0
+        row = im.crop((0, y, im.width, y + 1))
+        out.paste(row, (shift, y), row)
+    return out
+
+
 def silhouette(sheet: Image.Image, color: tuple[int, int, int]) -> Image.Image:
     a = sheet.getchannel('A')
     flat = Image.new('RGBA', sheet.size, color + (255,))
@@ -176,7 +194,17 @@ def main() -> None:
                 got = placed(anim.format(view=view), key.format(view=view))
                 if isinstance(picks, dict):
                     picks = picks[view]
-                frames += [got[i] for i in picks] if picks is not None else got
+                if picks is None:
+                    frames += got
+                else:  # 장 번호, 또는 "6f" = 6 번 장을 좌우로 뒤집음 (몸 가운데 = 캔버스 가운데)
+                    for pk in picks:
+                        if isinstance(pk, str) and pk.endswith('f'):
+                            frames.append(got[int(pk[:-1])].transpose(Image.FLIP_LEFT_RIGHT))
+                        elif isinstance(pk, str) and 's' in pk:  # "6s+2" = 6 번 장의 윗몸을 2 픽셀 기울임 (발·곡괭이 끝은 그대로)
+                            i, dx = pk.split('s')
+                            frames.append(shear(got[int(i)], int(dx)))
+                        else:
+                            frames.append(got[pk])
             if sheet_name in PIN_SHEETS:
                 frames = pin(frames, view)
             sheet = Image.new('RGBA', (SIZE * len(frames), SIZE), (0, 0, 0, 0))
