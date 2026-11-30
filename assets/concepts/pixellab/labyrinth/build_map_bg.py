@@ -50,6 +50,10 @@ WALL_FACE = [(10, 10), (11, 3), (13, 3), (12, 1), (15, 1)]  # 15 = 빈 벽감, 1
 GREY_TO_BROWN = {(0x3a, 0x3a, 0x40): (0x35, 0x25, 0x1b), (0x55, 0x55, 0x5c): (0x5a, 0x41, 0x30),
                  (0x76, 0x76, 0x7c): (0x6e, 0x52, 0x3c)}  # 팔레트의 회색 → 갈색 (하수도 느낌 빼기)
 RIM = (10, 7, 6, 255)
+# 벽 윗면 (2026-11-30 사용자: 벽이 얼룩덜룩해 겜이 더러워 보임, 완전 검정도 아님) → 무늬 타일 대신 거의 검정 단색,
+# 바닥과 맞닿은 가장자리에만 가는 테두리 빛 (EDGE_LIGHT) 한 줄
+WALL_TOP_COLOR = (13, 10, 9, 255)
+EDGE_LIGHT = (58, 44, 34, 255)
 LEDGE = (0x83, 0x65, 0x4a, 255)  # 벽 윗면 앞 턱 하이라이트
 WALL_FACE_DARK = 0.8  # 벽 앞면은 바닥보다 어둡게
 TORCH_EVERY = 6  # 앞에서 보이는 벽 줄에서 몇 칸마다 횃불
@@ -139,6 +143,7 @@ def build(name):
     for i, _ in WALL_FACE:  # 벽 앞면 변형 밝기를 기본 벽돌에 맞춤 (벽감 타일이 밝은 베이지라 튀었음)
         scale(tiles[i], (0, 0, T, T), WALL_FACE_DARK * face_base / lum_mean(tiles[i]))
     wang = load_wang()
+    flat_top = Image.new('RGBA', (T, T), WALL_TOP_COLOR)
     props = {n: Image.open(os.path.join(PROPS_DIR, f'{n}.png')).convert('RGBA')
              for n in list(BLOCKING.values()) + [d for d, _ in DECALS]}
     props = {n: p.crop(p.getbbox()) for n, p in props.items()}
@@ -169,14 +174,14 @@ def build(name):
                 key = (sand[(c, r)], sand[(c + 1, r)], sand[(c, r + 1)], sand[(c + 1, r + 1)])
                 img.alpha_composite(wang[key], (x, y))
             elif front(c, r):  # 아래가 바닥: 윗면 + 벽돌 앞면
-                img.alpha_composite(tiles[pick(WALL_TOP, c, r, 2)].crop((0, 0, T, FACE_TOP)), (x, y))
+                img.alpha_composite(flat_top.crop((0, 0, T, FACE_TOP)), (x, y))
                 face = tiles[pick(WALL_FACE, c, r, 3)]
                 img.alpha_composite(face.crop((0, 0, T, T - FACE_TOP)), (x, y + FACE_TOP))
                 for k, f in enumerate((0.5, 0.65, 0.8)):  # 턱 아래 그늘
                     scale(img, (x, y + FACE_TOP + k, x + T, y + FACE_TOP + k + 1), f)
                 scale(img, (x, y + T - 3, x + T, y + T), 0.7)  # 벽 밑동
             else:
-                img.alpha_composite(tiles[pick(WALL_TOP, c, r, 2)], (x, y))
+                img.alpha_composite(flat_top, (x, y))
     px = img.load()
     for r in range(rows):  # 벽 윗면 테두리·턱 하이라이트, 앞면 양 끝 그늘
         for c in range(cols):
@@ -186,10 +191,14 @@ def build(name):
             if not wall(c, r - 1):
                 for i in range(T):
                     px[x + i, y] = RIM
+                    px[x + i, y + 1] = EDGE_LIGHT
             for dc, xx, inner in ((-1, x, x + 1), (1, x + T - 1, x + T - 2)):
                 if not wall(c + dc, r):
+                    top_end = FACE_TOP if front(c, r) else T
                     for j in range(T):
                         px[xx, y + j] = RIM
+                    for j in range(top_end):
+                        px[inner, y + j] = EDGE_LIGHT
                     if front(c, r):  # 앞면 양 끝은 모서리라 어둡게
                         scale(img, (min(inner, xx), y + FACE_TOP, max(inner, xx) + 1, y + T), 0.7)
             if front(c, r):
@@ -276,8 +285,7 @@ def build(name):
             if not (wall(c, r) and not wall(c, r - 1)) or r == 0:
                 continue
             x, by = c * T, r * OVERHANG
-            src = tiles[pick(WALL_TOP, c, r - 1, 4)]
-            walltop.alpha_composite(src.crop((0, T - OVERHANG, T, T)), (x, by))
+            walltop.alpha_composite(flat_top.crop((0, T - OVERHANG, T, T)), (x, by))
             for i in range(T):
                 wpx[x + i, by] = RIM
             for dc, xx in ((-1, x), (1, x + T - 1)):
@@ -289,8 +297,7 @@ def build(name):
     for r in range(1, rows):
         for c in range(cols):
             if wall(c, r) and not wall(c, r - 1):
-                src = tiles[pick(WALL_TOP, c, r - 1, 4)]
-                img.alpha_composite(src.crop((0, 0, T, 1)), (c * T, r * T))  # 솟은 띠와 이어지게 칸 맨 위 테두리 지움
+                img.alpha_composite(flat_top.crop((0, 0, T, 1)), (c * T, r * T))  # 솟은 띠와 이어지게 칸 맨 위 테두리 지움
                 for dc, xx in ((-1, c * T), (1, c * T + T - 1)):
                     if not wall(c + dc, r):
                         img.putpixel((xx, r * T), RIM)

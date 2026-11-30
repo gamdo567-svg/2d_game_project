@@ -5,33 +5,33 @@
  "torches": [
   {
    "x": 175.5,
-   "bottom": 60,
-   "flame_y": 37.6
+   "bottom": 92,
+   "flame_y": 69.6
   },
   {
    "x": 367.5,
-   "bottom": 60,
-   "flame_y": 37.6
-  },
-  {
-   "x": 623.5,
-   "bottom": 60,
-   "flame_y": 37.6
-  },
-  {
-   "x": 815.5,
-   "bottom": 60,
-   "flame_y": 37.6
+   "bottom": 92,
+   "flame_y": 69.6
   },
   {
    "x": 655.5,
-   "bottom": 540,
-   "flame_y": 517.6
+   "bottom": 92,
+   "flame_y": 69.6
   },
   {
-   "x": 495.5,
-   "bottom": 572,
-   "flame_y": 549.6
+   "x": 847.5,
+   "bottom": 92,
+   "flame_y": 69.6
+  },
+  {
+   "x": 687.5,
+   "bottom": 604,
+   "flame_y": 581.6
+  },
+  {
+   "x": 527.5,
+   "bottom": 636,
+   "flame_y": 613.6
   }
  ]
 }

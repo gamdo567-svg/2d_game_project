@@ -2,12 +2,13 @@
 
 PixelLab map object (pixellab2/): slit.png 화살 구멍(벽), grate.png 불길 분출구 쇠창살(벽), plate.png 압력판(바닥),
 tesla_coil2/c3.png 테슬라 코일 (2026-11-30: 레일 카트 위 똑바로 선 코일). 이 스크립트가 함정 그림 폴더로 옮기고, 만든다:
-- arrow.png (32×11): 오른쪽을 향한 화살 (게임이 방향마다 돌림, 2026-11-30 크게 다시)
+- arrow.png (28×8): 오른쪽을 향한 화살 (PixelLab bolt/c3.png, 게임이 방향마다 돌림)
 - plate_down.png: 눌린 압력판 (1 픽셀 내려앉고 어둡게)
 - flame_jet.png (134×56 × 8): 분출구에서 오른쪽으로 뿜는 불줄기 (PixelLab 이펙트 vfx/trap-flame-jet, 게임이 방향마다 돌림)
 - tesla_front.png·tesla_side.png (32×38 × 8): 레일 카트에 얹은 테슬라 코일 (코일은 PixelLab, 카트·바퀴는 계산).
   front = 앞에서 본 카트(위아래로 굴러감, 바퀴 접지면 무늬가 흐름), side = 옆에서 본 카트(좌우로, 바퀴 살이 돎)
 - rail_v.png·rail_h.png (32×32): 코일 레일 (계산)
+- grate_side/back.png·slit_side/back.png (32×32): 옆벽(오른쪽으로)·아래쪽 벽(위로) 윗면에 박힌 불길 분출구·화살 구멍 (계산)
 바위는 build_boulder.py 가 3D 로 계산해 만든다 (2026-11-30, 예전 boulder.png·flame.png 는 안 씀).
 실행: python assets/concepts/traps/build_traps2.py
 """
@@ -20,43 +21,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, 'pixellab2')
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'images', 'traps'))
 JET_W, JET_H, JET_FRAMES = 134, 56, 8
-
-
-def arrow() -> Image.Image:
-    """오른쪽을 향한 화살 (32×11, 2026-11-30 사용자: 화살이 안 보임 → 크게): 굵은 나무 살(위 밝게·아래 어둡게·검은 테두리),
-    넓은 쇠 화살촉(빛 받는 윗면), 붉은 깃 셋. 게임이 방향마다 돌린다."""
-    w, h = 32, 11
-    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    px = img.load()
-    edge = (34, 24, 20, 255)
-    wood_hi, wood, wood_dk = (196, 150, 96, 255), (150, 106, 64, 255), (96, 64, 38, 255)
-    steel_hi, steel, steel_dk = (236, 240, 246, 255), (172, 178, 190, 255), (96, 100, 112, 255)
-    red_hi, red, red_dk = (236, 88, 72, 255), (184, 44, 40, 255), (110, 24, 26, 255)
-    cy = 5
-    for x in range(6, 24):  # 살 (3 줄 + 테두리)
-        px[x, cy - 2] = edge
-        px[x, cy - 1] = wood_hi
-        px[x, cy] = wood
-        px[x, cy + 1] = wood_dk
-        px[x, cy + 2] = edge
-    head = {31: 0, 30: 1, 29: 1, 28: 2, 27: 2, 26: 3, 25: 3, 24: 4, 23: 2}  # x → 반폭 (뾰족한 촉 + 미늘 + 꽂는 통)
-    for x, half in head.items():
-        for y in range(cy - half - 1, cy + half + 2):
-            if 0 <= y < h:
-                px[x, y] = edge
-    for x, half in head.items():
-        for y in range(cy - half, cy + half + 1):
-            px[x, y] = steel_hi if y < cy else (steel if y == cy else steel_dk)
-    px[31, cy] = steel_hi
-    for x in range(0, 9):  # 깃: 살 위·아래로 비스듬히 벌어진 붉은 깃 (앞쪽이 좁음)
-        spread = 1 + (9 - x) // 2
-        for side in (-1, 1):
-            for k in range(1, spread + 1):
-                y = cy + side * k
-                if 0 <= y < h:
-                    px[x, y] = edge if k == spread else (red_hi if side < 0 and k == 1 else (red if side < 0 else red_dk))
-        px[x, cy] = wood_dk
-    return img
 
 
 def flame_jet() -> Image.Image:
@@ -174,6 +138,92 @@ def cart_sheet(side: bool) -> Image.Image:
     return sheet
 
 
+def _box(px, x0, y0, x1, y1, color) -> None:
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px[x, y] = color
+
+
+def grate_side() -> Image.Image:
+    """불길 분출구를 옆벽 윗면에서 본 모습 (32×32, 오른쪽으로 뿜음; 왼쪽은 뒤집고 위로 뿜으면 돌림. 2026-11-30 사용자:
+    정면 그림을 옆·뒤 벽에도 붙여 안 어울림). 벽 윗면(검정)에 박힌 쇠 받침판 + 벽 가장자리로 튀어나온 둥근 놋쇠 주둥이,
+    주둥이 안은 불씨가 빨갛게 달아 있고 둘레는 그을음."""
+    img = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    px = img.load()
+    edge, iron, iron_hi, iron_dk = (20, 16, 16, 255), (70, 64, 66, 255), (120, 112, 112, 255), (44, 40, 42, 255)
+    brass, brass_hi, brass_dk = (150, 104, 48, 255), (206, 156, 80, 255), (96, 62, 30, 255)
+    soot = (30, 22, 20, 255)
+    ember, ember_hi, ember_dk = (226, 96, 36, 255), (255, 196, 96, 255), (120, 34, 20, 255)
+    _box(px, 12, 7, 27, 24, edge)            # 받침판 (테두리)
+    _box(px, 13, 8, 26, 23, iron)
+    _box(px, 13, 8, 26, 9, iron_hi)          # 윗면 빛
+    _box(px, 13, 22, 26, 23, iron_dk)
+    for x, y in ((15, 11), (15, 20), (24, 11), (24, 20)):
+        px[x, y] = iron_hi                    # 리벳
+        px[x + 1, y + 1] = iron_dk
+    _box(px, 22, 9, 31, 22, edge)            # 주둥이 (벽 가장자리 밖으로 조금 튀어나옴)
+    _box(px, 23, 10, 31, 21, brass)
+    _box(px, 23, 10, 31, 11, brass_hi)
+    _box(px, 23, 20, 31, 21, brass_dk)
+    _box(px, 27, 12, 31, 19, edge)           # 입 (안쪽 불씨)
+    _box(px, 28, 13, 31, 18, ember_dk)
+    _box(px, 29, 14, 31, 17, ember)
+    _box(px, 30, 15, 31, 16, ember_hi)
+    for x, y in ((18, 12), (19, 14), (20, 17), (18, 19)):
+        px[x, y] = soot                       # 그을음
+    return img
+
+
+def slit_side() -> Image.Image:
+    """화살 구멍을 옆벽 윗면에서 본 모습 (32×32, 오른쪽으로 쏨). 벽 윗면 가장자리에 박힌 돌 틀 + 쇠테,
+    벽 가장자리 쪽으로 난 좁은 사격 구멍 (안에 화살촉이 살짝 빛남)."""
+    img = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    px = img.load()
+    edge = (18, 14, 13, 255)
+    stone, stone_hi, stone_dk = (92, 80, 70, 255), (132, 118, 102, 255), (60, 52, 46, 255)
+    iron, iron_hi = (64, 60, 62, 255), (112, 108, 110, 255)
+    hole, tip = (8, 6, 6, 255), (190, 196, 206, 255)
+    _box(px, 16, 6, 31, 25, edge)            # 돌 틀
+    _box(px, 17, 7, 31, 24, stone)
+    _box(px, 17, 7, 31, 8, stone_hi)
+    _box(px, 17, 23, 31, 24, stone_dk)
+    for y in (12, 18):                        # 돌 이음매
+        _box(px, 18, y, 24, y, stone_dk)
+    _box(px, 25, 9, 31, 22, iron)            # 쇠테
+    _box(px, 25, 9, 31, 10, iron_hi)
+    _box(px, 27, 12, 31, 19, hole)           # 사격 구멍
+    px[29, 15] = tip
+    px[30, 15] = tip
+    px[29, 16] = (130, 134, 144, 255)
+    return img
+
+
+def slit_front() -> Image.Image:
+    """정면 벽돌 벽의 화살 구멍 (32×32, 2026-11-30 사용자: 예전 보라색 테두리 사각형이 안 어울림 → 성벽식 십자 사격 구멍):
+    밝은 돌 틀(벽돌 앞면 위에 박힌 돌 세 덩이) 안에 좁은 세로 구멍 + 가로 구멍, 구멍 안쪽 위는 더 어둡고 화살촉이 살짝 빛남."""
+    img = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
+    px = img.load()
+    edge = (24, 18, 16, 255)
+    stone, stone_hi, stone_dk = (122, 104, 86, 255), (158, 138, 114, 255), (82, 68, 56, 255)
+    hole, hole_dk, tip = (14, 10, 10, 255), (6, 4, 4, 255), (184, 190, 200, 255)
+    _box(px, 11, 6, 20, 29, edge)            # 돌 틀
+    _box(px, 12, 7, 19, 28, stone)
+    _box(px, 12, 7, 19, 7, stone_hi)
+    for x in range(12, 20):
+        px[x, 15] = stone_dk                  # 돌 이음매
+        px[x, 22] = stone_dk
+    _box(px, 12, 28, 19, 28, stone_dk)
+    _box(px, 14, 9, 17, 26, edge)            # 세로 구멍
+    _box(px, 15, 10, 16, 25, hole)
+    _box(px, 15, 10, 16, 13, hole_dk)
+    _box(px, 12, 16, 19, 19, edge)           # 가로 구멍 (십자)
+    _box(px, 13, 17, 18, 18, hole)
+    px[15, 21] = tip
+    px[16, 21] = tip
+    px[15, 22] = (120, 124, 134, 255)
+    return img
+
+
 def rail() -> Image.Image:
     """테슬라 코일 레일 한 칸 (32×32, 세로): 바닥에 파인 어두운 홈, 나무 침목, 쇠 레일 두 줄 (위가 빛을 받음).
     가로 칸은 이 그림을 돌려 쓴다 (2026-11-30)."""
@@ -199,9 +249,10 @@ def rail() -> Image.Image:
 
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
-    for name in ('slit', 'grate', 'plate'):
+    for name in ('grate', 'plate'):
         Image.open(os.path.join(SRC, name + '.png')).convert('RGBA').save(os.path.join(OUT, name + '.png'))
-    arrow().save(os.path.join(OUT, 'arrow.png'))
+    # 화살 (2026-11-30 사용자: 직접 그린 큰 화살이 안 어울림 → PixelLab 후보 64개 중 고른 어두운 쇠뇌 화살, 28×8)
+    Image.open(os.path.join(SRC, 'bolt', 'c3.png')).convert('RGBA').crop((2, 12, 30, 20)).save(os.path.join(OUT, 'arrow.png'))
     plate = Image.open(os.path.join(SRC, 'plate.png')).convert('RGBA')
     down = Image.new('RGBA', plate.size, (0, 0, 0, 0))
     down.paste(plate, (0, 1), plate)
@@ -215,6 +266,11 @@ def main() -> None:
     flame_jet().save(os.path.join(OUT, 'flame_jet.png'))
     cart_sheet(side=False).save(os.path.join(OUT, 'tesla_front.png'))
     cart_sheet(side=True).save(os.path.join(OUT, 'tesla_side.png'))
+    slit_front().save(os.path.join(OUT, 'slit.png'))
+    for name, make in (('grate', grate_side), ('slit', slit_side)):  # 옆벽(오른쪽으로)·뒤벽(위로) 그림
+        side = make()
+        side.save(os.path.join(OUT, f'{name}_side.png'))
+        side.rotate(90).save(os.path.join(OUT, f'{name}_back.png'))
     rail().save(os.path.join(OUT, 'rail_v.png'))
     rail().rotate(90).save(os.path.join(OUT, 'rail_h.png'))
     print('traps2 ->', OUT)

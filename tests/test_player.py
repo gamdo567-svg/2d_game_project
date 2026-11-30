@@ -780,6 +780,8 @@ class FieldSceneTest(unittest.TestCase):
         filled = {(c[1][1], c[1][2]) for c in renderer.calls if c[0] == "fill_tile"}
         # 테슬라 코일 번개는 항상 켜져 있어 (2026-11-30) 그 줄의 예고 칸도 칠한다
         lines = {t for pair in scene.tesla_pairs for k in range(pair.lo, pair.hi + 1) for t in pair.line_tiles(k)}
+        # 함정 박자 물결로 시작 순간 예고 중인 화살·불길도 있음 (2026-11-30)
+        lines |= {t for a in scene.arrow_traps for t in a.path} | {t for f in scene.flame_vents for t in f.tiles}
         self.assertTrue(set(scene.tile_map.walls) <= filled)
         self.assertTrue(filled - set(scene.tile_map.walls) <= lines)
 

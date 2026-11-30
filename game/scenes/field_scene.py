@@ -37,7 +37,7 @@ from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
 from game.scenes.door_draw import draw_doors
-from game.scenes.trap_draw import draw_trap_floor, trap_actors
+from game.scenes.trap_draw import draw_trap_floor, draw_trap_projectiles, draw_trap_walls, trap_actors
 from game.player.player import Player, parry_spark_point
 from game.world.camera import Camera
 from game.world.grid import Grid
@@ -98,11 +98,13 @@ class FieldScene:
             monster.respawns = respawn
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
-        self.axes = [AxeTrap(c, r, is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
+        # 박자 물결 (2026-11-30 1스테이지 미로): 같은 종류 함정은 자리(col + row)마다 조금씩 늦게 작동해 줄지어 놓으면 물결처럼 이어짐
+        wave = config.TRAP_WAVE
+        self.axes = [AxeTrap(c, r, wave["axe"] * (c + r), is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
         # 함정 2차 (2026-11-30): 화살 발사 벽 L · 불길 분출구 F · 바위 구멍 K + 압력판 O · 전기 기둥 T 한 쌍 (모두 주인공만 맞음)
         wall = self.tile_map.is_wall
-        self.arrow_traps = [ArrowTrap(c, r, wall) for c, r in self.tile_map.arrow_slits]
-        self.flame_vents = [FlameVent(c, r, wall) for c, r in self.tile_map.flame_vents]
+        self.arrow_traps = [ArrowTrap(c, r, wall, wave["arrow"] * (c + r)) for c, r in self.tile_map.arrow_slits]
+        self.flame_vents = [FlameVent(c, r, wall, wave["flame"] * (c + r)) for c, r in self.tile_map.flame_vents]
         self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
         self.plates = list(self.tile_map.plates)
         self.plate_links = link_plates(self.plates, self.boulder_traps)
@@ -404,6 +406,29 @@ class FieldScene:
             frame = int(self.time * config.MAP_TORCH_FPS + k * 3) % frames
             renderer.draw_sprite_frame(config.MAP_TORCH_SHEET, frame, fw, fh, x, bottom, fw * scale, fh * scale)
 
+    def _repaint_walls(self, renderer) -> None:
+        """화면에 보이는 벽 칸을 바탕 그림에서 다시 그린다 (불줄기·화살 위에 벽이 오게). 바탕 그림이 벽으로 그린 칸
+        (벽·벽에 박힌 함정)만: 레일·코일·소품 칸은 바탕 그림에서 바닥이라 빼고, 그 위 그림(레일)이 지워지지 않게 한다."""
+        if not self.map_background or not os.path.exists(self.map_background):
+            return
+        if not any(v.phase[0] in ("active", "warn") for v in self.flame_vents) and not any(
+                t.arrows for t in self.arrow_traps):
+            return  # 벽을 넘볼 것이 없으면 그대로
+        grid, t = self.grid, self.grid.tile_size
+        lt = config.LOGICAL_TILE_SIZE
+        skip = set(self.tile_map.rails) | set(self.tile_map.teslas) | {(c, r) for c, r, _ in self.tile_map.props}
+        c0 = max(0, int(-grid.origin_x // t) - 1)
+        c1 = min(self.tile_map.cols - 1, int((config.SCREEN_WIDTH - grid.origin_x) // t) + 1)
+        r0 = max(0, int(-grid.origin_y // t) - 1)
+        r1 = min(self.tile_map.rows - 1, int((config.SCREEN_HEIGHT - grid.origin_y) // t) + 1)
+        for row in range(r0, r1 + 1):
+            for col in range(c0, c1 + 1):
+                if (col, row) in skip or not self.tile_map.is_wall(col, row):
+                    continue
+                x, y = grid.tile_to_pixel(col, row)
+                renderer.draw_image_part(self.map_background, col * lt, (self.tile_map.rows - 1 - row) * lt, lt, lt,
+                                         x, y, t, t)
+
     def _draw_walltop_band(self, renderer, row: int) -> None:
         """칸 줄 row 의 벽 가운데 위가 바닥인 칸의 솟은 윗면 (그 줄 칸 위쪽 경계 바로 위에 붙음)."""
         grid = self.grid
@@ -422,7 +447,6 @@ class FieldScene:
             for col, row in sorted(self.tile_map.walls):
                 renderer.fill_tile(grid, col, row, config.COLOR_WALL_EDGE)
                 renderer.fill_tile(grid, col, row, config.COLOR_WALL, inset=3)
-        self._draw_torches(renderer)
 
         self._draw_webs(renderer)  # 바닥 거미줄
         for spike in self.spikes:  # 바닥 가시 함정 (솟은 가시는 인물과 함께 정렬해 다시 그림)
@@ -431,6 +455,11 @@ class FieldScene:
             self._draw_axe_shadow(renderer, axe)
         draw_trap_floor(renderer, grid, self)  # 함정 2차: 압력판·예고 칸·벽 구멍·바위 그림자
         draw_doors(renderer, grid, self)  # 스테이지 방 문 (어두운 통로·닫힌 쇠창살)
+        # 불줄기·화살은 벽보다 아래: 그린 뒤 벽 칸을 바탕 그림으로 다시 덮어 벽을 뚫고 보이지 않게 (2026-11-30 사용자)
+        draw_trap_projectiles(renderer, grid, self)
+        self._repaint_walls(renderer)
+        self._draw_torches(renderer)
+        draw_trap_walls(renderer, grid, self)  # 벽에 박힌 함정 그림·바위 굴
         for monster in self.monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저

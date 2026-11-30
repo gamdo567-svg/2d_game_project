@@ -25,12 +25,6 @@ def _warn(renderer, grid, tiles, kind: str, strength: float, inset: int = 4) -> 
         renderer.fill_tile(grid, col, row, color, inset=inset)
 
 
-def _wall_mount(renderer, grid, name: str, col: int, row: int, opacity: float = 1.0) -> None:
-    """벽 칸 앞면 가운데에 붙은 그림 (32×32)."""
-    x, y = grid.tile_to_pixel(col, row)
-    renderer.draw_image_centered(str(IMG / name), x, y, opacity=opacity)
-
-
 def draw_trap_floor(renderer, grid, scene) -> None:
     player = (scene.player.col, scene.player.row)
     s = config.RENDER_SCALE
@@ -40,21 +34,15 @@ def draw_trap_floor(renderer, grid, scene) -> None:
         x, y = grid.tile_to_pixel(col, row)
         renderer.draw_image_centered(str(IMG / ("plate_down.png" if down else "plate.png")), x, y)
     for trap in scene.arrow_traps:
-        _wall_mount(renderer, grid, "slit.png", trap.col, trap.row)
-        if trap.warning:  # 앞길 옅은 빨강 (패링 가능), 구멍이 번쩍
+        if trap.warning:  # 앞길 옅은 빨강 (패링 가능)
             _warn(renderer, grid, trap.path, "parryable", trap.warn_progress * 0.6, inset=12)
-            x, y = grid.tile_to_pixel(trap.col, trap.row)
-            if int(trap.warn_progress * 10) % 2 == 0:
-                renderer.fill_glow(x - 4 * s, y - 6 * s, x + 4 * s, y + 6 * s, 0.35)
     for vent in scene.flame_vents:
-        _wall_mount(renderer, grid, "grate.png", vent.col, vent.row)
         name, p = vent.phase
         if name == WARN2:
             _warn(renderer, grid, vent.tiles, "unparryable", p)
         elif name == ACTIVE:  # 뿜는 동안은 옅게 (불기둥이 보이게)
             _warn(renderer, grid, vent.tiles, "unparryable", 0.15, inset=14)
     for boulder in scene.boulder_traps:
-        _draw_hole(renderer, grid, boulder)
         if boulder.state == RUMBLE:
             _warn(renderer, grid, boulder.path_area(), "unparryable",
                   1.0 - boulder.state_left / config.TRAP_BOULDER["rumble"])
@@ -83,6 +71,45 @@ def draw_trap_floor(renderer, grid, scene) -> None:
             _warn(renderer, grid, pair.line_tiles(ahead), "jump_only", 0.15 + 0.3 * near, inset=14)
         if not pair.horizontal:  # 세로 번개는 바닥을 타고 흐르므로 인물 뒤
             _draw_arc(renderer, grid, pair)
+
+
+def draw_trap_projectiles(renderer, grid, scene) -> None:
+    """벽보다 아래 층에 그리는 것 (2026-11-30 사용자: 불·화살이 벽을 뚫고 보임 → 벽이 더 위): 불줄기·날아가는 화살.
+    장면이 이것을 그린 뒤 벽 칸을 바탕 그림으로 다시 덮고(draw_trap_walls 전에), 그 위에 인물을 그린다."""
+    for vent in scene.flame_vents:
+        if vent.phase[0] in (ACTIVE, WARN2):
+            _draw_flame_jet(renderer, grid, vent)
+    for trap in scene.arrow_traps:
+        for arrow in trap.arrows:
+            _draw_arrow(renderer, grid, arrow)
+
+
+def _mount_image(kind: str, d) -> tuple[str, bool]:
+    """벽에 박힌 함정 그림과 좌우 뒤집기: 아래로 쏘면 정면 벽돌 면 그림, 옆으로 쏘면 옆벽 윗면 그림(왼쪽은 뒤집음),
+    위로 쏘면 아래쪽 벽 윗면 그림 (같은 날 사용자: 정면 그림을 옆·뒤에도 붙여 안 어울림)."""
+    if d == (0, -1):
+        return f"{kind}.png", False
+    if d == (0, 1):
+        return f"{kind}_back.png", False
+    return f"{kind}_side.png", d == (-1, 0)
+
+
+def draw_trap_walls(renderer, grid, scene) -> None:
+    """벽 칸을 다시 덮은 뒤 벽 위에 그리는 것: 화살 구멍·불길 분출구(방향에 맞는 그림), 예고 때 구멍 번쩍임, 바위 굴."""
+    s = config.RENDER_SCALE
+    for kind, traps in (("slit", scene.arrow_traps), ("grate", scene.flame_vents)):
+        for trap in traps:
+            name, flip = _mount_image(kind, trap.d)
+            x, y = grid.tile_to_pixel(trap.col, trap.row)
+            renderer.draw_sprite_frame(str(IMG / name), 0, 32, 32, x, y - 16 * s, 32 * s, 32 * s, flip_horizontal=flip)
+    for trap in scene.arrow_traps:
+        if trap.warning and int(trap.warn_progress * 10) % 2 == 0:  # 예고: 구멍이 번쩍
+            x, y = grid.tile_to_pixel(trap.col, trap.row)
+            dx, dy = trap.d
+            hx, hy = x + dx * 13 * s, y + dy * 13 * s + (3 * s if trap.d == (0, -1) else 0)
+            renderer.fill_glow(hx - 3 * s, hy - 3 * s, hx + 3 * s, hy + 3 * s, 0.5)
+    for boulder in scene.boulder_traps:
+        _draw_hole(renderer, grid, boulder)
 
 
 def _draw_hole(renderer, grid, boulder) -> None:
@@ -128,13 +155,6 @@ def _emerge_scale(boulder) -> float:
 def trap_actors(scene) -> list:
     """(정렬 행, 그리기 함수) 목록. 행이 클수록(위쪽·먼 쪽) 먼저 그린다."""
     actors = []
-    for trap in scene.arrow_traps:
-        for arrow in trap.arrows:
-            actors.append((arrow.y - 0.5, lambda r, g, a=arrow: _draw_arrow(r, g, a)))
-    for vent in scene.flame_vents:
-        if vent.phase[0] in (ACTIVE, WARN2):  # 불줄기가 덮는 칸 중 가장 앞(아래) 줄보다 앞에 그림
-            front = min([row for _, row in vent.tiles] + [vent.row])
-            actors.append((front - 0.1, lambda r, g, v=vent: _draw_flame_jet(r, g, v)))
     for boulder in scene.boulder_traps:
         if boulder.state == ROLL:
             actors.append((boulder.center[1] - 1.0, lambda r, g, b=boulder: _draw_boulder(r, g, b)))
@@ -147,24 +167,21 @@ def trap_actors(scene) -> list:
 
 
 def _draw_arrow(renderer, grid, arrow) -> None:
-    """화살 (32×11 그림을 원본 크기 × RENDER_SCALE 로, 2026-11-30 사용자: 화살이 안 보임 → 크게) + 지나온 길에 바람 자국
-    (흰 줄 두 가닥이 뒤로 갈수록 옅고 짧게)과 화살 둘레 옅은 빛."""
+    """화살 (PixelLab 쇠뇌 화살 28×8 × RENDER_SCALE, 같은 날 사용자: 흰 줄 잔상·큰 화살이 안 어울림):
+    허리 높이로 날고, 바닥에는 작은 그림자, 뒤로 같은 그림이 옅게 두 번 남아 빠르게 날아가는 느낌."""
     s = config.RENDER_SCALE
     x, y = grid.origin_x + arrow.x * grid.tile_size, grid.origin_y + arrow.y * grid.tile_size
-    y += 10 * s  # 허리 높이로 날아감
+    floor = y - 0.3 * grid.tile_size
+    lift = 10 * s  # 허리 높이
     dx, dy = arrow.d
-    px, py = -dy, dx  # 날아가는 쪽과 직각
-    tail = 14 * s  # 화살 꽁무니 (그림 가운데에서)
-    for k, (color, length) in enumerate((((255, 252, 236), 1.1), ((226, 216, 196), 0.9), ((176, 166, 150), 0.7))):
-        back = tail + k * 0.55 * grid.tile_size
-        x0, y0 = x - dx * back, y - dy * back
-        x1, y1 = x0 - dx * length * 0.5 * grid.tile_size, y0 - dy * length * 0.5 * grid.tile_size
-        for off in (-2, 2):
-            ox, oy = px * off * s, py * off * s
-            renderer.draw_line(x0 + ox, y0 + oy, x1 + ox, y1 + oy, color)
-            renderer.draw_line(x0 + ox + px, y0 + oy + py, x1 + ox + px, y1 + oy + py, color)
-    renderer.fill_mist(x - 9 * s, y - 9 * s, x + 9 * s, y + 9 * s, 0.12)
-    renderer.draw_image_rotated(str(IMG / "arrow.png"), x, y, 32 * s, 11 * s, ANGLE[arrow.d])
+    w, h = (28 * s, 8 * s)
+    sw, sh = (12 * s, 2 * s) if dx else (2 * s, 9 * s)  # 그림자 (가로로 날면 가로로 길게)
+    renderer.fill_shade(x - sw, floor - sh, x + sw, floor + sh, 0.3)
+    for k, opacity in ((2, 0.18), (1, 0.38)):  # 잔상
+        back = k * 9 * s
+        renderer.draw_image_rotated(str(IMG / "arrow.png"), x - dx * back, y + lift - dy * back, w, h,
+                                    ANGLE[arrow.d], opacity=opacity)
+    renderer.draw_image_rotated(str(IMG / "arrow.png"), x, y + lift, w, h, ANGLE[arrow.d])
 
 
 def _draw_flame_jet(renderer, grid, vent) -> None:
