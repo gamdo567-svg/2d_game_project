@@ -27,8 +27,15 @@ SENTINEL = "H"
 SPIKE = "^"
 AXE = "A"
 MINER = "M"
+# 함정 2차 (2026-11-30): 화살 구멍·불길 분출구·바위 구멍은 벽 칸, 전기 기둥은 지나갈 수 없음, 압력판은 바닥
+ARROW_SLIT = "L"
+FLAME_VENT = "F"
+BOULDER_HOLE = "K"
+TESLA = "T"
+PLATE = "O"
+TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE: "boulder_holes", TESLA: "teslas"}
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
-KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER} | set(PROPS)
+KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE} | set(TRAP_WALLS) | set(PROPS)
 
 
 class TileMap:
@@ -41,7 +48,9 @@ class TileMap:
                  sentinels: list[tuple[int, int]] | None = None,
                  spikes: list[tuple[int, int]] | None = None,
                  axes: list[tuple[int, int]] | None = None,
-                 miners: list[tuple[int, int]] | None = None) -> None:
+                 miners: list[tuple[int, int]] | None = None,
+                 trap_walls: dict[str, list[tuple[int, int]]] | None = None,
+                 plates: list[tuple[int, int]] | None = None) -> None:
         if cols <= 0 or rows <= 0:
             raise ValueError("맵 크기는 1 이상이어야 합니다.")
         self.cols = cols
@@ -55,6 +64,12 @@ class TileMap:
         self.spikes = list(spikes or [])  # 가시 함정 칸
         self.axes = list(axes or [])  # 도끼 함정 축 칸
         self.miners = list(miners or [])  # 녹슨 곡괭이꾼 칸 (몸 1×1)
+        trap_walls = trap_walls or {}
+        self.arrow_slits = list(trap_walls.get("arrow_slits", []))  # 화살 발사 벽 (벽 칸)
+        self.flame_vents = list(trap_walls.get("flame_vents", []))  # 불길 분출구 (벽 칸)
+        self.boulder_holes = list(trap_walls.get("boulder_holes", []))  # 바위 구멍 (벽 칸)
+        self.teslas = list(trap_walls.get("teslas", []))  # 전기 기둥 (지나갈 수 없음)
+        self.plates = list(plates or [])  # 압력판 (바닥 칸)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
 
     @classmethod
@@ -75,6 +90,8 @@ class TileMap:
         spikes: list[tuple[int, int]] = []
         axes: list[tuple[int, int]] = []
         miners: list[tuple[int, int]] = []
+        trap_walls: dict[str, list[tuple[int, int]]] = {name: [] for name in TRAP_WALLS.values()}
+        plates: list[tuple[int, int]] = []
         props: list[tuple[int, int, str]] = []
         start = None
         for i, line in enumerate(lines):
@@ -105,7 +122,13 @@ class TileMap:
                     axes.append((col, row))
                 elif ch == MINER:
                     miners.append((col, row))
-        return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners)
+                elif ch in TRAP_WALLS:
+                    walls.add((col, row))  # 함정 구멍·기둥은 지나갈 수 없다
+                    trap_walls[TRAP_WALLS[ch]].append((col, row))
+                elif ch == PLATE:
+                    plates.append((col, row))
+        return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners,
+                   trap_walls, plates)
 
     @classmethod
     def load(cls, path: str | Path) -> TileMap:

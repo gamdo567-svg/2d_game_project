@@ -1433,3 +1433,18 @@
   훑는 세로 반달 (`build_miner_vfx.py` east). 휘두르는 순간 장면에 공격 칸을 그려 세 방향 모두 궤적이 칸을 지나는지 확인.
 - 임시: 패링 경직·기절은 휘두른 뒤 자세 한 장 (전용 그림 없음), 정면 대기는 정지 한 장 (템플릿이 곡괭이를 빼먹음), 소리 없음.
 
+## D-064 함정 2차 (2026-11-30)
+
+- 사용자 결정: 화살 발사 벽·굴러오는 바위·불길 분출구·전기 기둥 네 가지, **모두 주인공만** 맞음 (몬스터 연계는 하지 않음). 수치는 Claude 제안 [제안].
+- 로직: `game/combat/traps.py` 에 `ArrowTrap`·`BoulderTrap`·`FlameVent`·`TeslaPair` (+ `Cycle` 쉼·예고·작동 시계, `open_direction`, `line_tiles`,
+  `pair_teslas`, `link_plates`). 벽에 박히는 함정(L·F·K)은 네 이웃 중 가장 멀리 트인 쪽으로 쏜다 (방향을 맵 글자로 따로 두지 않음).
+  장면 `_update_traps2` 가 주인공에게만 `EnemyAttack` 을 넘긴다: 화살(parryable, PARRIED/HIT 면 부서짐·AVOIDED 면 계속 날아감),
+  불길(dodgeable, HIT 면 `player.burn.ignite()`), 바위(dodgeable, 맞으면 `_knock_aside` 로 굴러가는 길 옆으로), 번개(jumpable 만).
+  함정 공격은 기존처럼 `perfect_dodgeable=False`.
+- 번개 판정 시간: 띠 0.4초 내내 판정하니 점프 체공(약 0.43초)과 거의 같아 넘기 어려웠음 → 처음 `strike` 0.15초만 판정.
+- 맵 글자: `L` 화살 구멍, `F` 불길 분출구, `K` 바위 구멍, `T` 전기 기둥 (모두 지나갈 수 없는 칸), `O` 압력판 (바닥). 압력판은 가장 가까운 바위 구멍과 짝.
+  남쪽 면이 보이는 벽(위 벽·안쪽 벽)에 달아야 3/4 시점에서 구멍이 앞면에 보인다.
+- 그리기: `game/scenes/trap_draw.py` (바닥 층: 압력판·예고 칸·구멍·바위 그림자 / 인물과 함께 행 정렬: 화살·불기둥·바위·기둥·번개).
+  그림: PixelLab map object 5개 (화살 구멍, 불길 쇠창살, 바위 96, 압력판, 전기 기둥 32×64) + `assets/concepts/traps/build_traps2.py`
+  가 계산으로 만든 화살(24×7, 1.5배로 그리고 흰 잔상), 눌린 압력판, 불기둥 8장. 번개 띠는 매 순간 지그재그로 계산 (흰 심 + 하늘색, 세 가닥).
+

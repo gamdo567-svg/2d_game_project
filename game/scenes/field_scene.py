@@ -26,7 +26,8 @@ from game.input.input_state import InputState
 from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
-from game.combat.traps import AxeTrap, SpikeTrap
+from game.combat.traps import (ArrowTrap, AxeTrap, BoulderTrap, FlameVent, SpikeTrap, TeslaPair, link_plates,
+                               pair_teslas)
 from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
@@ -35,6 +36,7 @@ from game.enemies.miner import Miner
 from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
+from game.scenes.trap_draw import draw_trap_floor, trap_actors
 from game.player.player import Player, parry_spark_point
 from game.world.camera import Camera
 from game.world.grid import Grid
@@ -85,6 +87,14 @@ class FieldScene:
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
         self.axes = [AxeTrap(c, r, is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
+        # 함정 2차 (2026-11-30): 화살 발사 벽 L · 불길 분출구 F · 바위 구멍 K + 압력판 O · 전기 기둥 T 한 쌍 (모두 주인공만 맞음)
+        wall = self.tile_map.is_wall
+        self.arrow_traps = [ArrowTrap(c, r, wall) for c, r in self.tile_map.arrow_slits]
+        self.flame_vents = [FlameVent(c, r, wall) for c, r in self.tile_map.flame_vents]
+        self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
+        self.plates = list(self.tile_map.plates)
+        self.plate_links = link_plates(self.plates, self.boulder_traps)
+        self.tesla_pairs = [TeslaPair(a, b) for a, b in pair_teslas(self.tile_map.teslas, wall)]
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -249,6 +259,44 @@ class FieldScene:
             if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
                 axe.on_hit()
                 self._knock_aside(attack, config.TRAP_AXE["knock_time"])  # 날이 가는 쪽으로 밀려남
+        self._update_traps2(dt, tile)
+
+    def _update_traps2(self, dt: float, tile) -> None:
+        """함정 2차 (2026-11-30): 화살(패링하면 부서짐)·불길(맞으면 불이 붙음)·바위(압력판, 맞으면 옆으로 튕김)·번개(점프로만)."""
+        for trap in self.arrow_traps:
+            trap.update(dt)
+            for arrow, attack in trap.attacks():
+                if tile in attack.tiles:
+                    result = self.player.receive_attack(attack)
+                    trap.on_result(arrow, result)
+                    if result == PARRIED:  # 쳐낸 화살이 부서지며 불꽃
+                        self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, arrow.x, arrow.y + 0.3)])
+            for x, y, why in trap.broken:
+                if why == "wall":
+                    self._start_effects([SpriteEffect(config.MINER_DUST_EFFECT, x, y)])
+        for vent in self.flame_vents:
+            vent.update(dt)
+            attack = vent.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                vent.cycle.has_hit = True
+                self.player.burn.ignite()  # 불이 붙음 (회피하면 꺼짐)
+        if tile in self.plate_links and self.plate_links[tile].trigger():
+            self.shake.start(**config.TRAP_BOULDER_RUMBLE_SHAKE)  # 우르르
+        for boulder in self.boulder_traps:
+            boulder.update(dt)
+            attack = boulder.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                boulder.has_hit = True
+                self._knock_aside(attack, config.TRAP_BOULDER["knock_time"])
+            if boulder.state == "roll" and int(boulder.time * 6) != int((boulder.time - dt) * 6):
+                self.shake.start(**config.TRAP_BOULDER_ROLL_SHAKE)  # 쿵쿵 구르는 진동
+            if boulder.crashed:
+                self._start_effects([SpriteEffect(config.SENTINEL_SLAM_EFFECT, *boulder.crashed)])
+        for pair in self.tesla_pairs:
+            pair.update(dt)
+            attack = pair.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                pair.cycle.has_hit = True
 
     def _knock_aside(self, attack, knock_time: float | None = None) -> None:
         """방패 돌진에 맞음 (2026-11-21): side_push 쪽으로 knockback 칸 튕겨 나간다. 돌진 범위(가로 3칸) 안에 떨어지면
@@ -345,6 +393,7 @@ class FieldScene:
             self._draw_spike(renderer, spike, base_only=True)
         for axe in self.axes:  # 도끼 날 그림자 (바닥)
             self._draw_axe_shadow(renderer, axe)
+        draw_trap_floor(renderer, grid, self)  # 함정 2차: 압력판·예고 칸·벽 구멍·바위 그림자
         for monster in self.monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저
@@ -356,6 +405,7 @@ class FieldScene:
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
         actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in self.spikes if s.frame > 0]
         actors += [(a.row + a.swing - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in self.axes]
+        actors += trap_actors(self)  # 함정 2차: 화살·불기둥·바위·전기 기둥과 번개
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
             actors += [(row + 0.5, lambda r, g, row=row: self._draw_walltop_band(r, row))

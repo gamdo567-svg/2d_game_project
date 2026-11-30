@@ -16,6 +16,14 @@
 
 ---
 
+## 2026-11-30 — 함정 2차 (Claude Code)
+- 브랜치 / 마지막 커밋: `claude/traps-2` (`claude/pickaxe-miner` 위에서 시작) / 이 항목을 담은 커밋
+- 한 일: 화살 발사 벽(`L`, 패링으로 쳐냄)·굴러오는 바위(`K` 구멍 + `O` 압력판, 회피로 통과·옆으로 튕김)·불길 분출구(`F`, 회피, 맞으면 불 붙음)·
+  전기 기둥 한 쌍(`T`, 점프로만). 모두 주인공만 맞음. 로직 `game/combat/traps.py`, 그리기 `game/scenes/trap_draw.py`, 테스트 `tests/test_traps2.py`,
+  그림 PixelLab + `assets/concepts/traps/build_traps2.py`. 시험 맵에 하나씩 넣음.
+- 현재 상태: 전체 테스트 통과. 그리기는 Pillow 캡처로만 확인, 실제 창은 못 봄.
+- 남은 문제 / 다음 할 일: 소리 없음. 화살은 허리 높이로만 날아감 (점프로는 못 피함).
+
 ## 2026-11-30 — 녹슨 곡괭이꾼 (Claude Code)
 - 브랜치 / 마지막 커밋: `claude/pickaxe-miner` (`claude/traps` 위에서 시작) / 이 항목을 담은 커밋
 - 한 일: 네 번째 몬스터 녹슨 곡괭이꾼 (`M`, 1×1). 힘껏 내려찍기·달려 찍기·가로 휘두르기·박힌 곡괭이 뽑기 (`game/enemies/miner.py`),

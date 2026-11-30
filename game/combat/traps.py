@@ -138,3 +138,303 @@ class AxeTrap:
     def depth_scale(self) -> float:
         """가까울수록(아래로 올수록) 크게: 1 ± TRAP_AXE_PERSPECTIVE."""
         return 1.0 - config.TRAP_AXE_PERSPECTIVE * self.swing / config.TRAP_AXE["reach"]
+
+
+# ---------------------------------------------------------------------------
+# 함정 2차 (2026-11-30 사용자 결정: 화살 발사 벽·굴러오는 바위·불길 분출구·전기 기둥, 모두 주인공만 맞음. 수치는 [제안] 시험값)
+REST2, WARN2, ACTIVE = "rest", "warn", "active"
+
+
+def open_direction(col: int, row: int, is_wall, reach: int = 12) -> Tile:
+    """벽에 박힌 함정이 쏘는 쪽: 네 이웃 중 앞으로 가장 멀리 트인 쪽 (같으면 아래·오른쪽·위·왼쪽 순)."""
+    best, best_len = (0, -1), -1
+    for d in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+        n = 0
+        c, r = col + d[0], row + d[1]
+        while n < reach and not is_wall(c, r):
+            n += 1
+            c, r = c + d[0], r + d[1]
+        if n > best_len:
+            best, best_len = d, n
+    return best
+
+
+def line_tiles(col: int, row: int, d: Tile, length: int, is_wall) -> list[Tile]:
+    """(col, row) 바로 다음 칸부터 d 쪽으로 length 칸 (벽을 만나면 그 앞까지)."""
+    tiles = []
+    c, r = col + d[0], row + d[1]
+    while len(tiles) < length and not is_wall(c, r):
+        tiles.append((c, r))
+        c, r = c + d[0], r + d[1]
+    return tiles
+
+
+class Cycle:
+    """쉼 → 예고 → 작동을 되풀이하는 시계. phase = (단계, 진행도 0~1). 작동이 새로 시작되면 has_hit 를 지운다."""
+
+    def __init__(self, rest: float, warn: float, active: float, offset: float = 0.0) -> None:
+        self.lengths = ((REST2, rest), (WARN2, warn), (ACTIVE, active))
+        self.period = rest + warn + active
+        self.time = offset % self.period
+        self.has_hit = False
+
+    @property
+    def phase(self) -> tuple[str, float]:
+        t = self.time
+        for name, length in self.lengths:
+            if t < length:
+                return name, t / length if length > 0 else 1.0
+            t -= length
+        return ACTIVE, 1.0
+
+    def update(self, dt: float) -> tuple[str, str]:
+        """돌린다. (전 단계, 지금 단계)를 돌려준다. 작동이 새로 시작되면 has_hit 를 지운다."""
+        before = self.phase[0]
+        self.time = (self.time + dt) % self.period
+        now = self.phase[0]
+        if now == ACTIVE and before != ACTIVE:
+            self.has_hit = False
+        return before, now
+
+
+class Arrow:
+    """날아가는 화살 하나 (칸 좌표 실수 위치)."""
+
+    def __init__(self, x: float, y: float, d: Tile) -> None:
+        self.x, self.y = x, y
+        self.d = d
+        self.done = False
+
+    @property
+    def tile(self) -> Tile:
+        return math.floor(self.x), math.floor(self.y)
+
+
+class ArrowTrap:
+    """① 화살 발사 벽 (맵 글자 `L`, 벽 칸): 주기마다 구멍이 번쩍(예고, 앞길에 옅은 빨강)인 뒤 열린 쪽으로 화살을 쏜다.
+    패링으로 쳐내면 부서지고(빨강), 회피 무적이면 그대로 지나간다. 맞히거나 벽·사거리 끝에 닿으면 부서진다."""
+
+    def __init__(self, col: int, row: int, is_wall, offset: float = 0.0) -> None:
+        spec = config.TRAP_ARROW
+        self.col, self.row = col, row
+        self.is_wall = is_wall
+        self.d = open_direction(col, row, is_wall)
+        self.cycle = Cycle(spec["period"] - spec["warn"], spec["warn"], 0.0, offset)
+        self.arrows: list[Arrow] = []
+        self.path = line_tiles(col, row, self.d, spec["range"], is_wall)
+        self.broken: list[tuple[float, float, str]] = []  # 이번 프레임에 부서진 자리 (x, y, 까닭) — 장면이 이펙트를 냄
+
+    @property
+    def warning(self) -> bool:
+        return self.cycle.phase[0] == WARN2
+
+    @property
+    def warn_progress(self) -> float:
+        name, p = self.cycle.phase
+        return p if name == WARN2 else 0.0
+
+    def update(self, dt: float) -> None:
+        spec = config.TRAP_ARROW
+        self.broken = []
+        before, now = self.cycle.update(dt)
+        if before == WARN2 and now != WARN2:  # 예고가 끝난 순간 발사
+            self.arrows.append(Arrow(self.col + 0.5 + self.d[0] * 0.6, self.row + 0.5 + self.d[1] * 0.6, self.d))
+        for arrow in self.arrows:
+            arrow.x += arrow.d[0] * spec["speed"] * dt
+            arrow.y += arrow.d[1] * spec["speed"] * dt
+            if arrow.tile != (self.col, self.row) and arrow.tile not in self.path:
+                arrow.done = True  # 벽이나 사거리 끝
+                self.broken.append((arrow.x - arrow.d[0] * 0.5, arrow.y - arrow.d[1] * 0.5, "wall"))
+        self.arrows = [a for a in self.arrows if not a.done]
+
+    def attacks(self) -> list[tuple[Arrow, EnemyAttack]]:
+        spec = config.TRAP_ARROW
+        return [(a, EnemyAttack(frozenset({a.tile}), spec["damage"], parryable=True, dodgeable=True, jumpable=False,
+                                direction=self.d, perfect_dodgeable=False)) for a in self.arrows]
+
+    def on_result(self, arrow: Arrow, result: str) -> None:
+        """패링당하거나 맞히면 화살이 부서진다 (회피로 피하면 그대로 날아감)."""
+        if result in ("parried", "hit"):
+            arrow.done = True
+            self.broken.append((arrow.x, arrow.y, result))
+            self.arrows = [a for a in self.arrows if not a.done]
+
+
+class FlameVent:
+    """③ 불길 분출구 (맵 글자 `F`, 벽 칸): 연기·불티 예고 → 열린 쪽 length 칸에 불기둥. 회피로 피함(노랑).
+    맞으면 피해와 함께 주인공에게 불이 붙는다 (회피하면 꺼짐). 한 번 뿜을 때 한 번만 맞는다."""
+
+    def __init__(self, col: int, row: int, is_wall, offset: float = 0.0) -> None:
+        spec = config.TRAP_FLAME
+        self.col, self.row = col, row
+        self.d = open_direction(col, row, is_wall)
+        self.tiles = line_tiles(col, row, self.d, spec["length"], is_wall)
+        self.cycle = Cycle(spec["rest"], spec["warn"], spec["burn"], offset)
+        self.time = 0.0
+
+    @property
+    def phase(self) -> tuple[str, float]:
+        return self.cycle.phase
+
+    def update(self, dt: float) -> None:
+        self.time += dt
+        self.cycle.update(dt)
+
+    def attack(self) -> EnemyAttack | None:
+        if self.cycle.phase[0] != ACTIVE or self.cycle.has_hit:
+            return None
+        return EnemyAttack(frozenset(self.tiles), config.TRAP_FLAME["damage"], parryable=False, dodgeable=True,
+                           jumpable=False, direction=self.d, perfect_dodgeable=False)
+
+
+class TeslaPair:
+    """④ 전기 기둥 한 쌍 (맵 글자 `T` 두 개, 같은 줄에 사이는 바닥): 기둥에 스파크(예고) → 사이 칸에 번개 띠.
+    점프로만 넘는다(하늘색). 한 번 이어질 때 한 번만 맞는다."""
+
+    def __init__(self, a: Tile, b: Tile, offset: float = 0.0) -> None:
+        spec = config.TRAP_TESLA
+        self.a, self.b = a, b
+        dx = (b[0] > a[0]) - (b[0] < a[0])
+        dy = (b[1] > a[1]) - (b[1] < a[1])
+        n = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
+        self.tiles = [(a[0] + dx * k, a[1] + dy * k) for k in range(1, n)]
+        self.cycle = Cycle(spec["rest"], spec["warn"], spec["arc"], offset)
+        self.time = 0.0
+
+    @property
+    def phase(self) -> tuple[str, float]:
+        return self.cycle.phase
+
+    def update(self, dt: float) -> None:
+        self.time += dt
+        self.cycle.update(dt)
+
+    def attack(self) -> EnemyAttack | None:
+        """번개가 막 이어진 strike 초 동안만 친다 (띠가 0.4초 내내 판정하면 점프 체공 0.43초로는 넘기 빠듯해서)."""
+        spec = config.TRAP_TESLA
+        name, p = self.cycle.phase
+        if name != ACTIVE or self.cycle.has_hit or p * spec["arc"] > spec["strike"]:
+            return None
+        return EnemyAttack(frozenset(self.tiles), spec["damage"], parryable=False, dodgeable=False,
+                           jumpable=True, perfect_dodgeable=False)
+
+
+def pair_teslas(points: list[Tile], is_wall) -> list[tuple[Tile, Tile]]:
+    """전기 기둥을 짝지음: 같은 행·열에서 가장 가까운, 사이가 모두 바닥인 기둥끼리 (한 기둥은 한 짝에만)."""
+    left = sorted(points)
+    pairs = []
+    while left:
+        a = left.pop(0)
+        best, best_n = None, 0
+        for b in left:
+            if a[0] != b[0] and a[1] != b[1]:
+                continue
+            dx = (b[0] > a[0]) - (b[0] < a[0])
+            dy = (b[1] > a[1]) - (b[1] < a[1])
+            n = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
+            if n < 2 or any(is_wall(a[0] + dx * k, a[1] + dy * k) for k in range(1, n)):
+                continue
+            if best is None or n < best_n:
+                best, best_n = b, n
+        if best is not None:
+            left.remove(best)
+            pairs.append((a, best))
+    return pairs
+
+
+IDLE, RUMBLE, ROLL, GONE = "idle", "rumble", "roll", "gone"
+
+
+class BoulderTrap:
+    """② 굴러오는 바위 (바위 구멍 `K` = 벽 칸, 압력판 `O` = 바닥 칸): 압력판을 밟으면 가장 가까운 구멍에서 바위가 떨며 예고(앞길 노랑)
+    → 열린 쪽으로 굴러와 벽에 부딪히면 부서지고 → respawn 초 뒤 다시 생긴다. 바위는 가로 width 칸 (구멍 줄을 가운데로).
+    회피 무적으로 통과(노랑). 맞으면 피해와 함께 굴러가는 길 옆으로 튕겨 난다 (한 번 굴러올 때 한 번)."""
+
+    def __init__(self, col: int, row: int, is_wall) -> None:
+        self.col, self.row = col, row
+        self.is_wall = is_wall
+        self.d = open_direction(col, row, is_wall, reach=40)
+        self.state = IDLE
+        self.state_left = 0.0
+        self.pos = 0.0  # 구멍에서 굴러온 거리 (칸)
+        self.has_hit = False
+        self.crashed: tuple[float, float] | None = None  # 이번 프레임에 부서진 자리 (장면이 이펙트를 냄)
+        self.roll_angle = 0.0
+        self.time = 0.0
+        self.length = len(line_tiles(col, row, self.d, 40, is_wall))
+
+    def lanes(self) -> list[int]:
+        """바위가 덮는 줄 (굴러가는 쪽의 옆 방향 좌표)."""
+        half = config.TRAP_BOULDER["width"] // 2
+        base = self.row if self.d[0] != 0 else self.col
+        return list(range(base - half, base + half + 1))
+
+    def _tile(self, lane: int, k: int) -> Tile:
+        dx, dy = self.d
+        return (self.col + dx * k, lane) if dx != 0 else (lane, self.row + dy * k)
+
+    def path_area(self) -> frozenset[Tile]:
+        """굴러갈 길 전체 (줄마다 벽을 만나면 그 너머는 뺌) — 예고 칸."""
+        tiles = set()
+        for lane in self.lanes():
+            for k in range(1, self.length + 1):
+                t = self._tile(lane, k)
+                if self.is_wall(*t):
+                    break
+                tiles.add(t)
+        return frozenset(tiles)
+
+    def front(self) -> frozenset[Tile]:
+        """지금 바위가 덮은 칸 (바위 가운데가 있는 줄 가로 width 칸, 벽 칸 제외)."""
+        k = math.floor(self.pos) + 1
+        return frozenset(t for t in (self._tile(lane, k) for lane in self.lanes()) if not self.is_wall(*t))
+
+    def trigger(self) -> bool:
+        if self.state != IDLE:
+            return False
+        self.state = RUMBLE
+        self.state_left = config.TRAP_BOULDER["rumble"]
+        return True
+
+    def update(self, dt: float) -> None:
+        spec = config.TRAP_BOULDER
+        self.time += dt
+        self.crashed = None
+        if self.state == RUMBLE:
+            self.state_left -= dt
+            if self.state_left <= 0.0:
+                self.state, self.pos, self.has_hit = ROLL, 0.0, False
+        elif self.state == ROLL:
+            self.pos += spec["speed"] * dt
+            self.roll_angle += spec["speed"] * dt * 360.0 / (math.pi * spec["width"])
+            if self.pos >= self.length - 1:  # 벽에 부딪혀 부서짐
+                self.pos = float(max(0, self.length - 1))
+                self.state, self.state_left = GONE, spec["respawn"]
+                self.crashed = self.center
+        elif self.state == GONE:
+            self.state_left -= dt
+            if self.state_left <= 0.0:
+                self.state = IDLE
+
+    @property
+    def center(self) -> tuple[float, float]:
+        """바위 가운데 (칸 좌표 실수)."""
+        dx, dy = self.d
+        return self.col + 0.5 + dx * (self.pos + 1.0), self.row + 0.5 + dy * (self.pos + 1.0)
+
+    def attack(self) -> EnemyAttack | None:
+        if self.state != ROLL or self.has_hit:
+            return None
+        spec = config.TRAP_BOULDER
+        side = (abs(self.d[1]), abs(self.d[0]))
+        return EnemyAttack(self.front(), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
+                           direction=self.d, knockback=spec["knock"], side_push=side, perfect_dodgeable=False)
+
+
+def link_plates(plates: list[Tile], boulders: list[BoulderTrap]) -> dict[Tile, BoulderTrap]:
+    """압력판마다 가장 가까운 바위 구멍 (맨해튼 거리)."""
+    out = {}
+    for p in plates:
+        if boulders:
+            out[p] = min(boulders, key=lambda b: abs(b.col - p[0]) + abs(b.row - p[1]))
+    return out

@@ -1033,6 +1033,18 @@ TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15,
 #   날이 지나는 칸에 있으면 맞고 세로줄 옆으로 knock 칸 튕겨 남 (날이 그 칸을 지나는 동안 한 번). 회피 무적으로만 피함 (점프로는 못 넘음).
 TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0.15}
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
+# 함정 2차 (2026-11-30 사용자 결정: 네 가지, 주인공만 맞음. 수치는 Claude 제안 [시험용 임시값])
+# ① 화살 발사 벽 `L`: 주기 period 초 중 마지막 warn 초 예고(구멍 번쩍·앞길 옅은 빨강) → 화살 초당 speed 칸, 최대 range 칸. 패링 가능(빨강)
+TRAP_ARROW = {"period": 2.5, "warn": 0.5, "speed": 10.0, "range": 12, "damage": 12}
+# ② 굴러오는 바위 `K`(구멍, 벽 칸)·압력판 `O`: 밟으면 rumble 초 떨며 예고 → 초당 speed 칸, 가로 width 칸. 회피로 통과(노랑)
+#   맞으면 피해·길 옆으로 knock 칸. 벽에 부딪혀 부서지고 respawn 초 뒤 다시 생김
+TRAP_BOULDER_RUMBLE_SHAKE = {"amplitude": 3, "duration": 0.6, "frequency": 18}
+TRAP_BOULDER_ROLL_SHAKE = {"amplitude": 2, "duration": 0.12, "frequency": 20}
+TRAP_BOULDER = {"rumble": 0.6, "speed": 6.0, "width": 3, "damage": 25, "knock": 2, "knock_time": 0.18, "respawn": 8.0}
+# ③ 불길 분출구 `F`(벽 칸): 쉼 → 예고(연기·불티) → 열린 쪽 length 칸 불기둥. 회피(노랑). 맞으면 피해 + 불이 붙음
+TRAP_FLAME = {"rest": 1.8, "warn": 0.7, "burn": 1.0, "length": 3, "damage": 10}
+# ④ 전기 기둥 `T` 한 쌍(지나갈 수 없음): 쉼 → 예고(기둥 스파크) → 사이 칸 번개 띠. 점프로만 넘음(하늘색)
+TRAP_TESLA = {"rest": 2.0, "warn": 0.6, "arc": 0.4, "strike": 0.15, "damage": 15}  # 번개가 이어진 처음 strike 초만 판정 (나머지는 잦아드는 모습)
 TRAP_SPIKE_SPRITE = (32, 48)  # 가시 그림 한 장 (원본, 아래 32×32 가 칸, 위는 솟는 가시 자리)
 # 도끼 그림 (원본). axe.png = 자루만 (64 × ROD_ROWS, 위 가운데가 축 고리, 아래 끝이 쇠테).
 # axe_blade.png = 날 (2026-11-30 사용자: 입체감이 없음, 2.5D → 각도·모양이 이상함): 세운 양날 도끼 머리를 입체로 계산해 세로축 40° 돌린 한 장.
