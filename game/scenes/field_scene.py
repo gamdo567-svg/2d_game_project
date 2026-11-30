@@ -31,6 +31,7 @@ from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
 from game.enemies.aggro import AggroTracker
 from game.enemies.golem import Golem
+from game.enemies.miner import Miner
 from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
@@ -55,6 +56,12 @@ def torch_glow_opacity(time: float, index: int) -> float:
     return max(0.0, min(1.0, config.MAP_TORCH_GLOW_BASE + config.MAP_TORCH_GLOW_SWING * swing))
 
 
+
+def monster_kind(monster) -> str:
+    """몬스터 종류 이름 (golem, spider, sentinel, miner): 클래스에 kind 가 있으면 그것, 없으면 클래스 이름."""
+    return getattr(monster, "kind", type(monster).__name__.lower())
+
+
 class FieldScene:
     def __init__(self, grid: Grid, tile_map: TileMap | None = None) -> None:
         self.grid = grid
@@ -74,6 +81,7 @@ class FieldScene:
         self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
         self.sentinels = [Sentinel(col, row, self.tile_map.is_wall, dormant=True)
                           for col, row in self.tile_map.sentinels]
+        self.miners = [Miner(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.miners]
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
         self.axes = [AxeTrap(c, r, is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
@@ -88,8 +96,13 @@ class FieldScene:
     # ----- 로직 -----
     @property
     def monsters(self) -> list:
-        """골렘·균열 거미·무너진 방패병 (공격 판정·어그로·감전을 함께 다룸)."""
-        return [*self.golems, *self.spiders, *self.sentinels]
+        """골렘·균열 거미·무너진 방패병·녹슨 곡괭이꾼 (공격 판정·어그로·감전을 함께 다룸)."""
+        return [*self.golems, *self.spiders, *self.sentinels, *self.miners]
+
+    @property
+    def aggro_monsters(self) -> list:
+        """어그로가 끌릴 수 있는 몬스터 (config.AGGRO_DISABLED_KINDS 종류는 빼서 휴면 그대로 — 테스트용)."""
+        return [m for m in self.monsters if monster_kind(m) not in config.AGGRO_DISABLED_KINDS]
 
     def can_enter(self, col: int, row: int) -> bool:
         """벽·허수아비·몬스터가 있는 칸에는 들어갈 수 없다."""
@@ -136,10 +149,10 @@ class FieldScene:
                     continue
                 if isinstance(monster, Sentinel) and monster.blocks((strike.col, strike.row)):
                     monster.on_blocked(strike.direction)  # 정면: 방패가 막음 (피해·불·전기 없음)
-                    self.aggro.on_hit(monster)
+                    self._aggro_hit(monster)
                     continue
                 if monster.take_hit(strike.damage, strike.direction):
-                    self.aggro.on_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
+                    self._aggro_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element == config.BURN_ELEMENT:
                         monster.ignite()
                     elif strike.element == config.CHARGE_ELEMENT:
@@ -147,7 +160,7 @@ class FieldScene:
         for dummy in self.dummies:
             dummy.update(dt)
         player_tile = (self.player.col, self.player.row)
-        self.aggro.update(player_tile, self.monsters)
+        self.aggro.update(player_tile, self.aggro_monsters)
         motion = self.player.mover.move_direction  # 넓은 거미줄이 앞을 내다봄 (서 있으면 (0, 0))
         for golem in self.monsters:
             can_place = (lambda c, r, m=golem: self._monster_can_place(m, c, r))
@@ -188,6 +201,10 @@ class FieldScene:
             self.shake.start(**config.SHOCK_SHAKE)  # 모인 전기가 터지는 순간 화면이 짧게 흔들림
         self._update_effects(dt)
         self._follow_player()
+
+    def _aggro_hit(self, monster) -> None:
+        if monster_kind(monster) not in config.AGGRO_DISABLED_KINDS:
+            self.aggro.on_hit(monster)
 
     def _push_out(self, monster, extra: int) -> None:
         """주인공이 몬스터 몸 칸 안에 있으면 몸 밖으로 밀어낸다 (2026-11-21 사용자: 도약에 맞으면 뒤로 밀려나게).

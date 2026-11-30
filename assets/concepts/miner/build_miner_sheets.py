@@ -1,0 +1,156 @@
+"""녹슨 곡괭이꾼 그림 시트 만들기 (2026-11-30, PixelLab 캐릭터 dfaa7044…).
+
+PixelLab 에서 내려받은 프레임(assets/concepts/miner/pixellab/dl/<state>/animations/<이름>/<방향>/frame_NNN.png)을
+동작·방향별 가로 시트로 이어 붙인다. 시작 자세를 지정해 만든 동작은 캔버스 크기가 제각각이라, 첫 장(= 시작 자세)이
+keys/ 의 그 자세 그림(96 캔버스, 발 밑 80 줄 근처)과 겹치는 자리를 찾아 출력 프레임(SIZE×SIZE)에 같은 발 자리로 옮긴다.
+왼쪽(west)은 게임이 east 를 뒤집어 쓴다.
+
+계획은 sheet_plan.json: {"시트 이름": [[애니메이션 이름 틀("{view}" 자리), 시작 자세 키 이름 틀, 고를 장 번호 목록 또는 null], ...]}
+출력: assets/images/miner/<시트>_<south|east|north>.png (+ 감전용 _black, _white)
+실행: python assets/concepts/miner/build_miner_sheets.py
+"""
+import json
+import os
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DL = os.path.join(HERE, 'pixellab', 'dl')
+KEYS = os.path.join(HERE, 'pixellab', 'keys')
+OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'images', 'miner'))
+SIZE = 128
+KEY_SIZE = 96
+KEY_OFFSET = ((SIZE - KEY_SIZE) // 2, SIZE - KEY_SIZE - 8)  # 키 그림(96)을 출력 프레임에 놓는 자리 → 발 밑 줄 = 80 + 24 = 104
+VIEWS = ('south', 'east', 'north')
+PLAN = json.load(open(os.path.join(HERE, 'sheet_plan.json'), encoding='utf-8'))
+# 애니메이션마다 맞출 기준 (계획에 나온 짝): 다른 동작의 장을 기준으로 삼을 때 그 동작을 먼저 맞추려고 씀
+PLAN_KEYS = {anim.format(view=v): key.format(view=v) for parts in PLAN.values() for anim, key, _ in parts
+             for v in ('south', 'east', 'north')}
+
+
+# 방향마다 고른 실제 애니메이션 (잘 나온 것으로): 이름 → 다른 이름, 또는 "key:<키 그림>" (한 장짜리 정지 그림)
+ALIAS = {
+    "idle_south": "key:idle96_south",  # 템플릿이 정면에서 곡괭이를 빼먹어 기본 자세 한 장
+    "slam_north": "slam2_north",  # 후면 내려찍기 두 번째 판 (곡괭이가 앞 왼쪽 바닥에 박힘)
+    "pull_east": "pull2_east",  # 측면: 박힌 장 → 뒤로 젖혀 당기는 자세 (곡괭이 끝이 그대로)
+    "pull_north": "pull2_north",  # 후면: 처음 세 장만 박힌 채 (그 뒤는 곡괭이를 들어 버려 안 씀)
+}
+
+
+def find_anim(name: str) -> str:
+    """내려받은 묶음에서 그 이름의 애니메이션 폴더 (상태 폴더와 상관없이)."""
+    for state in os.listdir(DL):
+        folder = os.path.join(DL, state, 'animations')
+        if os.path.isdir(folder):
+            for anim in os.listdir(folder):
+                if anim == name:
+                    return os.path.join(folder, anim)
+    raise FileNotFoundError(name)
+
+
+def frames_of(name: str) -> list[Image.Image]:
+    name = ALIAS.get(name, name)
+    if name.startswith('key:'):
+        im = Image.open(os.path.join(KEYS, name[4:] + '.png')).convert('RGBA')
+        canvas = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+        canvas.paste(im, KEY_OFFSET, im)
+        return [canvas]
+    try:
+        folder = find_anim(name)
+        sub = os.path.join(folder, os.listdir(folder)[0])
+    except FileNotFoundError:  # 템플릿 동작: <이름>/<방향>/ (세 방향이 한 묶음)
+        base, view = name.rsplit('_', 1)
+        sub = os.path.join(find_anim(base), view)
+    names = sorted(n for n in os.listdir(sub) if n.endswith('.png'))
+    return [Image.open(os.path.join(sub, n)).convert('RGBA') for n in names]
+
+
+def _center(im: Image.Image) -> tuple[float, float]:
+    l, t, r, b = im.getbbox()
+    return (l + r) / 2, (t + b) / 2
+
+
+def align(first: Image.Image, ref: Image.Image, reach: int = 10) -> tuple[int, int]:
+    """first 의 (0,0) 을 ref 캔버스의 어디에 두면 두 그림이 가장 잘 겹치는지 (불투명 픽셀 색 차이가 가장 적은 자리).
+    두 그림 가운데를 맞춘 자리에서 ±reach 만 찾는다."""
+    fp, rp = first.load(), ref.load()
+    pts = [(x, y) for y in range(0, first.height, 2) for x in range(0, first.width, 2) if fp[x, y][3] > 0]
+    (fx, fy), (rx, ry) = _center(first), _center(ref)
+    cx, cy = round(rx - fx), round(ry - fy)
+    best, best_score = (cx, cy), None
+    for oy in range(cy - reach, cy + reach + 1):
+        for ox in range(cx - reach, cx + reach + 1):
+            score = 0
+            for x, y in pts:
+                kx, ky = x + ox, y + oy
+                if 0 <= kx < ref.width and 0 <= ky < ref.height and rp[kx, ky][3] > 0:
+                    a, b = fp[x, y], rp[kx, ky]
+                    score += abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
+                else:
+                    score += 400
+            if best_score is None or score < best_score:
+                best, best_score = (ox, oy), score
+    return best
+
+
+_placed_cache: dict[str, list[Image.Image]] = {}
+
+
+def reference(key: str) -> Image.Image:
+    """맞출 기준 그림 (출력 캔버스 좌표): keys/ 의 96 그림 이름, 또는 "anim:<애니메이션>:<장>" (이미 맞춘 다른 동작의 장)."""
+    if key.startswith('anim:'):
+        _, anim, index = key.split(':')
+        return placed(anim, PLAN_KEYS[anim])[int(index)]
+    im = Image.open(os.path.join(KEYS, key + '.png')).convert('RGBA')
+    canvas = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+    canvas.paste(im, KEY_OFFSET, im)
+    return canvas
+
+
+def placed(anim: str, key: str) -> list[Image.Image]:
+    """애니메이션의 장들을 출력 캔버스(SIZE)에 맞춰 놓은 것 (첫 장을 기준 그림에 겹침)."""
+    if anim in _placed_cache:
+        return _placed_cache[anim]
+    frames = frames_of(anim)
+    if ALIAS.get(anim, '').startswith('key:'):
+        _placed_cache[anim] = frames  # 이미 출력 캔버스에 놓인 정지 그림
+        return frames
+    ox, oy = align(frames[0], reference(key))
+    out = []
+    for im in frames:
+        canvas = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+        canvas.paste(im, (ox, oy), im)  # 음수 자리도 됨 (넘친 부분은 잘림)
+        out.append(canvas)
+    _placed_cache[anim] = out
+    return out
+
+
+def silhouette(sheet: Image.Image, color: tuple[int, int, int]) -> Image.Image:
+    a = sheet.getchannel('A')
+    flat = Image.new('RGBA', sheet.size, color + (255,))
+    flat.putalpha(a)
+    return flat
+
+
+def main() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    for sheet_name, parts in PLAN.items():
+        for view in VIEWS:
+            frames: list[Image.Image] = []
+            for anim, key, picks in parts:
+                got = placed(anim.format(view=view), key.format(view=view))
+                if isinstance(picks, dict):
+                    picks = picks[view]
+                frames += [got[i] for i in picks] if picks is not None else got
+            sheet = Image.new('RGBA', (SIZE * len(frames), SIZE), (0, 0, 0, 0))
+            for i, im in enumerate(frames):
+                sheet.alpha_composite(im, (SIZE * i, 0))
+            base = os.path.join(OUT, f'{sheet_name}_{view}')
+            sheet.save(base + '.png')
+            silhouette(sheet, (12, 10, 14)).save(base + '_black.png')
+            silhouette(sheet, (255, 255, 255)).save(base + '_white.png')
+            print(sheet_name, view, len(frames))
+
+
+if __name__ == '__main__':
+    main()

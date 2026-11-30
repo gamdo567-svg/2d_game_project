@@ -26,8 +26,9 @@ SPIDER = "S"
 SENTINEL = "H"
 SPIKE = "^"
 AXE = "A"
+MINER = "M"
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
-KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE} | set(PROPS)
+KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER} | set(PROPS)
 
 
 class TileMap:
@@ -39,7 +40,8 @@ class TileMap:
                  spiders: list[tuple[int, int]] | None = None,
                  sentinels: list[tuple[int, int]] | None = None,
                  spikes: list[tuple[int, int]] | None = None,
-                 axes: list[tuple[int, int]] | None = None) -> None:
+                 axes: list[tuple[int, int]] | None = None,
+                 miners: list[tuple[int, int]] | None = None) -> None:
         if cols <= 0 or rows <= 0:
             raise ValueError("맵 크기는 1 이상이어야 합니다.")
         self.cols = cols
@@ -52,6 +54,7 @@ class TileMap:
         self.sentinels = list(sentinels or [])  # 무너진 방패병의 발 칸 (몸 1×2 의 아래 칸)
         self.spikes = list(spikes or [])  # 가시 함정 칸
         self.axes = list(axes or [])  # 도끼 함정 축 칸
+        self.miners = list(miners or [])  # 녹슨 곡괭이꾼 칸 (몸 1×1)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
 
     @classmethod
@@ -71,6 +74,7 @@ class TileMap:
         sentinels: list[tuple[int, int]] = []
         spikes: list[tuple[int, int]] = []
         axes: list[tuple[int, int]] = []
+        miners: list[tuple[int, int]] = []
         props: list[tuple[int, int, str]] = []
         start = None
         for i, line in enumerate(lines):
@@ -99,7 +103,9 @@ class TileMap:
                     spikes.append((col, row))
                 elif ch == AXE:
                     axes.append((col, row))
-        return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes)
+                elif ch == MINER:
+                    miners.append((col, row))
+        return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners)
 
     @classmethod
     def load(cls, path: str | Path) -> TileMap:

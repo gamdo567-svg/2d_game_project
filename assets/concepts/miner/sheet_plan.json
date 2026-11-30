@@ -1,0 +1,14 @@
+{
+  "idle": [["idle_{view}", "idle96_{view}", {"south": [0, 0, 0, 0], "east": [0, 1, 2, 3], "north": [0, 1, 2, 3]}]],
+  "walk": [["walk_{view}", "idle96_{view}", null]],
+  "slam": [["raise_{view}", "idle96_{view}", null],
+           ["slam_{view}", "overhead_raise_{view}", [1, 2, 3, 4, 5, 6]]],
+  "run": [["runin_{view}", "idle96_{view}", null],
+          ["run_{view}", "shoulder_ready_{view}", {"south": [1, 2, 3, 4, 5, 6], "east": [1, 2, 3, 4, 5, 6], "north": [3, 4, 5, 6, 5, 4]}],
+          ["slam_{view}", "overhead_raise_{view}", [3, 4, 5, 6]]],
+  "sweep": [["sweepin_{view}", "idle96_{view}", {"south": [0, 1, 4, 4], "east": [0, 2, 3, 4], "north": [0, 2, 3, 4]}],
+            ["sweep_{view}", "sweep_windup_{view}", [1, 2, 3, 4, 5, 6]]],
+  "pull": [["pull_{view}", "anim:slam_{view}:6", {"south": [0, 1, 2, 1, 0], "east": [0, 1, 2, 3, 4], "north": [0, 1, 2, 1, 0]}]],
+  "release": [["release_{view}", "anim:slam_{view}:6", null]],
+  "death": [["death_{view}", "idle96_{view}", null]]
+}

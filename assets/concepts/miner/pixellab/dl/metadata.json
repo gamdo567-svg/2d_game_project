@@ -1,0 +1,575 @@
+{
+  "group_id": "c2241237-9fd0-4eb3-8616-d43a643fee7d",
+  "states": [
+    {
+      "character": {
+        "id": "dfaa7044-f8a5-4e13-9687-88421e671588",
+        "name": "Idle",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 80,
+          "height": 80
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:22:41.176356+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "raise_east": {
+            "east": [
+              "Idle/animations/raise_east/east/frame_000.png",
+              "Idle/animations/raise_east/east/frame_001.png",
+              "Idle/animations/raise_east/east/frame_002.png",
+              "Idle/animations/raise_east/east/frame_003.png",
+              "Idle/animations/raise_east/east/frame_004.png",
+              "Idle/animations/raise_east/east/frame_005.png",
+              "Idle/animations/raise_east/east/frame_006.png"
+            ]
+          },
+          "pull2_east": {
+            "east": [
+              "Idle/animations/pull2_east/east/frame_000.png",
+              "Idle/animations/pull2_east/east/frame_001.png",
+              "Idle/animations/pull2_east/east/frame_002.png",
+              "Idle/animations/pull2_east/east/frame_003.png",
+              "Idle/animations/pull2_east/east/frame_004.png"
+            ]
+          },
+          "pull_south": {
+            "south": [
+              "Idle/animations/pull_south/south/frame_000.png",
+              "Idle/animations/pull_south/south/frame_001.png",
+              "Idle/animations/pull_south/south/frame_002.png",
+              "Idle/animations/pull_south/south/frame_003.png",
+              "Idle/animations/pull_south/south/frame_004.png",
+              "Idle/animations/pull_south/south/frame_005.png",
+              "Idle/animations/pull_south/south/frame_006.png",
+              "Idle/animations/pull_south/south/frame_007.png",
+              "Idle/animations/pull_south/south/frame_008.png"
+            ]
+          },
+          "idle": {
+            "north": [
+              "Idle/animations/idle/north/frame_000.png",
+              "Idle/animations/idle/north/frame_001.png",
+              "Idle/animations/idle/north/frame_002.png",
+              "Idle/animations/idle/north/frame_003.png"
+            ],
+            "east": [
+              "Idle/animations/idle/east/frame_000.png",
+              "Idle/animations/idle/east/frame_001.png",
+              "Idle/animations/idle/east/frame_002.png",
+              "Idle/animations/idle/east/frame_003.png"
+            ],
+            "south": [
+              "Idle/animations/idle/south/frame_000.png",
+              "Idle/animations/idle/south/frame_001.png",
+              "Idle/animations/idle/south/frame_002.png",
+              "Idle/animations/idle/south/frame_003.png"
+            ]
+          },
+          "slam_east": {
+            "east": [
+              "Idle/animations/slam_east/east/frame_000.png",
+              "Idle/animations/slam_east/east/frame_001.png",
+              "Idle/animations/slam_east/east/frame_002.png",
+              "Idle/animations/slam_east/east/frame_003.png",
+              "Idle/animations/slam_east/east/frame_004.png",
+              "Idle/animations/slam_east/east/frame_005.png",
+              "Idle/animations/slam_east/east/frame_006.png"
+            ]
+          },
+          "runin_north": {
+            "north": [
+              "Idle/animations/runin_north/north/frame_000.png",
+              "Idle/animations/runin_north/north/frame_001.png",
+              "Idle/animations/runin_north/north/frame_002.png",
+              "Idle/animations/runin_north/north/frame_003.png",
+              "Idle/animations/runin_north/north/frame_004.png",
+              "Idle/animations/runin_north/north/frame_005.png",
+              "Idle/animations/runin_north/north/frame_006.png"
+            ]
+          },
+          "sweep_east": {
+            "east": [
+              "Idle/animations/sweep_east/east/frame_000.png",
+              "Idle/animations/sweep_east/east/frame_001.png",
+              "Idle/animations/sweep_east/east/frame_002.png",
+              "Idle/animations/sweep_east/east/frame_003.png",
+              "Idle/animations/sweep_east/east/frame_004.png",
+              "Idle/animations/sweep_east/east/frame_005.png",
+              "Idle/animations/sweep_east/east/frame_006.png"
+            ]
+          },
+          "release_south": {
+            "south": [
+              "Idle/animations/release_south/south/frame_000.png",
+              "Idle/animations/release_south/south/frame_001.png",
+              "Idle/animations/release_south/south/frame_002.png",
+              "Idle/animations/release_south/south/frame_003.png",
+              "Idle/animations/release_south/south/frame_004.png",
+              "Idle/animations/release_south/south/frame_005.png",
+              "Idle/animations/release_south/south/frame_006.png"
+            ]
+          },
+          "pull2_south": {
+            "south": [
+              "Idle/animations/pull2_south/south/frame_000.png",
+              "Idle/animations/pull2_south/south/frame_001.png",
+              "Idle/animations/pull2_south/south/frame_002.png",
+              "Idle/animations/pull2_south/south/frame_003.png",
+              "Idle/animations/pull2_south/south/frame_004.png"
+            ]
+          },
+          "sweepin_east": {
+            "east": [
+              "Idle/animations/sweepin_east/east/frame_000.png",
+              "Idle/animations/sweepin_east/east/frame_001.png",
+              "Idle/animations/sweepin_east/east/frame_002.png",
+              "Idle/animations/sweepin_east/east/frame_003.png",
+              "Idle/animations/sweepin_east/east/frame_004.png"
+            ]
+          },
+          "sweep_south": {
+            "south": [
+              "Idle/animations/sweep_south/south/frame_000.png",
+              "Idle/animations/sweep_south/south/frame_001.png",
+              "Idle/animations/sweep_south/south/frame_002.png",
+              "Idle/animations/sweep_south/south/frame_003.png",
+              "Idle/animations/sweep_south/south/frame_004.png",
+              "Idle/animations/sweep_south/south/frame_005.png",
+              "Idle/animations/sweep_south/south/frame_006.png"
+            ]
+          },
+          "run_south": {
+            "south": [
+              "Idle/animations/run_south/south/frame_000.png",
+              "Idle/animations/run_south/south/frame_001.png",
+              "Idle/animations/run_south/south/frame_002.png",
+              "Idle/animations/run_south/south/frame_003.png",
+              "Idle/animations/run_south/south/frame_004.png",
+              "Idle/animations/run_south/south/frame_005.png",
+              "Idle/animations/run_south/south/frame_006.png"
+            ]
+          },
+          "slam_south": {
+            "south": [
+              "Idle/animations/slam_south/south/frame_000.png",
+              "Idle/animations/slam_south/south/frame_001.png",
+              "Idle/animations/slam_south/south/frame_002.png",
+              "Idle/animations/slam_south/south/frame_003.png",
+              "Idle/animations/slam_south/south/frame_004.png",
+              "Idle/animations/slam_south/south/frame_005.png",
+              "Idle/animations/slam_south/south/frame_006.png"
+            ]
+          },
+          "walk": {
+            "south": [
+              "Idle/animations/walk/south/frame_000.png",
+              "Idle/animations/walk/south/frame_001.png",
+              "Idle/animations/walk/south/frame_002.png",
+              "Idle/animations/walk/south/frame_003.png",
+              "Idle/animations/walk/south/frame_004.png",
+              "Idle/animations/walk/south/frame_005.png"
+            ],
+            "north": [
+              "Idle/animations/walk/north/frame_000.png",
+              "Idle/animations/walk/north/frame_001.png",
+              "Idle/animations/walk/north/frame_002.png",
+              "Idle/animations/walk/north/frame_003.png",
+              "Idle/animations/walk/north/frame_004.png",
+              "Idle/animations/walk/north/frame_005.png"
+            ],
+            "east": [
+              "Idle/animations/walk/east/frame_000.png",
+              "Idle/animations/walk/east/frame_001.png",
+              "Idle/animations/walk/east/frame_002.png",
+              "Idle/animations/walk/east/frame_003.png",
+              "Idle/animations/walk/east/frame_004.png",
+              "Idle/animations/walk/east/frame_005.png"
+            ]
+          },
+          "raise_south": {
+            "south": [
+              "Idle/animations/raise_south/south/frame_000.png",
+              "Idle/animations/raise_south/south/frame_001.png",
+              "Idle/animations/raise_south/south/frame_002.png",
+              "Idle/animations/raise_south/south/frame_003.png",
+              "Idle/animations/raise_south/south/frame_004.png",
+              "Idle/animations/raise_south/south/frame_005.png",
+              "Idle/animations/raise_south/south/frame_006.png"
+            ]
+          },
+          "slam2_north": {
+            "north": [
+              "Idle/animations/slam2_north/north/frame_000.png",
+              "Idle/animations/slam2_north/north/frame_001.png",
+              "Idle/animations/slam2_north/north/frame_002.png",
+              "Idle/animations/slam2_north/north/frame_003.png",
+              "Idle/animations/slam2_north/north/frame_004.png",
+              "Idle/animations/slam2_north/north/frame_005.png",
+              "Idle/animations/slam2_north/north/frame_006.png"
+            ]
+          },
+          "death": {
+            "north": [
+              "Idle/animations/death/north/frame_000.png",
+              "Idle/animations/death/north/frame_001.png",
+              "Idle/animations/death/north/frame_002.png",
+              "Idle/animations/death/north/frame_003.png",
+              "Idle/animations/death/north/frame_004.png",
+              "Idle/animations/death/north/frame_005.png",
+              "Idle/animations/death/north/frame_006.png"
+            ],
+            "south": [
+              "Idle/animations/death/south/frame_000.png",
+              "Idle/animations/death/south/frame_001.png",
+              "Idle/animations/death/south/frame_002.png",
+              "Idle/animations/death/south/frame_003.png",
+              "Idle/animations/death/south/frame_004.png",
+              "Idle/animations/death/south/frame_005.png",
+              "Idle/animations/death/south/frame_006.png"
+            ],
+            "east": [
+              "Idle/animations/death/east/frame_000.png",
+              "Idle/animations/death/east/frame_001.png",
+              "Idle/animations/death/east/frame_002.png",
+              "Idle/animations/death/east/frame_003.png",
+              "Idle/animations/death/east/frame_004.png",
+              "Idle/animations/death/east/frame_005.png",
+              "Idle/animations/death/east/frame_006.png"
+            ]
+          },
+          "run_north": {
+            "north": [
+              "Idle/animations/run_north/north/frame_000.png",
+              "Idle/animations/run_north/north/frame_001.png",
+              "Idle/animations/run_north/north/frame_002.png",
+              "Idle/animations/run_north/north/frame_003.png",
+              "Idle/animations/run_north/north/frame_004.png",
+              "Idle/animations/run_north/north/frame_005.png",
+              "Idle/animations/run_north/north/frame_006.png"
+            ]
+          },
+          "pull_east": {
+            "east": [
+              "Idle/animations/pull_east/east/frame_000.png",
+              "Idle/animations/pull_east/east/frame_001.png",
+              "Idle/animations/pull_east/east/frame_002.png",
+              "Idle/animations/pull_east/east/frame_003.png",
+              "Idle/animations/pull_east/east/frame_004.png",
+              "Idle/animations/pull_east/east/frame_005.png",
+              "Idle/animations/pull_east/east/frame_006.png",
+              "Idle/animations/pull_east/east/frame_007.png",
+              "Idle/animations/pull_east/east/frame_008.png"
+            ]
+          },
+          "release_north": {
+            "north": [
+              "Idle/animations/release_north/north/frame_000.png",
+              "Idle/animations/release_north/north/frame_001.png",
+              "Idle/animations/release_north/north/frame_002.png",
+              "Idle/animations/release_north/north/frame_003.png",
+              "Idle/animations/release_north/north/frame_004.png",
+              "Idle/animations/release_north/north/frame_005.png",
+              "Idle/animations/release_north/north/frame_006.png"
+            ]
+          },
+          "slam_north": {
+            "north": [
+              "Idle/animations/slam_north/north/frame_000.png",
+              "Idle/animations/slam_north/north/frame_001.png",
+              "Idle/animations/slam_north/north/frame_002.png",
+              "Idle/animations/slam_north/north/frame_003.png",
+              "Idle/animations/slam_north/north/frame_004.png",
+              "Idle/animations/slam_north/north/frame_005.png",
+              "Idle/animations/slam_north/north/frame_006.png"
+            ]
+          },
+          "sweep_north": {
+            "north": [
+              "Idle/animations/sweep_north/north/frame_000.png",
+              "Idle/animations/sweep_north/north/frame_001.png",
+              "Idle/animations/sweep_north/north/frame_002.png",
+              "Idle/animations/sweep_north/north/frame_003.png",
+              "Idle/animations/sweep_north/north/frame_004.png",
+              "Idle/animations/sweep_north/north/frame_005.png",
+              "Idle/animations/sweep_north/north/frame_006.png"
+            ]
+          },
+          "runin_east": {
+            "east": [
+              "Idle/animations/runin_east/east/frame_000.png",
+              "Idle/animations/runin_east/east/frame_001.png",
+              "Idle/animations/runin_east/east/frame_002.png",
+              "Idle/animations/runin_east/east/frame_003.png",
+              "Idle/animations/runin_east/east/frame_004.png",
+              "Idle/animations/runin_east/east/frame_005.png",
+              "Idle/animations/runin_east/east/frame_006.png"
+            ]
+          },
+          "runin_south": {
+            "south": [
+              "Idle/animations/runin_south/south/frame_000.png",
+              "Idle/animations/runin_south/south/frame_001.png",
+              "Idle/animations/runin_south/south/frame_002.png",
+              "Idle/animations/runin_south/south/frame_003.png",
+              "Idle/animations/runin_south/south/frame_004.png",
+              "Idle/animations/runin_south/south/frame_005.png",
+              "Idle/animations/runin_south/south/frame_006.png"
+            ]
+          },
+          "raise_north": {
+            "north": [
+              "Idle/animations/raise_north/north/frame_000.png",
+              "Idle/animations/raise_north/north/frame_001.png",
+              "Idle/animations/raise_north/north/frame_002.png",
+              "Idle/animations/raise_north/north/frame_003.png",
+              "Idle/animations/raise_north/north/frame_004.png",
+              "Idle/animations/raise_north/north/frame_005.png",
+              "Idle/animations/raise_north/north/frame_006.png"
+            ]
+          },
+          "sweepin_south": {
+            "south": [
+              "Idle/animations/sweepin_south/south/frame_000.png",
+              "Idle/animations/sweepin_south/south/frame_001.png",
+              "Idle/animations/sweepin_south/south/frame_002.png",
+              "Idle/animations/sweepin_south/south/frame_003.png",
+              "Idle/animations/sweepin_south/south/frame_004.png"
+            ]
+          },
+          "run_east": {
+            "east": [
+              "Idle/animations/run_east/east/frame_000.png",
+              "Idle/animations/run_east/east/frame_001.png",
+              "Idle/animations/run_east/east/frame_002.png",
+              "Idle/animations/run_east/east/frame_003.png",
+              "Idle/animations/run_east/east/frame_004.png",
+              "Idle/animations/run_east/east/frame_005.png",
+              "Idle/animations/run_east/east/frame_006.png"
+            ]
+          },
+          "pull2_north": {
+            "north": [
+              "Idle/animations/pull2_north/north/frame_000.png",
+              "Idle/animations/pull2_north/north/frame_001.png",
+              "Idle/animations/pull2_north/north/frame_002.png",
+              "Idle/animations/pull2_north/north/frame_003.png",
+              "Idle/animations/pull2_north/north/frame_004.png"
+            ]
+          },
+          "sweepin_north": {
+            "north": [
+              "Idle/animations/sweepin_north/north/frame_000.png",
+              "Idle/animations/sweepin_north/north/frame_001.png",
+              "Idle/animations/sweepin_north/north/frame_002.png",
+              "Idle/animations/sweepin_north/north/frame_003.png",
+              "Idle/animations/sweepin_north/north/frame_004.png"
+            ]
+          },
+          "release_east": {
+            "east": [
+              "Idle/animations/release_east/east/frame_000.png",
+              "Idle/animations/release_east/east/frame_001.png",
+              "Idle/animations/release_east/east/frame_002.png",
+              "Idle/animations/release_east/east/frame_003.png",
+              "Idle/animations/release_east/east/frame_004.png",
+              "Idle/animations/release_east/east/frame_005.png",
+              "Idle/animations/release_east/east/frame_006.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "2a515f65-c4fb-4436-9d9a-2f60f8ca36fb",
+        "name": "Overhead_Raise",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:49.013524+00:00"
+      },
+      "folder": "Overhead_Raise",
+      "frames": {
+        "rotations": {
+          "south": "Overhead_Raise/rotations/south.png",
+          "south-east": "Overhead_Raise/rotations/south-east.png",
+          "east": "Overhead_Raise/rotations/east.png",
+          "north-east": "Overhead_Raise/rotations/north-east.png",
+          "north": "Overhead_Raise/rotations/north.png",
+          "north-west": "Overhead_Raise/rotations/north-west.png",
+          "west": "Overhead_Raise/rotations/west.png",
+          "south-west": "Overhead_Raise/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "21fbd1bb-f663-47e5-81b0-70ebba426b7c",
+        "name": "Pick_Embedded",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:49.399308+00:00"
+      },
+      "folder": "Pick_Embedded",
+      "frames": {
+        "rotations": {
+          "south": "Pick_Embedded/rotations/south.png",
+          "south-east": "Pick_Embedded/rotations/south-east.png",
+          "east": "Pick_Embedded/rotations/east.png",
+          "north-east": "Pick_Embedded/rotations/north-east.png",
+          "north": "Pick_Embedded/rotations/north.png",
+          "north-west": "Pick_Embedded/rotations/north-west.png",
+          "west": "Pick_Embedded/rotations/west.png",
+          "south-west": "Pick_Embedded/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "62933ed2-2971-4147-8ada-86b437b9a372",
+        "name": "Shoulder_Ready",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:49.786437+00:00"
+      },
+      "folder": "Shoulder_Ready",
+      "frames": {
+        "rotations": {
+          "south": "Shoulder_Ready/rotations/south.png",
+          "south-east": "Shoulder_Ready/rotations/south-east.png",
+          "east": "Shoulder_Ready/rotations/east.png",
+          "north-east": "Shoulder_Ready/rotations/north-east.png",
+          "north": "Shoulder_Ready/rotations/north.png",
+          "north-west": "Shoulder_Ready/rotations/north-west.png",
+          "west": "Shoulder_Ready/rotations/west.png",
+          "south-west": "Shoulder_Ready/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "6636534d-00e6-4204-a8b7-74bbe52643e8",
+        "name": "Sweep_Windup",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:50.157258+00:00"
+      },
+      "folder": "Sweep_Windup",
+      "frames": {
+        "rotations": {
+          "south": "Sweep_Windup/rotations/south.png",
+          "south-east": "Sweep_Windup/rotations/south-east.png",
+          "east": "Sweep_Windup/rotations/east.png",
+          "north-east": "Sweep_Windup/rotations/north-east.png",
+          "north": "Sweep_Windup/rotations/north.png",
+          "north-west": "Sweep_Windup/rotations/north-west.png",
+          "west": "Sweep_Windup/rotations/west.png",
+          "south-west": "Sweep_Windup/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "86c8f75d-65f7-43a4-9c8c-2996fd7af88c",
+        "name": "Sweep_Follow",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; holds a huge heavy rusty pickaxe upright with both hands (long wooden handle, rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:50.537852+00:00"
+      },
+      "folder": "Sweep_Follow",
+      "frames": {
+        "rotations": {
+          "south": "Sweep_Follow/rotations/south.png",
+          "south-east": "Sweep_Follow/rotations/south-east.png",
+          "east": "Sweep_Follow/rotations/east.png",
+          "north-east": "Sweep_Follow/rotations/north-east.png",
+          "north": "Sweep_Follow/rotations/north.png",
+          "north-west": "Sweep_Follow/rotations/north-west.png",
+          "west": "Sweep_Follow/rotations/west.png",
+          "south-west": "Sweep_Follow/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    },
+    {
+      "character": {
+        "id": "a956307f-163e-46f0-bb34-ba2c0f34a9a1",
+        "name": "Pick_Pull",
+        "prompt": "small hunched dungeon miner monster: dented rusty iron work helmet casting shadow, face hidden by a ragged cloth mask with tiny dull amber glowing eyes, torn brown work clothes, short leather apron, bandaged forearms and work gloves, worn boots, belt pouch; pickaxe head buried in the stone floor in front, both hands on the end of its long wooden handle (rusted iron head: pointed curved pick on one side, short chisel on the other). dark fantasy pixel art, muted rusty browns and greys",
+        "size": {
+          "width": 96,
+          "height": 96
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T02:26:50.915377+00:00"
+      },
+      "folder": "Pick_Pull",
+      "frames": {
+        "rotations": {
+          "south": "Pick_Pull/rotations/south.png",
+          "south-east": "Pick_Pull/rotations/south-east.png",
+          "east": "Pick_Pull/rotations/east.png",
+          "north-east": "Pick_Pull/rotations/north-east.png",
+          "north": "Pick_Pull/rotations/north.png",
+          "north-west": "Pick_Pull/rotations/north-west.png",
+          "west": "Pick_Pull/rotations/west.png",
+          "south-west": "Pick_Pull/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-11-30T02:41:20.608089"
+}

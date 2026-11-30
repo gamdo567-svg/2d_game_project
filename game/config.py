@@ -942,6 +942,72 @@ SENTINEL_CRASH_ANIM_TIME = 0.6  # 초. 벽 충돌·기절 때 방패가 떨어�
 SENTINEL_DEATH_ANIM_TIME = 1.4  # 초. 쓰러지는 동작 (그 뒤 옅어지며 사라짐)
 
 # ---------------------------------------------------------------------------
+# 녹슨 곡괭이꾼 (2026-11-30 사용자 결정: 1×1칸, 패링당할 때만 경직, 아래 수치는 Claude 제안값 [시험용 임시값]).
+# game/enemies/miner.py. 공격이 세지만 준비가 크고, 바닥을 찍으면 박힌 곡괭이를 뽑느라 한참 끙끙댄다 (반격 빈틈).
+MINER_MAX_HP = 180
+MINER_BODY = (1, 1)
+MINER_MOVE_SPEED = 1.3  # 칸/초. 무거운 곡괭이를 들고 걸음
+MINER_REST_TIME = 1.2  # 초. 행동 사이 쉼
+MINER_HIT_FLASH_TIME = 0.1
+MINER_RESPAWN_TIME = 5.0  # 초 (시험용, 다른 몬스터와 같음)
+MINER_WAKE_TIME = 0.8
+MINER_AFTER_WAKE_REST = 0.3
+MINER_DEATH_TIME = 2.0  # 초. 쓰러져 사라질 때까지
+MINER_DEATH_ANIM_TIME = 1.2
+MINER_PARRY_STAGGER = 0.6  # 초. 패링당하면 공격이 끊기고 경직 (박히지 않음)
+# ① 힘껏 내려찍기 (노랑: 패링 불가, 회피로 피함). 준비 동안 주인공 쪽으로 돌다가 track 초가 지나면 방향 고정.
+#   범위: 몸 앞 depth 칸 × 1줄 (좁고 긴 곡괭이 궤적), 벽 너머 제외. 찍으면 명중과 상관없이 곡괭이가 박힘.
+MINER_SLAM = {"windup": 1.15, "track": 0.8, "depth": 2, "damage": 30, "cooldown": 2.5, "weight": 0.6}
+# ② 달려 찍기 (빨강: 패링 가능). 어깨 뒤로 들어 준비 → 방향 고정하고 최대 tiles 칸 달림 → 짧은 예고(strike) 뒤 찍음.
+#   주인공이 앞 reach 칸 안에 들거나, 다음 칸이 막히거나(벽·몬스터·주인공), 다 달리면 멈춰 그 자리에서 찍음.
+#   거리 min~max, 주인공이 그 축에서 옆으로 lateral 칸 안일 때 씀. 패링당하면 경직 (박히지 않음), 아니면 박힘.
+MINER_RUN = {"windup": 0.7, "speed": 6.0, "tiles": 3, "strike": 0.2, "depth": 2, "damage": 22,
+             "min": 2, "max": 6, "lateral": 1, "cooldown": 5.0}
+# ③ 크게 가로 휘두르기 (빨강: 패링 가능). 몸 앞 1칸 × 가로 3칸, 돌지 않음, 박히지 않음, 후딜 recover.
+MINER_SWEEP = {"windup": 0.8, "damage": 16, "recover": 0.9, "width": 3, "cooldown": 2.5, "weight": 0.4}
+# ④ 박힌 곡괭이 뽑기: pull 초 동안 끙끙 (이동·방향 전환·공격 없음, 모든 방향에서 맞음, 맞아도 시간이 그대로)
+#   → 뽑힘·반동 release 초. 기절해도 박힌 상태가 남아 기절이 끝나면 남은 시간만큼 마저 뽑음.
+MINER_STUCK = {"pull": 2.8, "release": 0.3, "tug_cycle": 0.7}
+MINER_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "miner"
+BURN_BODY_MINER = (16, 36)
+MINER_SPRITE_SIZE = 128  # 원본 프레임 (정사각, assets/concepts/miner/build_miner_sheets.py 가 맞춘 캔버스)
+MINER_SPRITE_FOOT_MARGIN = 24  # 프레임 아래 투명 줄 (발 밑 아래)
+MINER_SPRITE_HEAD = 56  # 발 밑에서 머리 꼭대기까지 (원본 픽셀, 체력 막대 자리)
+# 동작 시트 (assets/concepts/miner/sheet_plan.json, PixelLab). 장 번호:
+#   idle 4 · walk 6 · slam 13 (0~6 곡괭이를 머리 위로 들어 올림 · 7~11 내리침(9 잔상) · 12 바닥에 박힌 자세)
+#   run 17 (0~6 어깨 뒤로 들고 몸을 숙임 · 7~12 달리기 · 13~16 내리찍어 박힘) · sweep 10 (0~3 허리 옆으로 뺌 · 4~9 가로 휘두름(6~8 잔상))
+#   pull 5 (박힌 곡괭이를 뒤로 젖혀 당김, 곡괭이 끝은 그대로) · release 7 (뽑아 들고 일어섬) · death 7
+MINER_ANIMS = {
+    "idle": {"sheet": "idle", "segments": ((0.0, 1.0, 0, 3),)},
+    "walk": {"sheet": "walk", "segments": ((0.0, 1.0, 0, 5),)},
+    # 힘껏 내려찍기 준비: 천천히 들어 올림 → 머리 위에서 힘을 모음 → 끝에 순식간에 내리침 (찍는 순간 = 준비 끝)
+    "slam_in": {"sheet": "slam", "segments": ((0.0, 0.5, 0, 6), (0.5, 0.86, 6, 6), (0.86, 1.0, 7, 11))},
+    "slam_hit": {"sheet": "slam", "segments": ((0.0, 1.0, 12, 12),)},
+    "run_in": {"sheet": "run", "segments": ((0.0, 1.0, 0, 6),)},
+    "run": {"sheet": "run", "segments": ((0.0, 1.0, 7, 12),)},
+    "run_hit": {"sheet": "run", "segments": ((0.0, 0.95, 13, 15), (0.95, 1.0, 16, 16))},
+    "sweep_in": {"sheet": "sweep", "segments": ((0.0, 0.85, 0, 3), (0.85, 1.0, 4, 5))},
+    "sweep_out": {"sheet": "sweep", "segments": ((0.0, 0.35, 6, 9), (0.35, 1.0, 9, 9))},  # 휘두른 뒤 몸이 끌려감
+    "stuck": {"sheet": "pull", "segments": ((0.0, 0.5, 0, 4), (0.5, 1.0, 4, 0))},  # 당겼다 놓았다 (반복)
+    "stuck_stun": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박힌 채 기절
+    "release": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},
+    "stagger": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # 패링당해 휘청 (임시: 휘두른 뒤 자세 + 흔들림)
+    "stun": {"sheet": "sweep", "segments": ((0.0, 1.0, 9, 9),)},  # 기절 (임시: 같은 자세 + 별)
+    "dormant": {"sheet": "pull", "segments": ((0.0, 1.0, 0, 0),)},  # 박아 둔 곡괭이에 기대 웅크림
+    "wake": {"sheet": "release", "segments": ((0.0, 1.0, 0, 6),)},  # 곡괭이를 뽑아 들고 일어섬
+    "death": {"sheet": "death", "segments": ((0.0, 1.0, 0, 6),)},
+}
+MINER_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 7, "duration": 0.3, "frequency": 20}}
+MINER_RUN_SLAM_EFFECT = {**GOLEM_SLAM_EFFECT, "shake": {"amplitude": 5, "duration": 0.22, "frequency": 22}}
+MINER_SWEEP_EFFECT = {**SPIDER_CLAW_EFFECT, "shake": {"amplitude": 2, "duration": 0.08, "frequency": 26}}
+MINER_DUST_EFFECT = {**SENTINEL_DUST_EFFECT, "shake": None}
+MINER_PICK_TIP = {"east": (1.12, -0.28), "west": (-1.12, -0.28), "north": (-1.12, -0.06), "south": (0.97, -0.38)}  # 박힌 곡괭이 끝 (발 칸 가운데에서, 칸)
+COLOR_MINER = {"cloth": (112, 66, 48), "edge": (38, 28, 30), "helmet": (96, 86, 82), "eye": (230, 160, 60),
+               "handle": (110, 74, 50), "iron": (118, 92, 80), "rust": (150, 74, 44)}
+# 테스트용 (2026-11-30 사용자: 곡괭이꾼만 시험하게 이전 몬스터들은 어그로를 끔): 이 종류는 다가가도 때려도 깨어나지 않음 (피해만 받음)
+AGGRO_DISABLED_KINDS = ("golem", "spider", "sentinel")
+
+# ---------------------------------------------------------------------------
 # 함정 (2026-11-29 사용자 결정, 수치는 [시험용 임시값]). game/combat/traps.py. 주인공만 맞고 몬스터는 안 맞음.
 # 가시 함정 (맵 글자 `^`, 바닥 1칸): 쉼 → 예고(끝이 삐죽, 덜컹) → 솟음 → 들어감을 반복. 솟아 있는 동안 그 칸에 있으면 맞음
 #   (한 번 솟을 때 한 번). 점프(공중)·회피 무적으로 피함. 이웃한 가시는 offset 만큼 박자를 어긋나게 (칸 (열+행) 짝홀).

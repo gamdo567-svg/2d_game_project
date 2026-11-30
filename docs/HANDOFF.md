@@ -16,6 +16,14 @@
 
 ---
 
+## 2026-11-30 — 녹슨 곡괭이꾼 (Claude Code)
+- 브랜치 / 마지막 커밋: `claude/pickaxe-miner` (`claude/traps` 위에서 시작) / 이 항목을 담은 커밋
+- 한 일: 네 번째 몬스터 녹슨 곡괭이꾼 (`M`, 1×1). 힘껏 내려찍기·달려 찍기·가로 휘두르기·박힌 곡괭이 뽑기 (`game/enemies/miner.py`),
+  PixelLab 그림 (`assets/concepts/miner/`), 테스트 `tests/test_miner.py`. 테스트용으로 골렘·거미·방패병 어그로를 끔 (`AGGRO_DISABLED_KINDS`).
+- 현재 상태: 전체 테스트 통과. 그리기는 Pillow 캡처로만 확인, 실제 창은 못 봄.
+- 남은 문제 / 다음 할 일: 패링 경직·기절·피격 전용 그림 없음 (임시 자세), 정면 대기 정지 한 장, 후면 달리기 고리가 약간 어색, 소리 없음.
+  시험이 끝나면 `AGGRO_DISABLED_KINDS` 를 비워 다른 몬스터 어그로를 되살릴 것.
+
 ## 2026-11-29 — 함정 (Claude Code)
 - 브랜치 / 마지막 커밋: `claude/traps` (`claude/shield-sentinel` 위에서 시작) / 이 항목을 담은 커밋
 - 한 일: 가시 함정(`^`, 쉼 → 예고 → 솟음 → 들어감, 점프·회피로 피함)과 진자 도끼 함정(`A`, 가로 3칸 왕복, 회피로만 피함, 맞으면 밀려남).
