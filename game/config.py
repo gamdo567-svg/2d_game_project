@@ -1102,7 +1102,7 @@ TRAP_FLAME = {"rest": 1.8, "warn": 0.7, "burn": 1.0, "length": 3, "damage": 10}
 #   초당 speed 칸으로 왕복(끝에서 pause 초 멈춤), 두 코일 사이 번개가 항상 이어져 방을 쓸고 지나감. 점프로만 넘음(하늘색).
 #   번개 줄이 칸 가운데에서 half 칸 안에 있을 때 그 줄을 덮음 (점프 체공 약 0.43초 > 2 × half / speed = 0.25초).
 #   끝에서 멈추면 끝 줄을 덮는 시간이 2 × half / speed + pause 로 늘어 점프로 못 넘으므로 pause 는 0 (바로 돌아섬)
-TRAP_TESLA = {"speed": 2.0, "pause": 0.0, "half": 0.25, "damage": 15}
+TRAP_TESLA = {"speed": 3.5, "pause": 0.0, "half": 0.25, "damage": 15}  # speed 2 → 3.5 (2026-12-01 사용자: 너무 느려 피하기 힘듦)
 # 함정 2차 그림 다시 (2026-11-30 사용자: 불이 땅에서 나옴·불 퀄, 바위 퀄·굴러가는 게 어색, 번개가 위에서 나옴)
 # 불줄기 flame_jet.png: PixelLab 이펙트, 오른쪽으로 뿜음 (게임이 방향마다 돌림). nozzle = 프레임 안 분출구 자리 (원본 픽셀)
 TRAP_FLAME_JET = {"frame": (134, 56), "frames": 8, "fps": 14, "nozzle": (9, 28), "grow": 0.1, "fade": 0.18,

@@ -211,7 +211,7 @@ class TeslaTest(unittest.TestCase):
         pair = scene.tesla_pairs[0]
         spec = config.TRAP_TESLA
         seen = set()
-        for _ in range(int((2 * (pair.hi - pair.lo) / spec["speed"] + 2 * spec["pause"] + 0.2) / DT)):
+        for _ in range(int((2 * (pair.hi - pair.lo) / spec["speed"] + 2 * spec["pause"] + 0.05) / DT)):  # 끝까지 갔다 돌아온 직후
             pair.update(DT)
             seen.add(round(pair.pos))
             self.assertTrue(pair.lo <= pair.pos <= pair.hi)
