@@ -57,8 +57,7 @@ class SpikeTest(unittest.TestCase):
         lines = ["##########",
                  "#..P^....#",
                  "##########"]
-        scene = FieldScene(Grid(10, 3, 64), TileMap.from_text("
-".join(lines)))
+        scene = FieldScene(Grid(10, 3, 64), TileMap.from_text("\n".join(lines)))
         scene.spikes[0].time = config.TRAP_SPIKE["rest"] + config.TRAP_SPIKE["warn"] + 0.05  # 솟아 있음
         hp = scene.player.hp
         inp = InputState()
