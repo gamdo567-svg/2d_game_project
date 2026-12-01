@@ -236,5 +236,17 @@
   "raw_sword/sword_hit_straw": [
     "a steel sword slashing through a straw training dummy, crunchy straw and wood thump on impact",
     1.0
+  ],
+  "raw_sword/flesh_a": [
+    "a sword cutting into a monster's flesh, wet visceral slash and a dull heavy thud, no metal clang, no ringing",
+    1.0
+  ],
+  "raw_sword/flesh_b": [
+    "a blade striking a creature's body, meaty punchy impact with a short wet squelch, no metallic sound",
+    1.0
+  ],
+  "raw_sword/flesh_c": [
+    "a heavy hit on a monster, fleshy thump and tearing slice, organic body impact, no ringing metal",
+    1.0
   ]
 }
