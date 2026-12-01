@@ -49,6 +49,27 @@ class SpikeTest(unittest.TestCase):
             hps.append(scene.player.hp)
         self.assertEqual(scene.player.max_hp - scene.player.hp, spec["damage"])  # 한 번만
 
+    def test_dodging_through_raised_spike_hits(self):
+        """회피로 0.25초에 2칸을 지나가도 중간 칸의 솟은 가시를 밟음 (2026-12-01 사용자: 회피 무적일 때 피해짐 —
+        논리적 칸이 회피 시작과 동시에 도착 칸이 되어 중간 칸을 건너뛰던 문제, 함정은 보이는 자리로 판정)."""
+        from game.scenes.field_scene import FieldScene
+        from game.world.tile_map import TileMap
+        lines = ["##########",
+                 "#..P^....#",
+                 "##########"]
+        scene = FieldScene(Grid(10, 3, 64), TileMap.from_text("
+".join(lines)))
+        scene.spikes[0].time = config.TRAP_SPIKE["rest"] + config.TRAP_SPIKE["warn"] + 0.05  # 솟아 있음
+        hp = scene.player.hp
+        inp = InputState()
+        inp.press(Action.MOVE_RIGHT)
+        inp.press(Action.DODGE)
+        for _ in range(20):
+            scene.update(DT, inp)
+            inp.begin_frame()
+        self.assertEqual(scene.player.col, 5)  # 가시 칸을 지나 도착
+        self.assertEqual(hp - scene.player.hp, config.TRAP_SPIKE["damage"])
+
     def test_jump_and_dodge_do_not_avoid_spike(self):
         """2026-12-01 사용자 결정: 테슬라를 뺀 함정은 점프·회피·패링으로 못 피함 (비켜서야 함)."""
         grid = Grid(10, 10, 64)

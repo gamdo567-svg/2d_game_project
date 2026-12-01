@@ -454,14 +454,15 @@ class Player:
         self.afterimages = []
         self.clones = ShadowClones()
 
-    def receive_attack(self, attack: EnemyAttack) -> str:
+    def receive_attack(self, attack: EnemyAttack, at: tuple[int, int] | None = None) -> str:
         """적의 공격이 터졌다. 결과: MISSED(범위 밖) / AVOIDED(점프·회피 무적) / PARRIED / HIT.
+        at: 맞았는지 볼 칸 (없으면 논리적 칸).
 
         퍼펙트 회피: 노란색 공격(패링 불가·회피 가능)이 터지기 PLAYER_PERFECT_DODGE_WINDOW 초 안에
         그 범위 안에서 회피를 시작했으면 회피 대기 시간을 없앤다 (회피 한 번에 한 번).
         """
         self.last_perfect_dodge = self._check_perfect_dodge(attack)
-        if (self.col, self.row) not in attack.tiles:
+        if (at or (self.col, self.row)) not in attack.tiles:  # at: 장면이 따로 정한 칸 (함정은 보이는 자리)
             return MISSED
         if attack.jumpable and self.state == JUMP and self.jump.is_airborne:
             return AVOIDED

@@ -330,16 +330,23 @@ class FieldScene:
             self.player.knockback_to(c, r)
             return
 
+    def _trap_tile(self) -> tuple[int, int]:
+        """함정 판정용 주인공 칸: 보이는 자리를 반올림한 칸. 논리적 칸은 이동·회피를 시작하자마자 도착 칸이 되어,
+        회피(0.25초에 2칸)로 지나가는 중간 칸의 함정을 건너뛰었음 (2026-12-01 사용자: 회피 무적일 때 피해짐)."""
+        col, row = self.player.mover.visual_position
+        return round(col), round(row)
+
     def _update_traps(self, dt: float) -> None:
-        """함정을 돌리고, 주인공이 위험한 칸에 있으면 친다 (점프·회피 판정은 Player.receive_attack)."""
-        tile = (self.player.col, self.player.row)
+        """함정을 돌리고, 주인공이 위험한 칸에 있으면 친다 (점프·회피 판정은 Player.receive_attack).
+        주인공 칸은 화면에서 실제로 있는 칸 (`_trap_tile`): 회피로 2칸을 지나갈 때 중간 칸의 함정도 밟음 (2026-12-01 사용자)."""
+        tile = self._trap_tile()
         for spike in self.spikes:
             up0 = spike.phase[0]
             spike.update(dt)
             if spike.phase[0] != up0 and spike.phase[0] == "up":
                 self.sounds.emit("spike_up", spike.col, spike.row)
             attack = spike.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
                 spike.has_hit = True
         for axe in self.axes:
             swing0 = axe.swing
@@ -347,7 +354,7 @@ class FieldScene:
             if (swing0 < 0) != (axe.swing < 0):  # 날이 가운데를 지나감
                 self.sounds.emit("axe_swing", axe.col, axe.row)
             attack = axe.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
                 axe.on_hit()
                 self._knock_aside(attack, config.TRAP_AXE["knock_time"])  # 날이 가는 쪽으로 밀려남
         self._update_traps2(dt, tile)
@@ -361,7 +368,7 @@ class FieldScene:
                 self.sounds.emit("arrow_fire", trap.col, trap.row)
             for arrow, attack in trap.attacks():
                 if tile in attack.tiles:
-                    result = self.player.receive_attack(attack)
+                    result = self.player.receive_attack(attack, at=tile)
                     trap.on_result(arrow, result)
                     if result == PARRIED:  # 쳐낸 화살이 부서지며 불꽃
                         self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, arrow.x, arrow.y + 0.3)])
@@ -375,7 +382,7 @@ class FieldScene:
             if vent.phase[0] != phase0 and vent.phase[0] in ("warn", "active"):
                 self.sounds.emit("flame_warn" if vent.phase[0] == "warn" else "flame_burst", vent.col, vent.row)
             attack = vent.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
                 vent.cycle.has_hit = True
                 self.player.burn.ignite()  # 불이 붙음 (회피하면 꺼짐)
                 self.sounds.emit("burn_ignite")
@@ -390,7 +397,7 @@ class FieldScene:
             if boulder.state == "rumble" and not rumbling and self._near(boulder.col, boulder.row):
                 self.shake.start(**config.TRAP_BOULDER_RUMBLE_SHAKE)  # 우르르 (가까이 있을 때만)
             for rock, attack in boulder.attacks():
-                if tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+                if tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
                     rock.has_hit = True
                     self._knock_aside(attack, config.TRAP_BOULDER["knock_time"])
             if boulder.rocks and int(boulder.time * 6) != int((boulder.time - dt) * 6) and any(
@@ -406,7 +413,7 @@ class FieldScene:
                 (ac, ar), (bc, br) = pair.coil_tiles
                 self.sounds.emit("tesla_zap", (ac + bc) / 2, (ar + br) / 2)
             attack = pair.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack) == HIT:
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
                 pair.on_hit()
 
     def _knock_aside(self, attack, knock_time: float | None = None) -> None:
