@@ -1552,5 +1552,7 @@
   3타 ×1.3 으로 만들고, 타격음 셋(살·돌·밀짚)과 3타용 ×0.82 묵직한 변형을 만듦. 휘두르는 소리는 `combo.index` 로 몇 번째 타인지에 맞춤
   (예전엔 번갈아 냄), 맞히면 대상별 타격음을 겹침 (골렘·방패병 = 돌, 거미·곡괭이꾼 = 살, 허수아비 = 밀짚).
 - **사용자 소리 (같은 날)**: `assets/sounds/user/` 의 MP3 를 `import_user_sfx.py` 가 SDL_mixer 로 풀어 WAV 로 (원본은 그대로 둠):
-  golem_died → golem_death, parry_sound → parry, burnning → burning_loop. 반복 소리는 `FieldScene.loops`(불이 붙은 주인공·몬스터·허수아비 중
+  golem_died → golem_death, parry_sound → parry, burnning → burning_loop.
+  **알맞게 잘라 씀 (같은 날 사용자)**: 0.05초 단위 크기 변화를 보고 `USER_SOUNDS` 에 쓸 부분(시작·길이)을 정함 — 패링 파일은 '챙'이 세 번 들어 있어
+  두 번째 한 방(1.52초부터 0.55초), 골렘은 앞 1.3초(끝 0.1초 줄임), 불은 12초부터 6초 + 뒤 0.3초를 처음에 겹쳐 섞은 반복(무음 자르기·끝 줄이기 없음). 반복 소리는 `FieldScene.loops`(불이 붙은 주인공·몬스터·허수아비 중
   가장 가까운 자리)를 재생기 `update_loops` 가 받아 한 채널에서 계속 울리며 볼륨을 맞추고, 타는 것이 없으면 멈춤.
