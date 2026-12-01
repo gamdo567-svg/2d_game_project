@@ -49,26 +49,27 @@ class SpikeTest(unittest.TestCase):
             hps.append(scene.player.hp)
         self.assertEqual(scene.player.max_hp - scene.player.hp, spec["damage"])  # 한 번만
 
-    def test_jump_and_dodge_avoid_spike(self):
+    def test_jump_and_dodge_do_not_avoid_spike(self):
+        """2026-12-01 사용자 결정: 테슬라를 뺀 함정은 점프·회피·패링으로 못 피함 (비켜서야 함)."""
         grid = Grid(10, 10, 64)
         trap = SpikeTrap(5, 5)
         trap.time = config.TRAP_SPIKE["rest"] + config.TRAP_SPIKE["warn"] + 0.01
         attack = trap.attack()
-        self.assertTrue(attack.jumpable and attack.dodgeable and not attack.parryable)
+        self.assertFalse(attack.jumpable or attack.dodgeable or attack.parryable)
         jumper = Player(grid, 5, 5)
         inp = InputState()
         inp.press(Action.JUMP)
         for _ in range(int(0.3 / DT)):
             jumper.update(DT, inp)
             inp.begin_frame()
-        self.assertEqual(jumper.receive_attack(attack), AVOIDED)
+        self.assertEqual(jumper.receive_attack(attack), HIT)
         dodger = Player(grid, 5, 5)
         inp = InputState()
         inp.press(Action.DODGE)
         dodger.update(DT, inp)
         self.assertTrue(dodger.is_invincible)
-        moved = EnemyAttack(frozenset({(dodger.col, dodger.row)}), 15, dodgeable=True, jumpable=True)
-        self.assertEqual(dodger.receive_attack(moved), AVOIDED)
+        attack = EnemyAttack(frozenset({(dodger.col, dodger.row)}), attack.damage, dodgeable=False, jumpable=False)
+        self.assertEqual(dodger.receive_attack(attack), HIT)
 
     def test_no_perfect_dodge_from_trap(self):
         grid = Grid(10, 10, 64)
@@ -111,18 +112,20 @@ class AxeTest(unittest.TestCase):
         self.assertLess(far, 1.0)
         self.assertLess(axe.blade_height, far_h)
 
-    def test_only_dodge_avoids(self):
+    def test_nothing_avoids_axe(self):
+        """2026-12-01 사용자 결정: 도끼도 회피·점프·패링으로 못 피함."""
         axe = AxeTrap(5, 5)
         attack = axe.attack()
-        self.assertTrue(attack.dodgeable and not attack.jumpable and not attack.parryable)
+        self.assertFalse(attack.dodgeable or attack.jumpable or attack.parryable)
         grid = Grid(10, 10, 64)
-        jumper = Player(grid, 5, 5)
+        dodger = Player(grid, 5, 5)
         inp = InputState()
-        inp.press(Action.JUMP)
-        for _ in range(int(0.3 / DT)):
-            jumper.update(DT, inp)
-            inp.begin_frame()
-        self.assertEqual(jumper.receive_attack(attack), HIT)
+        inp.press(Action.DODGE)
+        dodger.update(DT, inp)
+        self.assertTrue(dodger.is_invincible)
+        self.assertEqual(dodger.receive_attack(EnemyAttack(frozenset({(dodger.col, dodger.row)}), 20,
+                                                            **{k: getattr(attack, k) for k in ("parryable", "dodgeable",
+                                                                                              "jumpable")})), HIT)
 
     def test_hit_pushes_player_along_swing(self):
         lines = ["#######"] + ["#.....#"] * 3 + ["#..A..#"] + ["#.....#"] * 3 + ["#######"]

@@ -15,6 +15,9 @@ import math
 from game import config
 from game.combat.enemy_attack import EnemyAttack
 
+# 테슬라 코일을 뺀 함정은 패링·회피 무적·점프로 피하지 못함 (2026-12-01 사용자 결정): 걸어서 비키거나 타이밍을 봐서 지나가야 함
+UNAVOIDABLE = dict(parryable=False, dodgeable=False, jumpable=False, perfect_dodgeable=False)
+
 Tile = tuple[int, int]
 
 REST, WARN, UP, RETRACT = "rest", "warn", "up", "retract"
@@ -57,8 +60,7 @@ class SpikeTrap:
         """지금 위험하면 그 칸을 치는 공격 (아직 이번에 맞히지 않았을 때만)."""
         if not self.dangerous or self.has_hit:
             return None
-        return EnemyAttack(frozenset({self.tile}), config.TRAP_SPIKE["damage"], parryable=False, dodgeable=True,
-                           jumpable=True, perfect_dodgeable=False)
+        return EnemyAttack(frozenset({self.tile}), config.TRAP_SPIKE["damage"], **UNAVOIDABLE)
 
     @property
     def frame(self) -> int:
@@ -116,8 +118,8 @@ class AxeTrap:
         spec = config.TRAP_AXE
         d = self.moving_dir
         # 날이 지나는 세로줄 밖(옆)으로 튕겨 냄 — 날이 가는 쪽으로 밀면 그 앞에서 또 맞음. 오른쪽이 막히면 장면이 왼쪽으로
-        return EnemyAttack(frozenset({tile}), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
-                           direction=(0, d), knockback=spec["knock"], side_push=(1, 0), perfect_dodgeable=False)
+        return EnemyAttack(frozenset({tile}), spec["damage"], direction=(0, d), knockback=spec["knock"],
+                           side_push=(1, 0), **UNAVOIDABLE)
 
     def on_hit(self) -> None:
         self.hit_tile = self.blade_tile
@@ -249,8 +251,8 @@ class ArrowTrap:
 
     def attacks(self) -> list[tuple[Arrow, EnemyAttack]]:
         spec = config.TRAP_ARROW
-        return [(a, EnemyAttack(frozenset({a.tile}), spec["damage"], parryable=True, dodgeable=True, jumpable=False,
-                                direction=self.d, perfect_dodgeable=False)) for a in self.arrows]
+        return [(a, EnemyAttack(frozenset({a.tile}), spec["damage"], direction=self.d, **UNAVOIDABLE))
+                for a in self.arrows]
 
     def on_result(self, arrow: Arrow, result: str) -> None:
         """패링당하거나 맞히면 화살이 부서진다 (회피로 피하면 그대로 날아감)."""
@@ -283,8 +285,7 @@ class FlameVent:
     def attack(self) -> EnemyAttack | None:
         if self.cycle.phase[0] != ACTIVE or self.cycle.has_hit:
             return None
-        return EnemyAttack(frozenset(self.tiles), config.TRAP_FLAME["damage"], parryable=False, dodgeable=True,
-                           jumpable=False, direction=self.d, perfect_dodgeable=False)
+        return EnemyAttack(frozenset(self.tiles), config.TRAP_FLAME["damage"], direction=self.d, **UNAVOIDABLE)
 
 
 class TeslaPair:
@@ -498,6 +499,6 @@ class BoulderTrap:
         """아직 아무도 맞히지 않은 바위마다 공격."""
         spec = config.TRAP_BOULDER
         side = (abs(self.d[1]), abs(self.d[0]))
-        return [(rock, EnemyAttack(self.front(rock), spec["damage"], parryable=False, dodgeable=True, jumpable=False,
-                                   direction=self.d, knockback=spec["knock"], side_push=side, perfect_dodgeable=False))
+        return [(rock, EnemyAttack(self.front(rock), spec["damage"], direction=self.d, knockback=spec["knock"],
+                                   side_push=side, **UNAVOIDABLE))
                 for rock in self.rocks if not rock.has_hit]

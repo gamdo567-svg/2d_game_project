@@ -114,7 +114,8 @@ class ArrowTest(unittest.TestCase):
         trap.on_result(a, PARRIED)
         self.assertNotIn(a, trap.arrows)
 
-    def test_scene_parry(self):
+    def test_scene_parry_does_not_block(self):
+        """2026-12-01 사용자 결정: 화살도 패링으로 못 막음 (맞고 화살은 부서짐)."""
         lines = ["##########",
                  "L........#",
                  "#........#",
@@ -129,7 +130,7 @@ class ArrowTest(unittest.TestCase):
             step(scene, DT)
         step(scene, DT, [Action.PARRY])
         step(scene, 0.3)
-        self.assertEqual(scene.player.hp, hp)  # 패링해서 안 맞음
+        self.assertEqual(scene.player.hp, hp - config.TRAP_ARROW["damage"])  # 패링해도 맞음
         self.assertFalse(trap.arrows)
 
 

@@ -29,25 +29,25 @@ def draw_trap_floor(renderer, grid, scene) -> None:
     s = config.RENDER_SCALE
     for trap in scene.arrow_traps:
         if trap.warning:  # 앞길 옅은 빨강 (패링 가능)
-            _warn(renderer, grid, trap.path, "parryable", trap.warn_progress * 0.6, inset=12)
+            _warn(renderer, grid, trap.path, "trap", trap.warn_progress * 0.6, inset=12)
     for vent in scene.flame_vents:
         name, p = vent.phase
         if name == WARN2:
-            _warn(renderer, grid, vent.tiles, "unparryable", p)
+            _warn(renderer, grid, vent.tiles, "trap", p)
         elif name == ACTIVE:  # 뿜는 동안은 옅게 (불기둥이 보이게)
-            _warn(renderer, grid, vent.tiles, "unparryable", 0.15, inset=14)
+            _warn(renderer, grid, vent.tiles, "trap", 0.15, inset=14)
     for boulder in scene.boulder_traps:
         if boulder.state == RUMBLE:
-            _warn(renderer, grid, boulder.path_area(), "unparryable",
+            _warn(renderer, grid, boulder.path_area(), "trap",
                   1.0 - boulder.state_left / config.TRAP_BOULDER["rumble"])
         elif boulder.rocks:  # 길은 옅게, 바위마다 곧 지나갈 앞쪽 몇 줄만 진하게 (계속 굴러와 길 전체가 늘 진하면 시끄러움)
-            _warn(renderer, grid, boulder.path_area(), "unparryable", 0.15, inset=14)
+            _warn(renderer, grid, boulder.path_area(), "trap", 0.15, inset=14)
         area = boulder.path_area()
         for rock in boulder.rocks:
             k0 = math.floor(rock.pos) + 1
             ahead = {boulder._tile(lane, k) for lane in boulder.lanes()
                      for k in range(k0, k0 + config.TRAP_BOULDER_AHEAD + 1)} & area
-            _warn(renderer, grid, ahead, "unparryable", 1.0, inset=10)
+            _warn(renderer, grid, ahead, "trap", 1.0, inset=10)
         for rock in boulder.rocks:
             cx, cy = rock.center
             px, py = grid.origin_x + cx * grid.tile_size, grid.origin_y + cy * grid.tile_size

@@ -16,6 +16,13 @@
 
 ---
 
+## 2026-12-01 — 함정 피하는 법 바꿈 · 살 타격음 (Claude Code)
+- 브랜치 / 마지막 커밋: `claude/sfx` / 이 항목을 담은 커밋
+- 한 일: 테슬라를 뺀 함정은 패링·회피·점프로 못 피하게 (D-067, 예고 보라). 살 타격음을 금속 울림 없는 PixelLab 소리로 다시
+  (3타는 둔탁한 소리를 섞어 묵직하게, `assets/sounds/build_sword_sfx.py`).
+- 현재 상태: 전체 테스트 통과. 소리는 들어 보지 못함.
+- 남은 문제 / 다음 할 일: 함정을 못 피하게 되어 난이도가 올라감 — 함정 박자·피해량 조정이 필요할 수 있음.
+
 ## 2026-12-01 — 효과음 (Claude Code)
 - 브랜치 / 마지막 커밋: `claude/sfx` (`claude/stage-1` 위에서 시작) / 이 항목을 담은 커밋
 - 한 일: PixelLab 으로 효과음 55개 생성(`assets/sounds/sfx/`, 다듬기 `assets/sounds/process_sfx.py`), 소리 이벤트(`game/audio/sounds.py`)를
