@@ -68,10 +68,14 @@ class PostureGaugeTest(unittest.TestCase):
 
 class GolemAreaTest(unittest.TestCase):
     def _front(self, width, depth, player):
-        """몸 앞 범위만 (몸 칸은 늘 들어감, 2026-12-01 사용자: 자기가 선 칸까지 때리게)."""
+        """몸 앞 범위만. 몸 칸과 발 칸 줄(가로 width 칸)은 늘 들어간다
+        (2026-12-01 사용자: 범위 너비 그대로 자기가 선 줄까지)."""
         area = self.golem.front_area(width, depth, player)
+        fc, fr = self.golem.feet_tile
+        own = {t for t in area if (t[0] == fc if self.golem.facing[0] else t[1] == fr)}
         self.assertTrue(self.golem.tiles <= area)
-        return area - self.golem.tiles
+        self.assertEqual(len(own), width)  # 발 칸 줄도 가로 width 칸
+        return area - self.golem.tiles - own
 
     def setUp(self):
         self.golem = Golem(6, 4, open_room())

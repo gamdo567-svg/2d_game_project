@@ -463,9 +463,10 @@ class Spider:
             low, high, toward = self.col, self.col + self.width - 1, player_tile[0]
             edge = self.row + self.height - 1 if fy > 0 else self.row
         before, after = _spread(low, high, width, toward)
+        body_depth = self.width if fx != 0 else self.height
         tiles = set()
         for lane in range(low - before, high + 1 + after):
-            for k in range(1, depth + 1):
+            for k in range(1 - body_depth, depth + 1):  # 0 이하는 몸이 선 줄 (2026-12-01 사용자: 범위 너비 그대로 자기가 선 줄까지)
                 tile = (edge + fx * k, lane) if fx != 0 else (lane, edge + fy * k)
                 if self.is_wall(*tile):
                     break

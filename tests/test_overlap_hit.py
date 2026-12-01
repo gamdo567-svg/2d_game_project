@@ -61,6 +61,22 @@ class OverlapHitTest(unittest.TestCase):
         self.assertIn((8, 5), miner.line_area((1, 0), 2))
         self.assertIn((8, 5), miner.sweep_area((1, 0)))
 
+    def test_own_row_uses_attack_width(self):
+        """범위 너비 그대로 자기가 선 줄까지 (2026-12-01 사용자: 골렘은 가로 3 이니 자기 위치도 가로 3)."""
+        golem = Golem(6, 4, open_room())
+        golem.facing = (-1, 0)
+        self.assertTrue({(6, 3), (6, 4), (6, 5)} <= golem.front_area(3, 3, (5, 4)))
+        golem.facing = (0, -1)
+        self.assertTrue({(5, 4), (6, 4), (7, 4)} <= golem.front_area(3, 3, (6, 3)))
+        miner = Miner(8, 5, open_room())
+        self.assertTrue({(8, 4), (8, 5), (8, 6)} <= miner.sweep_area((1, 0)))
+        sentinel = Sentinel(8, 5, open_room())
+        sentinel.facing = (1, 0)
+        self.assertTrue({(8, 4), (8, 5), (8, 6)} <= sentinel.charge_area())
+        spider = Spider(8, 5, open_room())
+        spider.facing = (1, 0)
+        self.assertTrue(spider.tiles <= spider.claw_area((11, 6)))
+
 
 if __name__ == "__main__":
     unittest.main()

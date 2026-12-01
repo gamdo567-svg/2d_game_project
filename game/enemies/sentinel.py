@@ -495,9 +495,15 @@ class Sentinel:
         edge = self.front_edge(facing)
         return (edge + fx * k, lane) if fx != 0 else (lane, edge + fy * k)
 
+    def body_depth(self, facing: Tile | None = None) -> int:
+        """바라보는 쪽으로 몸이 몇 칸인지 (앞 가장자리 줄 k=0 부터 뒤로 k=1-깊이 까지가 몸이 선 줄)."""
+        fx, _ = facing or self.facing
+        return self.width if fx != 0 else self.height
+
     def thrust_area(self, lane: int) -> frozenset[Tile]:
-        """몸 앞 depth 칸 × 발 칸 줄. 몸 칸도 넣는다 (2026-12-01 사용자: 주인공이 몬스터와 겹칠 수 있어 몬스터가 자기가 선 칸까지 때리게)."""
+        """몸 앞 depth 칸 × 발 칸 줄 + 몸이 선 줄 (2026-12-01 사용자: 겹쳐 선 주인공도 맞게, 범위 너비 그대로 자기가 선 줄까지)."""
         tiles = set(self.tiles)
+        tiles |= {self._front_tile(lane, k) for k in range(1 - self.body_depth(), 1)}
         for k in range(1, config.SENTINEL_THRUST["depth"] + 1):
             tile = self._front_tile(lane, k)
             if self.is_wall(*tile):
@@ -546,10 +552,17 @@ class Sentinel:
         tiles = (self._front_tile(lane, k, facing) for lane in self.charge_lanes(facing))
         return frozenset(t for t in tiles if not self.is_wall(*t))
 
+    def charge_start_area(self, facing: Tile | None = None) -> frozenset[Tile]:
+        """출발 자리에서 몸이 선 줄들 (가로 width 칸, 벽 칸 제외) + 몸 칸 (2026-12-01 사용자: 범위 너비 그대로 자기가 선 줄까지)."""
+        facing = facing or self.facing
+        tiles = {self._front_tile(lane, k, facing) for lane in self.charge_lanes(facing)
+                 for k in range(1 - self.body_depth(facing), 1)}
+        return frozenset(t for t in tiles if not self.is_wall(*t)) | self.tiles
+
     def charge_area(self, facing: Tile | None = None) -> frozenset[Tile]:
         """예고 칸: 돌진 길 전체 (줄마다 벽을 만나면 그 너머는 뺌)."""
         facing = facing or self.facing
-        tiles = set()
+        tiles = set(self.charge_start_area(facing))
         for lane in self.charge_lanes(facing):
             for k in range(1, len(self.charge_path(facing)) + 1):
                 tile = self._front_tile(lane, k, facing)
@@ -604,6 +617,8 @@ class Sentinel:
             self._crash()
             return
         hit = self.charge_front(1) | body  # 들어설 앞 줄 가로 3칸 + 몸
+        if self.charge_left == spec["tiles"]:
+            hit |= self.charge_start_area(self.charge_dir)  # 첫 칸: 출발 자리에 겹쳐 선 주인공도 (가로 3칸)
         if player_tile in hit and not self.charge_hit:
             self.charge_hit = True
             self.attacks.append(EnemyAttack(hit, spec["damage"], direction=self.charge_dir, knockback=spec["knock"],

@@ -193,7 +193,7 @@ class MinerSweepTest(unittest.TestCase):
         mn = make()
         mn.facing = (0, -1)
         mn._start(SWEEP)
-        self.assertEqual(mn.target_tiles, frozenset({(8, 5), (7, 4), (8, 4), (9, 4)}))  # 몸 칸 + 앞 가로 3
+        self.assertEqual(mn.target_tiles, frozenset({(7, 5), (8, 5), (9, 5), (7, 4), (8, 4), (9, 4)}))  # 몸이 선 줄 + 앞, 가로 3
         attacks = run(mn, config.MINER_SWEEP["windup"] + 0.02, (9, 4))
         self.assertEqual(len(attacks), 1)
         self.assertEqual(mn.state, RECOVER)

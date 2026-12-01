@@ -540,7 +540,7 @@ class Golem:
         lanes = range(first - before, first + 1 + after)
         tiles = set()
         for lane in lanes:
-            for k in range(depth):  # 줄마다 벽을 만나면 그 너머는 맞지 않는다
+            for k in range(-1, depth):  # k=-1 은 발 칸 줄 (2026-12-01 사용자: 범위 너비 그대로 자기가 선 줄까지). 줄마다 벽을 만나면 그 너머는 맞지 않는다
                 if fx > 0:
                     tile = (foot_col + 1 + k, lane)
                 elif fx < 0:
