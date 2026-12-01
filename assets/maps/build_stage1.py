@@ -10,6 +10,7 @@
 check() 는 입구에서 출구로 이어지는지, 어떤 길로 가도 함정 구간을 최소 min_traps 번은 지나야 하는지 (0-1 BFS) 검사한다.
 몬스터가 있는 방은 몬스터를 다 잡아야 출구가 열린다 (game/scenes/stage.py).
 
+1-0 은 함정·몬스터 없는 시험장 (2026-12-01).
 좌표는 게임과 같이 (col, row), row 0 이 맨 아래. 출력: assets/maps/stage1_<n>.txt
 실행: python assets/maps/build_stage1.py   (그다음 assets/concepts/pixellab/labyrinth/build_map_bg.py stage1_1 … 로 바탕 그림)
 """
@@ -47,13 +48,29 @@ class Room:
         return '\n'.join(''.join(self.g[r]) for r in range(self.h - 1, -1, -1)) + '\n'
 
 
+def room0() -> Room:
+    """1-0 시험장 (20×12, 2026-12-01 사용자 요청: 더미 하나만 있고 테스트할 수 있는 장소). 함정·몬스터 없음.
+    아래에서 들어와 가운데 허수아비를 치고, 위 출구로 1-1 에 감 (몬스터가 없어 출구는 처음부터 열림)."""
+    m = Room(20, 12, min_traps=0)
+    m.carve(2, 1, 17, 9)               # 넓은 시험장
+    m.put(9, 1, 'P')
+    m.put(9, 6, 'D')                   # 허수아비 하나
+    m.put(4, 8, 'I')                   # 네 귀퉁이 기둥
+    m.put(15, 8, 'I')
+    m.put(4, 3, 'I')
+    m.put(15, 3, 'I')
+    m.carve(9, 10, 9, 10)
+    m.put(9, 11, '>')
+    return m
+
+
 def room1() -> Room:
     """1-1 입구 고리 복도 (28×20): 가운데 막힌 블록을 2칸 복도가 빙 두름. 위로 가는 길은 셋 —
     왼쪽 복도(가시 바닥) / 가운데 가시 방(엇갈려 솟는 가시) / 오른쪽 복도(옆 벽 화살 둘). 왼쪽 복도 옆 홈에 연습용 허수아비.
     위 복도에서 문 둘로 곡괭이꾼 방 → 출구."""
     m = Room(28, 20, min_traps=1)
     m.carve(10, 1, 17, 3)              # 들어온 홀
-    m.put(13, 1, 'P')
+    m.put(13, 0, '<')                  # 1-0 시험장에서 들어옴 (2026-12-01)
     m.carve(4, 4, 23, 5)               # 고리: 아래
     m.carve(4, 4, 5, 14)               # 고리: 왼쪽
     m.carve(22, 4, 23, 14)             # 고리: 오른쪽
@@ -197,7 +214,7 @@ def room5() -> Room:
     return m
 
 
-ROOMS = [room1, room2, room3, room4, room5]
+ROOMS = [room0, room1, room2, room3, room4, room5]  # stage1_0 … stage1_5
 
 
 def check(index: int, room: Room) -> list[str]:
@@ -250,7 +267,7 @@ def check(index: int, room: Room) -> list[str]:
 
 def main() -> None:
     ok = True
-    for i, make in enumerate(ROOMS, 1):
+    for i, make in enumerate(ROOMS):
         room = make()
         problems = check(i, room)
         print(f'stage1_{i}', f'{room.w}x{room.h}', 'OK' if not problems else problems)

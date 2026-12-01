@@ -1606,3 +1606,17 @@
 - 재생: `sound_player.play_bgm(path, volume)` 이 `pico2d.load_music` → `set_volume` → `repeat_play`. 방을 옮겨도 끊기지 않게 App 에서 한 번만 틂.
   볼륨 `BGM_VOLUME` 0.35 ([제안]).
 
+## D-070 HUD, 1-0 시험장, 맞을 때 소리 (2026-12-01)
+
+- 방패병 찌르기: D-068 에서 몸 칸 전체를 넣어 위·아래 두 칸이 됨 → `thrust_area` 는 발 칸 줄에서 몸이 선 칸(k=1-몸 깊이..0)만.
+- HUD: PixelLab `create_ui_asset`(528×224, 쇠·청동 리벳 틀: 둥근 초상 자리 + 가로 칸 둘)을 `assets/concepts/pixellab/hud/build_hud.py` 가
+  조각으로 잘라 0.6 배(LANCZOS)로 줄여 `assets/images/hud/` 에 둠. 게임 픽셀(2 배) 크기로 3 분의 1 로 줄이면 리벳·테가 뭉개져서 HUD 는 화면 픽셀로 그림.
+  초상 자리에 주인공 정면 서기 첫 장의 머리·어깨를 2 배로 키워 둥글게 오려 구워 넣음. 안쪽 칸 위치는 `hud.json`.
+  `FieldScene._draw_hud` 가 틀을 그리고 안쪽에 막대를 채움 (그늘·바탕·윗줄 빛 세 단). 잃은 체력 잔상은 `hp_lag` (맞으면 `HUD_HP_LAG_HOLD` 머물렀다
+  `HUD_HP_LAG_SPEED` 로 줄어듦). 틀 그림이 없으면 예전 단색 막대.
+- 1-0 시험장: `build_stage1.py` 에 `room0` (허수아비 하나, 함정·몬스터 없음), 1-1 의 시작 칸 P 를 아래 문 `<` 으로. `STAGE1_MAPS` 0~5.
+  허수아비는 몬스터가 아니라 출구가 잠기지 않음.
+- 허수아비 체력 `DUMMY_MAX_HP` 60 → 180.
+- 맞을 때 소리: 예전 소리는 높고 밝은 신음 (초당 영점 교차 약 1000 번, 0.38초 내내 큼). PixelLab 후보 셋 중 타격음이 앞서는 b (낮음, 약 30 번)를
+  0.3초로 (`assets/sounds/build_hurt_sfx.py`).
+

@@ -65,6 +65,19 @@ def monster_kind(monster) -> str:
     return getattr(monster, "kind", type(monster).__name__.lower())
 
 
+
+_HUD_META: dict | None = None
+
+
+def _hud_meta() -> dict:
+    """HUD 조각 크기·안쪽 칸 (assets/images/hud/hud.json). 없으면 빈 dict (예전 막대로 그림)."""
+    global _HUD_META
+    if _HUD_META is None:
+        import json
+        path = config.HUD_DIR / "hud.json"
+        _HUD_META = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return _HUD_META
+
 class FieldScene:
     def __init__(self, grid: Grid | None = None, tile_map: TileMap | None = None, map_path=None,
                  respawn: bool = True, lock_exit: bool = False) -> None:
@@ -78,6 +91,8 @@ class FieldScene:
         self.map_walltop = config.map_walltop_path(map_path) if tile_map is None else None
         self.torches = load_torches(config.map_torches_path(map_path)) if tile_map is None else None
         self.time = 0.0  # 장면이 흐른 시간 (횃불 불꽃·빛 깜빡임)
+        self.hp_lag: float | None = None  # HUD: 방금 잃은 체력 잔상 (맞은 뒤 잠깐 머물다 줄어듦)
+        self.hp_lag_hold = 0.0
         self.tile_map = tile_map or TileMap.load(map_path)
         if grid is None:
             grid = Grid(self.tile_map.cols, self.tile_map.rows, config.RENDER_TILE_SIZE)
@@ -189,6 +204,7 @@ class FieldScene:
 
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
+        self._update_hp_lag(dt)
         state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
         enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
@@ -283,6 +299,7 @@ class FieldScene:
         self._follow_player()
         if self.player.hp < hp0:
             self.sounds.emit("player_hurt")
+            self.note_player_hurt()  # HUD 잔상이 잠깐 머묾
         if locked0 and not self.exit_locked:
             self.sounds.emit("door_open")  # 몬스터를 다 잡아 출구 쇠창살이 열림
         self.door_request = None  # 문 칸에 다 들어섰으면 스테이지에 알림
@@ -724,18 +741,74 @@ class FieldScene:
         draw = tiles * grid.tile_size if tiles else size * config.RENDER_SCALE
         renderer.draw_sheet_frame(str(spec["path"]), effect.frame_index, spec["columns"], size, size, x, y, draw, draw)
 
+    def _update_hp_lag(self, dt: float) -> None:
+        """HUD 잔상: 체력이 줄면 잃은 만큼이 밝게 남았다가 HUD_HP_LAG_HOLD 뒤 줄어들어 따라옴. 회복하면 바로 맞춤."""
+        hp = self.player.hp
+        if self.hp_lag is None or hp >= self.hp_lag:
+            self.hp_lag = float(hp)
+            return
+        if self.hp_lag_hold > 0.0:
+            self.hp_lag_hold -= dt
+            return
+        self.hp_lag = max(float(hp), self.hp_lag - config.HUD_HP_LAG_SPEED * self.player.max_hp * dt)
+
+    def note_player_hurt(self) -> None:
+        self.hp_lag_hold = config.HUD_HP_LAG_HOLD
+
+    def _hud_piece(self, renderer, name: str, pos: tuple[int, int]) -> tuple[float, float, float, float] | None:
+        """HUD 조각 하나를 화면 왼쪽 위 기준 pos 에 그리고, 안쪽 칸(채울 자리)을 화면 좌표 (왼, 아래, 오른, 위)로 돌려준다."""
+        meta = _hud_meta().get(name)
+        if meta is None:
+            return None
+        w, h = meta["size"]
+        left, top = pos[0], config.SCREEN_HEIGHT - pos[1]
+        renderer.draw_image_centered(str(config.HUD_DIR / f"{name}.png"), left + w / 2, top - h / 2,
+                                     scale=1 / config.RENDER_SCALE)
+        l, t, r, b = meta["inner"]
+        return left + l, top - b - 1, left + r + 1, top - t
+
+    @staticmethod
+    def _fill_bar(renderer, inner, ratio: float, colors) -> None:
+        """막대 채우기: 그늘(아래 1/3) / 바탕 / 윗줄 빛 (픽셀풍으로 단을 끊음)."""
+        x0, y0, x1, y1 = inner
+        x = x0 + (x1 - x0) * max(0.0, min(1.0, ratio))
+        if x <= x0:
+            return
+        shade, base, *light = colors
+        renderer.fill_rect(x0, y0, x, y1, base)
+        renderer.fill_rect(x0, y0, x, y0 + max(1, (y1 - y0) // 3), shade)
+        if light:
+            renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
+
     def _draw_hud(self, renderer) -> None:
+        """왼쪽 위 HUD: 쇠·청동 틀(PixelLab) — 둥근 초상, 체력 막대(맞으면 잃은 만큼 밝은 잔상), 그 아래 패링 게이지.
+        틀 그림이 없으면 예전 단색 막대 (2026-12-01 사용자: HP 바 UI 를 게임 스타일에 맞게)."""
         top = config.SCREEN_HEIGHT  # 화면에 고정 (카메라와 무관)
         player = self.player
-        # 조작 안내·칸/상태 글자는 지저분해 보여 지움 (2026-11-17 사용자 요청). 체력·패링 게이지만 왼쪽 위에.
-        renderer.draw_text(16, top - 24, "HP", config.COLOR_TEXT_DIM)
-        renderer.fill_rect(48, top - 32, 248, top - 18, config.COLOR_BAR_BACK)
-        renderer.fill_rect(48, top - 32, 48 + 200 * player.hp / player.max_hp, top - 18, config.COLOR_PLAYER_HP)
-        renderer.fill_rect(48, top - 40, 248, top - 34, config.COLOR_BAR_BACK)
-        renderer.fill_rect(48, top - 40, 48 + 200 * player.posture.value, top - 34, config.COLOR_POSTURE)
+        ratio = player.hp / player.max_hp
+        self._hud_piece(renderer, "portrait", config.HUD_PORTRAIT_POS)
+        hp_inner = self._hud_piece(renderer, "hp", config.HUD_HP_POS)
+        gauge_inner = self._hud_piece(renderer, "gauge", config.HUD_GAUGE_POS)
+        if hp_inner is None or gauge_inner is None:  # 틀이 없으면 예전 막대
+            renderer.draw_text(16, top - 24, "HP", config.COLOR_TEXT_DIM)
+            renderer.fill_rect(48, top - 32, 248, top - 18, config.COLOR_BAR_BACK)
+            renderer.fill_rect(48, top - 32, 48 + 200 * ratio, top - 18, config.COLOR_PLAYER_HP)
+            renderer.fill_rect(48, top - 40, 248, top - 34, config.COLOR_BAR_BACK)
+            renderer.fill_rect(48, top - 40, 48 + 200 * player.posture.value, top - 34, config.COLOR_POSTURE)
+            text_y = top - 58
+        else:
+            lag = (self.hp_lag if self.hp_lag is not None else player.hp) / player.max_hp
+            if lag > ratio:
+                self._fill_bar(renderer, hp_inner, lag, (config.COLOR_HUD_HP_LAG, config.COLOR_HUD_HP_LAG))
+            low = ratio < 0.3 and int(self.time * 4) % 2 == 0
+            self._fill_bar(renderer, hp_inner, ratio, config.COLOR_HUD_HP_LOW if low else config.COLOR_HUD_HP)
+            self._fill_bar(renderer, gauge_inner, player.posture.value, config.COLOR_HUD_GAUGE)
+            hp_right = config.HUD_HP_POS[0] + _hud_meta()["hp"]["size"][0]  # 막대 오른쪽에 체력 숫자
+            renderer.draw_text(hp_right + 4, top - config.HUD_HP_POS[1] - 15, f"{player.hp}", config.COLOR_TEXT_DIM)
+            text_y = top - config.HUD_GAUGE_POS[1] - 34
         # 검 속성 (2026-11-20): 1·2·3 으로 고른 속성, 검에 입혀져 있으면 표시
         enchant = player.enchant
         label = f"속성 {config.SWORD_ELEMENT_NAMES[enchant.selected]}"
         if enchant.active is not None:
             label += f" · 검: {config.SWORD_ELEMENT_NAMES[enchant.active]}"
-        renderer.draw_text(16, top - 58, label, config.SWORD_ELEMENT_COLORS[enchant.selected])
+        renderer.draw_text(config.HUD_HP_POS[0] + 6, text_y, label, config.SWORD_ELEMENT_COLORS[enchant.selected])

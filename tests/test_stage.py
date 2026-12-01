@@ -135,8 +135,8 @@ class NoRespawnTest(unittest.TestCase):
 
 
 class Stage1MapsTest(unittest.TestCase):
-    def test_five_rooms_load_and_connect(self):
-        self.assertEqual(len(config.STAGE1_MAPS), 5)
+    def test_six_rooms_load_and_connect(self):
+        self.assertEqual(len(config.STAGE1_MAPS), 6)  # 1-0 시험장 + 1-1 ~ 1-5
         for i, path in enumerate(config.STAGE1_MAPS):
             tm = TileMap.load(path)
             self.assertGreaterEqual(tm.cols, 16)
@@ -153,17 +153,25 @@ class Stage1MapsTest(unittest.TestCase):
                         queue.append(n)
             self.assertIn(tm.next_doors[0], seen, path)
             room = FieldScene(map_path=path, respawn=False)
-            self.assertTrue(room.monsters or i == 1, path)  # 1-2 는 함정 회랑
+            self.assertTrue(room.monsters or i in (0, 2), path)  # 1-0 은 시험장, 1-2 는 함정 회랑
 
     def test_traps_cannot_be_bypassed(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("build_stage1", config.MAP_DIR / "build_stage1.py")
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
-        for i, make in enumerate(builder.ROOMS, 1):
+        for i, make in enumerate(builder.ROOMS):
             room = make()
             self.assertEqual(builder.check(i, room), [], f"stage1_{i}")
-            self.assertEqual(room.text(), config.STAGE1_MAPS[i - 1].read_text(encoding="utf-8"), "맵 파일이 생성기와 다름")
+            self.assertEqual(room.text(), config.STAGE1_MAPS[i].read_text(encoding="utf-8"), "맵 파일이 생성기와 다름")
+
+    def test_test_room_has_one_dummy_only(self):
+        """1-0 시험장 (2026-12-01 사용자): 허수아비 하나, 몬스터·함정 없음, 출구는 처음부터 열림."""
+        room = FieldScene(map_path=config.STAGE1_MAPS[0], respawn=False, lock_exit=True)
+        self.assertEqual(len(room.dummies), 1)
+        self.assertEqual(room.monsters, [])
+        self.assertFalse(room.spikes or room.axes or room.arrow_traps or room.flame_vents)
+        self.assertFalse(room.exit_locked)
 
 
 if __name__ == "__main__":

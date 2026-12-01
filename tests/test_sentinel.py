@@ -153,8 +153,7 @@ class ThrustTest(unittest.TestCase):
         sn.slam_cooldown = 99.0
         attacks = run(sn, 1.0, (10, 5), until=lambda s: s.attacks)
         self.assertEqual(sn.pattern, THRUST)
-        self.assertEqual(attacks[0].tiles - sn.tiles, frozenset({(9, 5), (10, 5), (11, 5)}))
-        self.assertTrue(sn.tiles <= attacks[0].tiles)  # 몸 칸도 (2026-12-01)  # 발 칸 줄 앞 3칸
+        self.assertEqual(attacks[0].tiles, frozenset({(8, 5), (9, 5), (10, 5), (11, 5)}))  # 1 × n: 발 칸 + 앞 3칸 (2026-12-01)  # 발 칸 줄 앞 3칸
         self.assertTrue(attacks[0].parryable)
 
     def test_thrust_area_same_when_player_moves_up(self):
@@ -162,12 +161,12 @@ class ThrustTest(unittest.TestCase):
         sn = make(8, 5, facing=(1, 0))
         self.assertFalse(sn.reaches_thrust((9, 6)))
         sn._start_thrust((9, 6))
-        self.assertEqual(sn.target_tiles - sn.tiles, frozenset({(9, 5), (10, 5), (11, 5)}))
+        self.assertEqual(sn.target_tiles, frozenset({(8, 5), (9, 5), (10, 5), (11, 5)}))
         for facing, tiles in (((0, 1), {(8, 7), (8, 8), (8, 9)}), ((0, -1), {(8, 4), (8, 3), (8, 2)}),
                               ((-1, 0), {(7, 5), (6, 5), (5, 5)})):
             sn.facing = facing
             sn._start_thrust((0, 0))
-            self.assertEqual(sn.target_tiles, frozenset(tiles) | sn.tiles, facing)
+            self.assertEqual(sn.target_tiles, frozenset(tiles) | ({(8, 5), (8, 6)} if facing[0] == 0 else {(8, 5)}), facing)
 
     def test_parried_fills_posture_no_stagger(self):
         grid = Grid(20, 14, 64)

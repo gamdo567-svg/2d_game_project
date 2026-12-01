@@ -1,0 +1,17 @@
+{
+ "frame_width": 9,
+ "frame_height": 28,
+ "frames": 8,
+ "torches": [
+  {
+   "x": 175.5,
+   "bottom": 60,
+   "flame_y": 37.6
+  },
+  {
+   "x": 431.5,
+   "bottom": 60,
+   "flame_y": 37.6
+  }
+ ]
+}

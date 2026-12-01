@@ -501,9 +501,9 @@ class Sentinel:
         return self.width if fx != 0 else self.height
 
     def thrust_area(self, lane: int) -> frozenset[Tile]:
-        """몸 앞 depth 칸 × 발 칸 줄 + 몸이 선 줄 (2026-12-01 사용자: 겹쳐 선 주인공도 맞게, 범위 너비 그대로 자기가 선 줄까지)."""
-        tiles = set(self.tiles)
-        tiles |= {self._front_tile(lane, k) for k in range(1 - self.body_depth(), 1)}
+        """몸 앞 depth 칸 × 발 칸 줄 + 그 줄에서 몸이 선 칸 (2026-12-01 사용자: 겹쳐 선 주인공도 맞게 →
+        창은 1 × n 이라 몸 두 칸이 아니라 발 칸 줄 위의 몸 칸만. 옆을 볼 때 1칸, 위아래를 볼 때 몸 두 칸이 그 줄 위)."""
+        tiles = {self._front_tile(lane, k) for k in range(1 - self.body_depth(), 1)}
         for k in range(1, config.SENTINEL_THRUST["depth"] + 1):
             tile = self._front_tile(lane, k)
             if self.is_wall(*tile):

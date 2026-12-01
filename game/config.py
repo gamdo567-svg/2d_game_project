@@ -51,8 +51,8 @@ SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_
 BGM_PATH = PROJECT_ROOT / "assets" / "sounds" / "bgm" / "labyrinth.wav"
 BGM_VOLUME = 0.35  # [임시값] 0~1. 효과음 밑에 깔리게
 # 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
-STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(1, 6)]
-STAGE1_NAMES = ["1-1", "1-2", "1-3", "1-4", "1-5"]
+STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(0, 6)]  # 1-0 은 허수아비 하나뿐인 시험장 (2026-12-01)
+STAGE1_NAMES = ["1-0", "1-1", "1-2", "1-3", "1-4", "1-5"]
 STAGE_FADE_TIME = 0.35  # 초. 문에 들어서면 이만큼 어두워졌다가 다음 방에서 이만큼 밝아짐
 STAGE_BANNER_TIME = 2.0  # 초. 방에 들어서면 위에 방 이름이 뜨는 시간
 STAGE_CLEAR_TIME = 6.0  # 초. STAGE CLEAR 를 보여 주는 시간
@@ -509,7 +509,7 @@ PLAYER_WEAPON_VIEW_ART_SHAPE = {"front_3_f5": (48, 33, -90, 3, 28, 6.5, 1.0), "f
 
 # ----- 연습용 허수아비 (공격 판정 확인용) -----
 # [임시값] 2026-11-17. 맞으면 깜빡임·흔들림·피해 숫자, 체력이 다하면 쓰러졌다가 다시 선다.
-DUMMY_MAX_HP = 60
+DUMMY_MAX_HP = 180  # 2026-12-01 사용자: 너무 낮음 → 3배 (60 → 180)
 DUMMY_FLASH_TIME = 0.12  # 초. 하얗게 깜빡이는 시간
 # 밀짚 더미 그림·흔들림 (2026-11-20 사용자 요청: PixelLab 그림, 자연스럽게 흔들리고 부서지게). 그림은
 # assets/concepts/pixellab/dummy/build_dummy.py 가 내보낸다. 맞으면 기둥 밑을 축으로 감쇠 용수철처럼 흔들리고 세로로 살짝 눌린다.
@@ -779,6 +779,18 @@ COLOR_WARN = {
 }
 COLOR_POSTURE = (230, 200, 90)
 COLOR_PLAYER_HP = (90, 200, 110)
+# HUD (2026-12-01 사용자: HP 바 UI 를 게임 스타일에 맞게) — PixelLab 쇠·청동 틀 (assets/concepts/pixellab/hud/build_hud.py)
+HUD_DIR = PROJECT_ROOT / "assets" / "images" / "hud"
+HUD_PORTRAIT_POS = (8, 6)  # 화면 왼쪽 위에서 (오른쪽, 아래로) 픽셀
+HUD_HP_POS = (86, 22)
+HUD_GAUGE_POS = (86, 52)
+# 체력 막대 색: 그늘 / 바탕 / 윗줄 빛 (피처럼 짙은 빨강), 방금 잃은 체력(잔상) 색
+COLOR_HUD_HP = ((104, 20, 26), (170, 36, 38), (232, 98, 82))
+COLOR_HUD_HP_LOW = ((110, 18, 18), (205, 40, 30), (255, 140, 100))  # 30% 아래면 밝게 깜빡임
+COLOR_HUD_HP_LAG = (236, 206, 160)
+COLOR_HUD_GAUGE = ((150, 110, 40), (230, 190, 80))
+HUD_HP_LAG_HOLD = 0.45  # [임시값] 초. 맞은 뒤 잔상이 머무는 시간
+HUD_HP_LAG_SPEED = 0.8  # [임시값] 최대 체력의 몇 배 / 초 로 잔상이 줄어듦
 COLOR_BAR_BACK = (30, 26, 38)
 COLOR_TEXT = (232, 232, 240)
 COLOR_TEXT_DIM = (150, 146, 170)
