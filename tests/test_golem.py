@@ -67,6 +67,12 @@ class PostureGaugeTest(unittest.TestCase):
 
 
 class GolemAreaTest(unittest.TestCase):
+    def _front(self, width, depth, player):
+        """몸 앞 범위만 (몸 칸은 늘 들어감, 2026-12-01 사용자: 자기가 선 칸까지 때리게)."""
+        area = self.golem.front_area(width, depth, player)
+        self.assertTrue(self.golem.tiles <= area)
+        return area - self.golem.tiles
+
     def setUp(self):
         self.golem = Golem(6, 4, open_room())
 
@@ -82,16 +88,16 @@ class GolemAreaTest(unittest.TestCase):
         self.assertEqual(self.golem.feet_tile, (6, 4))
         # 가로 3 은 발 칸을 가운데로 대칭 (주인공 위치와 상관없음)
         for player in ((5, 3), (5, 5), (5, 8)):
-            self.assertEqual(self.golem.front_area(3, 3, player), {(c, r) for c in (3, 4, 5) for r in (3, 4, 5)})
+            self.assertEqual(self._front(3, 3, player), {(c, r) for c in (3, 4, 5) for r in (3, 4, 5)})
         self.golem.facing = (0, 1)
-        area = self.golem.front_area(3, 5, (8, 8))
-        self.assertEqual(area, {(c, r) for c in (5, 6, 7) for r in range(5, 9)})  # 위쪽 벽(9)에서 멈춤
+        area = self._front(3, 5, (8, 8))
+        self.assertEqual(area, {(c, r) for c in (5, 6, 7) for r in range(5, 9)} - self.golem.tiles)  # 위쪽 벽(9)에서 멈춤
         self.golem.facing = (0, -1)
-        self.assertEqual(self.golem.front_area(3, 3, (6, 1)), {(c, r) for c in (5, 6, 7) for r in (1, 2, 3)})
+        self.assertEqual(self._front(3, 3, (6, 1)), {(c, r) for c in (5, 6, 7) for r in (1, 2, 3)})
         # 가로 4: 남는 한 줄은 아래, 주인공이 발 칸보다 위에 있을 때만 위
         self.golem.facing = (-1, 0)
-        self.assertEqual(self.golem.front_area(4, 5, (2, 3)), {(c, r) for c in range(1, 6) for r in range(2, 6)})
-        self.assertEqual(self.golem.front_area(4, 5, (2, 8)), {(c, r) for c in range(1, 6) for r in range(3, 7)})
+        self.assertEqual(self._front(4, 5, (2, 3)), {(c, r) for c in range(1, 6) for r in range(2, 6)})
+        self.assertEqual(self._front(4, 5, (2, 8)), {(c, r) for c in range(1, 6) for r in range(3, 7)})
 
     def test_stomp_area_seven_by_seven(self):
         # 7×7: 발 칸 (6, 4) 둘레로 3칸씩, 주인공 위치와 상관없이 대칭 (2026-11-17 사용자 요청)

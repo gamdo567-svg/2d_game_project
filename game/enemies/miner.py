@@ -356,10 +356,11 @@ class Miner:
 
     # ----- 범위 -----
     def line_area(self, facing: Tile, depth: int, origin: Tile | None = None) -> frozenset[Tile]:
-        """몸 앞 depth 칸 × 1줄 (벽을 만나면 그 너머는 뺌)."""
+        """몸 앞 depth 칸 × 1줄 (벽을 만나면 그 너머는 뺌). 몸 칸(origin)도 넣는다
+        (2026-12-01 사용자: 주인공이 몬스터와 겹칠 수 있어 몬스터가 자기가 선 칸까지 때리게)."""
         fx, fy = facing
         c, r = origin or (self.col, self.row)
-        tiles = []
+        tiles = [(c, r)]
         for k in range(1, depth + 1):
             tile = (c + fx * k, r + fy * k)
             if self.is_wall(*tile):
@@ -368,13 +369,13 @@ class Miner:
         return frozenset(tiles)
 
     def sweep_area(self, facing: Tile) -> frozenset[Tile]:
-        """몸 앞 1칸 × 가로 width 칸 (벽 칸 제외)."""
+        """몸 앞 1칸 × 가로 width 칸 (벽 칸 제외) + 몸 칸 (2026-12-01 사용자: 자기가 선 칸까지 때리게)."""
         fx, fy = facing
         half = config.MINER_SWEEP["width"] // 2
         front = (self.col + fx, self.row + fy)
         side = (1, 0) if fx == 0 else (0, 1)  # 바라보는 쪽의 옆 방향
         tiles = [(front[0] + side[0] * k, front[1] + side[1] * k) for k in range(-half, half + 1)]
-        return frozenset(t for t in tiles if not self.is_wall(*t))
+        return frozenset(t for t in tiles if not self.is_wall(*t)) | {(self.col, self.row)}
 
     # ----- 고르기 -----
     def _decide(self, player_tile: Tile, can_place) -> None:

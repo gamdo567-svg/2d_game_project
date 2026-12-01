@@ -70,7 +70,8 @@ class StompFrameTest(unittest.TestCase):
         self.assertEqual((config.GOLEM_KICK["width"], config.GOLEM_KICK["depth"]), (3, 4))
         g = Golem(6, 4, open_room())
         g._windup(KICK, (2, 4))  # 왼쪽을 봄
-        self.assertEqual(len(g.target_tiles), 3 * 4)
+        self.assertEqual(len(g.target_tiles - g.tiles), 3 * 4)
+        self.assertTrue(g.tiles <= g.target_tiles)  # 몸 칸도 맞음 (2026-12-01)
 
     def test_slam_lifts_then_impact_then_rises(self):
         g = Golem(6, 4, open_room())

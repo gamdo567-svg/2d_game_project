@@ -529,7 +529,7 @@ class Golem:
     def front_area(self, width: int, depth: int, player_tile: Tile) -> frozenset[Tile]:
         """발 칸(feet_tile) 바로 앞부터 바라보는 쪽으로 (가로 width × 앞으로 depth) 칸. 가로는 발 칸을 가운데로
         양옆에 똑같이 늘리고, 짝수라 남는 한 줄은 아래(왼쪽)에, 주인공이 위(오른쪽)에 있으면 그쪽에 붙인다 (_spread).
-        측면 그림이 몸 3칸보다 좁아 범위가 몸 칸과 겹칠 수 있다 (사용자 결정)."""
+        측면 그림이 몸 3칸보다 좁아 범위가 몸 칸과 겹칠 수 있다 (사용자 결정). 몸 칸도 넣는다 (2026-12-01 사용자: 주인공이 몬스터와 겹칠 수 있어 몬스터가 자기가 선 칸까지 때리게)."""
         fx, fy = self.facing
         foot_col, foot_row = self.feet_tile
         if fx != 0:
@@ -552,7 +552,7 @@ class Golem:
                 if self.is_wall(*tile):
                     break
                 tiles.add(tile)
-        return frozenset(tiles)
+        return frozenset(tiles) | self.tiles
 
     def stomp_area(self, player_tile: Tile) -> frozenset[Tile]:
         """발 칸(feet_tile)을 가운데에 둔 정사각형 (GOLEM_STOMP size × size). 남는 한 줄은 아래(왼쪽),

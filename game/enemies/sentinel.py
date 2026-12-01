@@ -496,7 +496,8 @@ class Sentinel:
         return (edge + fx * k, lane) if fx != 0 else (lane, edge + fy * k)
 
     def thrust_area(self, lane: int) -> frozenset[Tile]:
-        tiles = set()
+        """몸 앞 depth 칸 × 발 칸 줄. 몸 칸도 넣는다 (2026-12-01 사용자: 주인공이 몬스터와 겹칠 수 있어 몬스터가 자기가 선 칸까지 때리게)."""
+        tiles = set(self.tiles)
         for k in range(1, config.SENTINEL_THRUST["depth"] + 1):
             tile = self._front_tile(lane, k)
             if self.is_wall(*tile):

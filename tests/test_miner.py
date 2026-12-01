@@ -83,7 +83,7 @@ class MinerSlamTest(unittest.TestCase):
         mn, attacks = self._slam((8, 4))
         self.assertEqual(len(attacks), 1)
         self.assertFalse(attacks[0].parryable)
-        self.assertEqual(attacks[0].tiles, frozenset({(8, 4), (8, 3)}))
+        self.assertEqual(attacks[0].tiles, frozenset({(8, 5), (8, 4), (8, 3)}))  # 몸 칸 + 앞 2칸
         self.assertEqual(mn.state, STUCK)
         mn2, attacks2 = self._slam((8, 4), move_to=(12, 9))  # 빗나감
         self.assertEqual(len(attacks2), 1)
@@ -102,7 +102,7 @@ class MinerSlamTest(unittest.TestCase):
     def test_slam_stops_at_wall(self):
         wall = lambda c, r: (c, r) == (8, 3) or open_room()(c, r)
         mn = make(is_wall=wall)
-        self.assertEqual(mn.line_area((0, -1), 2), frozenset({(8, 4)}))
+        self.assertEqual(mn.line_area((0, -1), 2), frozenset({(8, 5), (8, 4)}))  # 몸 칸 + 벽 앞
 
 
 class MinerStuckTest(unittest.TestCase):
@@ -193,7 +193,7 @@ class MinerSweepTest(unittest.TestCase):
         mn = make()
         mn.facing = (0, -1)
         mn._start(SWEEP)
-        self.assertEqual(mn.target_tiles, frozenset({(7, 4), (8, 4), (9, 4)}))
+        self.assertEqual(mn.target_tiles, frozenset({(8, 5), (7, 4), (8, 4), (9, 4)}))  # 몸 칸 + 앞 가로 3
         attacks = run(mn, config.MINER_SWEEP["windup"] + 0.02, (9, 4))
         self.assertEqual(len(attacks), 1)
         self.assertEqual(mn.state, RECOVER)

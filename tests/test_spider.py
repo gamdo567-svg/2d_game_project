@@ -55,10 +55,12 @@ class ClawTest(unittest.TestCase):
         sp = make()
         sp.facing = (0, 1)  # 위를 봄, 몸 (8~10, 5~7)
         area = sp.claw_area((9, 8))
+        self.assertTrue(sp.tiles <= area)  # 몸 칸도 (2026-12-01)
+        area -= sp.tiles
         self.assertEqual({c for c, _ in area}, {8, 9, 10})
         self.assertEqual({r for _, r in area}, {8, 9})
         sp.facing = (1, 0)  # 오른쪽
-        area = sp.claw_area((11, 6))
+        area = sp.claw_area((11, 6)) - sp.tiles
         self.assertEqual({c for c, _ in area}, {11, 12})
         self.assertEqual({r for _, r in area}, {5, 6, 7})
 

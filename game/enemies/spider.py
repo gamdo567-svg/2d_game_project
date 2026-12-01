@@ -453,7 +453,8 @@ class Spider:
     # ----- 앞발 2연타 -----
     def front_area(self, width: int, depth: int, player_tile: Tile) -> frozenset[Tile]:
         """몸 앞 가장자리 바로 앞부터 바라보는 쪽으로 (가로 width × 앞으로 depth). 가로는 몸 너비를 가운데로 늘리고
-        짝수 차이로 남는 줄은 골렘과 같은 규칙(_spread). 줄마다 벽을 만나면 그 너머는 맞지 않는다."""
+        짝수 차이로 남는 줄은 골렘과 같은 규칙(_spread). 줄마다 벽을 만나면 그 너머는 맞지 않는다.
+        몸 칸도 넣는다 (2026-12-01 사용자: 주인공이 몬스터와 겹칠 수 있어 몬스터가 자기가 선 칸까지 때리게)."""
         fx, fy = self.facing
         if fx != 0:
             low, high, toward = self.row, self.row + self.height - 1, player_tile[1]
@@ -469,7 +470,7 @@ class Spider:
                 if self.is_wall(*tile):
                     break
                 tiles.add(tile)
-        return frozenset(tiles)
+        return frozenset(tiles) | self.tiles
 
     def claw_area(self, player_tile: Tile) -> frozenset[Tile]:
         spec = config.SPIDER_CLAW
