@@ -1620,3 +1620,9 @@
 - 맞을 때 소리: 예전 소리는 높고 밝은 신음 (초당 영점 교차 약 1000 번, 0.38초 내내 큼). PixelLab 후보 셋 중 타격음이 앞서는 b (낮음, 약 30 번)를
   0.3초로 (`assets/sounds/build_hurt_sfx.py`).
 
+- (같은 날 사용자 요청) HUD 의 고른 검 속성 글자를 지우고, 체력 숫자 'hp / max' 를 막대 안 가운데에 작은 글꼴(11)·그림자로.
+  `Renderer.draw_text(size=)` 는 크기별 글꼴을 처음 쓸 때 불러 둠, `draw_text_centered` 는 Consolas 계열 폭(크기 × 0.55)으로 어림해 가운데.
+- 방 이름 판: PixelLab `create_ui_asset` 이 판 여러 개를 한 장에 그려 와 청동 뾰족 끝이 달린 큰 판만 잘라 0.8 배 (`build_hud.py`,
+  원본 `assets/concepts/pixellab/stage_banner/banner_sheet.png`). `Stage._draw_banner` 가 위에서 내려와(0.3초) 머물다 올라감.
+- 배경음을 방마다: 장면의 `bgm_path`(Stage 는 `STAGE1_SILENT_ROOMS` 방이면 None) 를 App 이 매 프레임 `BgmPlayer.set` 에 넘기고,
+  바뀌면 `Mix_FadeOutMusic` / `Mix_FadeInMusic` 으로 0.8초에 걸쳐 끄고 켬. `play_bgm` 은 `BgmPlayer` 로 바뀜.

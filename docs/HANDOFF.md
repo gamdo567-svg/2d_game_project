@@ -25,6 +25,7 @@
 - 이어서 곡괭이꾼 찍기·박힘·휘두르기 소리를 묵직하게 (`assets/sounds/build_miner_sfx.py`).
 - 이어서 몬스터 근접 공격 범위에 몸 칸을 넣음 (겹쳐 선 주인공도 맞음, D-068 추가 내용, `tests/test_overlap_hit.py`).
   사용자 지적으로 서 있는 칸만이 아니라 선 줄도 범위 너비 그대로 (골렘 가로 3 등).
+- 이어서 HUD 속성 글자 없앰·체력 숫자를 막대 안에, 방 이름 판(PixelLab), 1-0 배경음 없음 (`BgmPlayer`, D-070 추가 내용).
 - 이어서 HUD(PixelLab 틀, `build_hud.py`)·1-0 시험장·허수아비 체력 3배·맞을 때 소리·방패병 찌르기 1 × n (D-070). 게임은 1-0 에서 시작.
 - 이어서 지하 미궁 배경음(`assets/sounds/bgm/labyrinth.wav`, `build_bgm.py`)과 검 속성 입히기 차오름·터짐 소리 (D-069).
   배경음 원본 MP3 는 `assets/sounds/raw_bgm/`(커밋 안 함, PixelLab 라이브러리 'labyrinth ambient (loop)').

@@ -173,6 +173,14 @@ class Stage1MapsTest(unittest.TestCase):
         self.assertFalse(room.spikes or room.axes or room.arrow_traps or room.flame_vents)
         self.assertFalse(room.exit_locked)
 
+    def test_no_bgm_in_test_room(self):
+        """1-0 시험장은 배경음 없음, 1-1 부터 지하 미궁 배경음 (2026-12-01 사용자)."""
+        from game.scenes.stage import Stage
+        stage = Stage(config.STAGE1_MAPS, config.STAGE1_NAMES)
+        self.assertIsNone(stage.bgm_path)
+        stage.index = 1
+        self.assertEqual(stage.bgm_path, config.BGM_PATH)
+
 
 if __name__ == "__main__":
     unittest.main()
