@@ -333,10 +333,12 @@ class GolemVsPlayerTest(unittest.TestCase):
         """터지기 before 초 전까지 진행."""
         self.run_for(self.golem.state_left - before - DT)
 
-    def test_golem_blocks_player(self):
+    def test_player_passes_through_golem(self):
+        """2026-12-01 사용자: 몬스터와 주인공은 서로 통과 (예전에는 골렘 앞 (6, 3) 에서 막혔음)."""
+        self.golem.state_left = 99  # 쉬게 둠
         self.input.press(Action.MOVE_RIGHT)
         self.run_for(1.0)
-        self.assertEqual((self.player.col, self.player.row), (6, 3))
+        self.assertGreater(self.player.col, max(c for c, _ in self.golem.tiles))
 
     def test_slam_hits_and_staggers(self):
         self.start_pattern(SLAM)
@@ -472,9 +474,8 @@ class GolemVsPlayerTest(unittest.TestCase):
 
     def test_player_strike_hits_golem(self):
         self.golem.state_left = 99  # 쉬게 둠
-        self.input.press(Action.MOVE_RIGHT)
-        self.run_for(0.4)
-        self.input.release(Action.MOVE_RIGHT)  # (6,3) 오른쪽 보기, 골렘 바로 앞
+        from game.player.facing import Facing
+        self.player.enter_room(self.scene.grid, 6, 3, Facing.RIGHT, self.scene.can_enter)  # 골렘 바로 앞, 오른쪽 보기
         self.tap(Action.ATTACK)
         self.run_for(0.5)
         self.assertEqual(self.golem.hp, config.GOLEM_MAX_HP - config.PLAYER_ATTACK_DAMAGE[0])

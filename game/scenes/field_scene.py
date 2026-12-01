@@ -164,20 +164,19 @@ class FieldScene:
         return self.lock_exit and any(m.alive for m in self.monsters)
 
     def can_enter(self, col: int, row: int) -> bool:
-        """벽·허수아비·몬스터가 있는 칸, 닫힌 문에는 들어갈 수 없다."""
+        """벽·허수아비가 있는 칸, 닫힌 문에는 들어갈 수 없다.
+        몬스터와 주인공은 서로 통과한다 (2026-12-01 사용자: 몬스터와 캐릭터가 충돌되는데 통과되게)."""
         if self.exit_locked and (col, row) in self.tile_map.next_doors:
             return False
         return (can_enter(self.tile_map, col, row)
-                and not any((d.col, d.row) == (col, row) for d in self.dummies)
-                and not any((col, row) in m.tiles for m in self.monsters))
+                and not any((d.col, d.row) == (col, row) for d in self.dummies))
 
     def _monster_can_place(self, monster, col: int, row: int, ignore_player: bool = False) -> bool:
-        """몬스터의 왼쪽 아래 칸을 (col, row) 에 둘 수 있는지: 몸 칸이 모두 벽·허수아비·주인공·다른 몬스터가 없는 칸.
-        ignore_player: 주인공 칸은 막지 않음 (거미 도약 착지: 주인공 위로 내려앉고 밀어냄)."""
-        player = (self.player.col, self.player.row)
+        """몬스터의 왼쪽 아래 칸을 (col, row) 에 둘 수 있는지: 몸 칸이 모두 벽·허수아비·다른 몬스터가 없는 칸.
+        주인공 칸은 막지 않음 (2026-12-01 사용자: 몬스터와 주인공은 서로 통과). ignore_player 는 예전 호출과 맞추려고 남김."""
         for c in range(col, col + monster.width):
             for r in range(row, row + monster.height):
-                if not can_enter(self.tile_map, c, r) or ((c, r) == player and not ignore_player):
+                if not can_enter(self.tile_map, c, r):
                     return False
                 if any((d.col, d.row) == (c, r) for d in self.dummies):
                     return False
