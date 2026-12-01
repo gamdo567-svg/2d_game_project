@@ -33,9 +33,9 @@ def load_mono(path: str) -> tuple[list[float], int]:
 
 
 def process(src: str, dst: str, fade: bool = True, pitch: float = 1.0, max_secs: float | None = None,
-            trim: bool = True) -> float:
+            trim: bool = True, skip: float = 0.0) -> float:
     """fade: 끝을 서서히 줄임 (반복 재생 소리는 False). pitch: 높낮이·빠르기 배율 (1 보다 크면 높고 짧게).
-    max_secs: 이보다 길면 자르고 끝을 줄임."""
+    max_secs: 이보다 길면 자르고 끝을 줄임. skip: 앞 무음을 자른 뒤 더 버릴 초 (느리게 커지는 앞부분, 5 ms 에 걸쳐 키움)."""
     samples, rate = load_mono(src)
     if rate == 44100:  # 둘씩 평균해 반으로 (짝수 개로 맞춰 반복 소리 길이가 어긋나지 않게)
         samples = [(samples[i] + samples[i + 1]) / 2 for i in range(0, len(samples) - 1, 2)]
@@ -50,6 +50,11 @@ def process(src: str, dst: str, fade: bool = True, pitch: float = 1.0, max_secs:
     end = len(samples) - next((i for i, s in enumerate(reversed(samples)) if abs(s) >= limit), 0)
     if trim:  # 반복 소리는 자르지 않음 (이음매가 어긋남)
         samples = samples[max(0, start - rate // 200):min(len(samples), end + rate // 50)]
+    if skip > 0.0:
+        samples = samples[int(skip * rate):]
+        ramp = rate // 200
+        for k in range(min(ramp, len(samples))):
+            samples[k] *= k / ramp
     if max_secs is not None and len(samples) > int(max_secs * rate):
         samples = samples[:int(max_secs * rate)]
         tail = rate // 10  # 자른 끝은 0.1초에 걸쳐 줄임

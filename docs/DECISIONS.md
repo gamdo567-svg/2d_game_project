@@ -1592,3 +1592,17 @@
 - **선 줄도 범위 너비 그대로 (같은 날 사용자 지적: 서 있는 칸만 들어감)**: 앞으로 뻗는 칸 수 k 를 몸이 선 줄까지 넓힘 —
   골렘 `front_area` k=-1(발 칸 줄), 거미 `front_area` k=1-몸 깊이..0, 방패병 `body_depth`·`charge_start_area`(예고 + 돌진 첫 칸 판정),
   곡괭이꾼 `sweep_area` 몸 줄 가로 width. 몸 칸 합집합도 그대로 둠 (몸 깊이가 2 인 골렘의 위 칸).
+
+## D-069 지하 미궁 배경음과 검 속성 입히기 소리 (2026-12-01)
+
+- 사용자 요청: E 로 속성을 바를 때 소리가 없음, 지하 미궁 앰비언트 배경음.
+- 입히기 소리가 안 나던 원인: `SwordEnchant.just_applied` 를 `Player.update` 안에서 바로 지워, 그 뒤에 보는 `FieldScene._player_sounds` 가
+  늘 False 를 봄. 신호에 기대지 않고 장면이 `player.update` 앞뒤의 `(enchant.active, enchant.pending)` 을 비교:
+  pending 이 새로 생기면 `enchant_<속성>`(차오름, 원래 있던 소리), active 가 바뀌면 `enchant_burst_<속성>`(새 PixelLab 소리,
+  `assets/sounds/build_enchant_sfx.py`, 불·어둠은 원본 앞이 천천히 커져 `process_sfx.process(skip=)` 로 앞을 버림).
+- 배경음: PixelLab `create_music`(앰비언트, 90초) → `make_music_loop`(255초, 40.588~206.147초가 이음매 없는 반복 구간).
+  SDL_mixer 의 음악 반복은 파일 전체를 돌리므로 반복 구간만 모노 22.05 kHz WAV 로 잘라(`assets/sounds/build_bgm.py`, 7.3 MB) 계속 반복.
+  MP3 를 푸는 지연은 두 지점에 똑같이 걸려 이음매가 맞음. OGG 로 줄일 인코더가 없어(새 패키지 필요) WAV. 원본 MP3(`raw_bgm/`)는 커서 저장소에 넣지 않음.
+- 재생: `sound_player.play_bgm(path, volume)` 이 `pico2d.load_music` → `set_volume` → `repeat_play`. 방을 옮겨도 끊기지 않게 App 에서 한 번만 틂.
+  볼륨 `BGM_VOLUME` 0.35 ([제안]).
+

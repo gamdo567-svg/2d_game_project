@@ -67,6 +67,30 @@ class SceneSoundsTest(unittest.TestCase):
             self.assertIn(name, names)
 
 
+class EnchantSoundTest(unittest.TestCase):
+    def test_rise_then_burst_for_each_element(self):
+        """E 를 누르면 차오르는 소리, 다 차오르는 순간 터지는 소리 (2026-12-01 사용자: E 로 입힐 때 소리가 없음 —
+        입혀지는 신호를 주인공이 같은 update 안에서 지워 장면이 못 보던 문제)."""
+        for key, element in zip((Action.ELEMENT_1, Action.ELEMENT_2, Action.ELEMENT_3), config.SWORD_ELEMENTS):
+            scene = scene_of(["#####", "#P..#", "#####"])
+            inp = InputState()
+            inp.press(key)
+            scene.update(DT, inp)
+            inp.begin_frame()
+            inp.release(key)
+            inp.press(Action.ENCHANT)
+            names = []
+            for _ in range(int(1.0 / DT)):
+                scene.update(DT, inp)
+                inp.begin_frame()
+                inp.release(Action.ENCHANT)
+                names += [e.name for e in scene.sounds.take()]
+            self.assertEqual(scene.player.enchant.active, element)
+            self.assertEqual(names.count(f"enchant_{element}"), 1, names)
+            self.assertEqual(names.count(f"enchant_burst_{element}"), 1, names)
+            self.assertLess(names.index(f"enchant_{element}"), names.index(f"enchant_burst_{element}"))
+
+
 class LoopTest(unittest.TestCase):
     def test_burning_loop_while_something_burns(self):
         scene = scene_of(["######",
@@ -85,6 +109,7 @@ class SoundFilesTest(unittest.TestCase):
         sources = (ROOT / "game" / "scenes" / "field_scene.py").read_text(encoding="utf-8")
         sources += (ROOT / "game" / "scenes" / "stage.py").read_text(encoding="utf-8")
         used |= set(re.findall(r'emit\("([a-z_0-9]+)"', sources))
+        used |= {f"enchant_burst_{e}" for e in config.SWORD_ELEMENTS}
         used |= {f"enchant_{e}" for e in config.SWORD_ELEMENTS} | {"sword_swing1", "sword_swing2", "sword_thrust",
                                                                      "flame_warn", "flame_burst", "burning_loop"}
         used |= {f"hit_{t}{h}" for t in ("flesh", "stone", "straw") for h in ("", "_heavy")}
@@ -93,9 +118,19 @@ class SoundFilesTest(unittest.TestCase):
         sources = (ROOT / "assets" / "sounds" / "build_sword_sfx.py").read_text(encoding="utf-8")
         sources += (ROOT / "assets" / "sounds" / "import_user_sfx.py").read_text(encoding="utf-8")
         sources += (ROOT / "assets" / "sounds" / "build_miner_sfx.py").read_text(encoding="utf-8")
+        sources += (ROOT / "assets" / "sounds" / "build_enchant_sfx.py").read_text(encoding="utf-8")
         for name in used:
             self.assertTrue((config.SOUND_DIR / f"{name}.wav").exists(), name)
             self.assertTrue(name in prompts or f'"{name}"' in sources, name)
+
+
+class BgmTest(unittest.TestCase):
+    def test_labyrinth_bgm_file(self):
+        """지하 미궁 배경음 (2026-12-01): 반복 구간만 잘라 둔 WAV."""
+        import wave
+        with wave.open(str(config.BGM_PATH)) as w:
+            self.assertGreater(w.getnframes() / w.getframerate(), 60.0)
+        self.assertTrue(0.0 < config.BGM_VOLUME <= 1.0)
 
 
 if __name__ == "__main__":

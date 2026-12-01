@@ -190,9 +190,10 @@ class FieldScene:
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
         state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
+        enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
         self.player.update(dt, input_state)
-        self._player_sounds(state0)
+        self._player_sounds(state0, enchant0)
         # 몬스터 소리: 이번 프레임 전 상태 (어그로가 깨우거나 맞아서 바뀌는 것까지 비교)
         before = {id(m): (m.state, getattr(m, "pattern", None)) for m in self.monsters}
         for shake in self.player.shake_requests:  # 검 속성이 다 차오른 순간 등
@@ -434,8 +435,10 @@ class FieldScene:
                 self.player.knockback_to(c, r, knock_time or config.SENTINEL_CHARGE["knock_time"])
                 return
 
-    def _player_sounds(self, state0: str) -> None:
-        """주인공 소리: 회피·점프 시작, 착지, 검 속성이 입혀짐, 번개 방전."""
+    def _player_sounds(self, state0: str, enchant0: tuple[str | None, str | None] = (None, None)) -> None:
+        """주인공 소리: 회피·점프 시작, 착지, 검 속성 입히기(차오름 시작·입혀지는 순간), 번개 방전.
+        enchant0 = 이번 프레임 전 (active, pending). 입혀지는 순간 신호(just_applied)는 주인공이 같은 update 안에서
+        지워 장면이 볼 수 없어 (2026-12-01 사용자: E 로 입힐 때 소리가 없음) 앞뒤 상태를 비교한다."""
         state = self.player.state
         if state != state0:
             if state == "dodge":
@@ -445,8 +448,11 @@ class FieldScene:
             if state0 == "jump":
                 self.sounds.emit("land")
         enchant = self.player.enchant
-        if enchant.just_applied and enchant.active:
-            self.sounds.emit(f"enchant_{enchant.active}")
+        active0, pending0 = enchant0
+        if enchant.pending is not None and (enchant.pending != pending0 or state0 != "enchant"):
+            self.sounds.emit(f"enchant_{enchant.pending}")  # E: 손잡이에서 칼끝으로 차오르는 소리
+        if enchant.active is not None and enchant.active != active0:
+            self.sounds.emit(f"enchant_burst_{enchant.active}")  # 다 차올라 속성이 터지는 순간
         if self.player.discharge_requested:
             self.sounds.emit("discharge")
 

@@ -55,3 +55,6 @@ desktop.ini
 # ---------------------------------------------
 saves/
 screenshots/
+
+# 배경음 원본 MP3 (커서 넣지 않음, assets/sounds/build_bgm.py 가 반복 구간만 잘라 씀)
+assets/sounds/raw_bgm/

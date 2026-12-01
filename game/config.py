@@ -46,7 +46,10 @@ SOUND_CHANNELS = 32  # 동시에 울릴 수 있는 소리 수
 SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_warn": 0.5, "spike_up": 0.6,
               "axe_swing": 0.7, "arrow_fire": 0.8, "golem_laser_charge": 0.7, "land": 0.6, "jump": 0.6,
               "sword_swing1": 0.75, "sword_swing2": 0.75, "sword_thrust": 0.75, "miner_pull": 0.8,
-              "burning_loop": 0.5}
+              "burning_loop": 0.5, "enchant_fire": 0.8, "enchant_lightning": 0.8, "enchant_dark": 0.8}
+# 배경음 (2026-12-01 사용자 요청: 지하 미궁 앰비언트). PixelLab 음악을 반복 구간만 잘라 계속 반복 (assets/sounds/build_bgm.py)
+BGM_PATH = PROJECT_ROOT / "assets" / "sounds" / "bgm" / "labyrinth.wav"
+BGM_VOLUME = 0.35  # [임시값] 0~1. 효과음 밑에 깔리게
 # 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
 STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(1, 6)]
 STAGE1_NAMES = ["1-1", "1-2", "1-3", "1-4", "1-5"]

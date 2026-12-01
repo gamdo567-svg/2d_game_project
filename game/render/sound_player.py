@@ -20,6 +20,20 @@ except ImportError:  # pragma: no cover
     Mix_AllocateChannels = Mix_HaltChannel = Mix_PlayChannel = Mix_Volume = None
 
 
+def play_bgm(path, volume: float):
+    """배경음을 처음부터 계속 반복 (2026-12-01 지하 미궁 앰비언트). 소리 장치가 없거나 파일을 못 읽으면 None."""
+    if not getattr(pico2d.pico2d, "audio_on", False) or not path.exists():
+        return None
+    try:
+        music = pico2d.load_music(str(path))
+    except (IOError, OSError):
+        print(f"WARNING: 배경음을 불러오지 못했습니다: {path}")
+        return None
+    music.set_volume(int(128 * max(0.0, min(1.0, volume))))
+    music.repeat_play()
+    return music  # 재생하는 동안 붙잡아 둠
+
+
 class SoundPlayer:
     def __init__(self) -> None:
         self._wavs: dict[str, object] = {}

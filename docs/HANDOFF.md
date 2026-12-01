@@ -25,6 +25,8 @@
 - 이어서 곡괭이꾼 찍기·박힘·휘두르기 소리를 묵직하게 (`assets/sounds/build_miner_sfx.py`).
 - 이어서 몬스터 근접 공격 범위에 몸 칸을 넣음 (겹쳐 선 주인공도 맞음, D-068 추가 내용, `tests/test_overlap_hit.py`).
   사용자 지적으로 서 있는 칸만이 아니라 선 줄도 범위 너비 그대로 (골렘 가로 3 등).
+- 이어서 지하 미궁 배경음(`assets/sounds/bgm/labyrinth.wav`, `build_bgm.py`)과 검 속성 입히기 차오름·터짐 소리 (D-069).
+  배경음 원본 MP3 는 `assets/sounds/raw_bgm/`(커밋 안 함, PixelLab 라이브러리 'labyrinth ambient (loop)').
 - 이어서 회피로 함정을 지나가면 여전히 피해지던 문제: 함정은 보이는 자리 칸으로 판정 (논리적 칸이 회피 시작 때 도착 칸으로 건너뜀).
 - 남은 문제 / 다음 할 일: 함정을 못 피하게 되어 난이도가 올라감 — 함정 박자·피해량 조정이 필요할 수 있음.
 
