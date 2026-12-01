@@ -133,6 +133,11 @@ class FieldScene:
         self._follow_player()
 
     @property
+    def bgm_path(self):
+        """이 방의 배경음 (없으면 None). 시험 방 하나로 돌릴 때는 지하 미궁 배경음."""
+        return config.BGM_PATH
+
+    @property
     def loops(self) -> dict:
         """지금 계속 울려야 하는 반복 소리 → 그 소리가 나는 가장 가까운 칸 (재생기가 거리로 볼륨을 정함).
         불타는 소리: 주인공·몬스터·허수아비 중 불이 붙은 것 (2026-12-01 사용자가 구해 온 소리)."""
@@ -781,7 +786,7 @@ class FieldScene:
             renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
 
     def _draw_hud(self, renderer) -> None:
-        """왼쪽 위 HUD: 쇠·청동 틀(PixelLab) — 둥근 초상, 체력 막대(맞으면 잃은 만큼 밝은 잔상), 그 아래 패링 게이지.
+        """왼쪽 위 HUD: 쇠·청동 틀(PixelLab) — 둥근 초상, 체력 막대(맞으면 잃은 만큼 밝은 잔상, 안에 체력 숫자), 그 아래 패링 게이지.
         틀 그림이 없으면 예전 단색 막대 (2026-12-01 사용자: HP 바 UI 를 게임 스타일에 맞게)."""
         top = config.SCREEN_HEIGHT  # 화면에 고정 (카메라와 무관)
         player = self.player
@@ -795,7 +800,6 @@ class FieldScene:
             renderer.fill_rect(48, top - 32, 48 + 200 * ratio, top - 18, config.COLOR_PLAYER_HP)
             renderer.fill_rect(48, top - 40, 248, top - 34, config.COLOR_BAR_BACK)
             renderer.fill_rect(48, top - 40, 48 + 200 * player.posture.value, top - 34, config.COLOR_POSTURE)
-            text_y = top - 58
         else:
             lag = (self.hp_lag if self.hp_lag is not None else player.hp) / player.max_hp
             if lag > ratio:
@@ -803,12 +807,7 @@ class FieldScene:
             low = ratio < 0.3 and int(self.time * 4) % 2 == 0
             self._fill_bar(renderer, hp_inner, ratio, config.COLOR_HUD_HP_LOW if low else config.COLOR_HUD_HP)
             self._fill_bar(renderer, gauge_inner, player.posture.value, config.COLOR_HUD_GAUGE)
-            hp_right = config.HUD_HP_POS[0] + _hud_meta()["hp"]["size"][0]  # 막대 오른쪽에 체력 숫자
-            renderer.draw_text(hp_right + 4, top - config.HUD_HP_POS[1] - 15, f"{player.hp}", config.COLOR_TEXT_DIM)
-            text_y = top - config.HUD_GAUGE_POS[1] - 34
-        # 검 속성 (2026-11-20): 1·2·3 으로 고른 속성, 검에 입혀져 있으면 표시
-        enchant = player.enchant
-        label = f"속성 {config.SWORD_ELEMENT_NAMES[enchant.selected]}"
-        if enchant.active is not None:
-            label += f" · 검: {config.SWORD_ELEMENT_NAMES[enchant.active]}"
-        renderer.draw_text(config.HUD_HP_POS[0] + 6, text_y, label, config.SWORD_ELEMENT_COLORS[enchant.selected])
+            x0, y0, x1, y1 = hp_inner  # 체력 숫자는 막대 안 가운데 (2026-12-01 사용자: 밖에 나와 있음)
+            renderer.draw_text_centered((x0 + x1) / 2, (y0 + y1) / 2, f"{player.hp} / {player.max_hp}",
+                                        config.COLOR_HUD_HP_TEXT, config.HUD_HP_TEXT_SIZE, shadow=config.COLOR_HUD_TEXT_SHADOW)
+        # 고른 검 속성 글자는 지움 (2026-12-01 사용자 요청)

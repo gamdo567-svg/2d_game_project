@@ -50,13 +50,20 @@ SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_
 # 배경음 (2026-12-01 사용자 요청: 지하 미궁 앰비언트). PixelLab 음악을 반복 구간만 잘라 계속 반복 (assets/sounds/build_bgm.py)
 BGM_PATH = PROJECT_ROOT / "assets" / "sounds" / "bgm" / "labyrinth.wav"
 BGM_VOLUME = 0.35  # [임시값] 0~1. 효과음 밑에 깔리게
+BGM_FADE_MS = 800  # 방을 옮겨 배경음이 켜지거나 꺼질 때 서서히
 # 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
 STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(0, 6)]  # 1-0 은 허수아비 하나뿐인 시험장 (2026-12-01)
 STAGE1_NAMES = ["1-0", "1-1", "1-2", "1-3", "1-4", "1-5"]
+STAGE1_SILENT_ROOMS = ("1-0",)  # 배경음을 틀지 않는 방 (2026-12-01 사용자: 1-0 시험장은 배경음 없이)
 STAGE_FADE_TIME = 0.35  # 초. 문에 들어서면 이만큼 어두워졌다가 다음 방에서 이만큼 밝아짐
 STAGE_BANNER_TIME = 2.0  # 초. 방에 들어서면 위에 방 이름이 뜨는 시간
 STAGE_CLEAR_TIME = 6.0  # 초. STAGE CLEAR 를 보여 주는 시간
 STAGE_BANNER_COLOR = (255, 232, 180)
+STAGE_BANNER_SHADOW = (24, 20, 18)
+STAGE_BANNER_TEXT_SIZE = 24
+STAGE_BANNER_TOP = 72  # 픽셀. 화면 위에서 판 가운데까지
+STAGE_BANNER_SLIDE = 0.3  # 초. 내려오고 올라가는 시간
+STAGE_BANNER_RISE = 110  # 픽셀. 화면 밖 위에서 내려옴
 
 
 def map_background_path(map_path) -> str:
@@ -789,6 +796,9 @@ COLOR_HUD_HP = ((104, 20, 26), (170, 36, 38), (232, 98, 82))
 COLOR_HUD_HP_LOW = ((110, 18, 18), (205, 40, 30), (255, 140, 100))  # 30% 아래면 밝게 깜빡임
 COLOR_HUD_HP_LAG = (236, 206, 160)
 COLOR_HUD_GAUGE = ((150, 110, 40), (230, 190, 80))
+COLOR_HUD_HP_TEXT = (250, 236, 214)
+COLOR_HUD_TEXT_SHADOW = (40, 14, 14)
+HUD_HP_TEXT_SIZE = 11  # 체력 막대 안 숫자 크기 (막대 안쪽 높이 약 14 픽셀)
 HUD_HP_LAG_HOLD = 0.45  # [임시값] 초. 맞은 뒤 잔상이 머무는 시간
 HUD_HP_LAG_SPEED = 0.8  # [임시값] 최대 체력의 몇 배 / 초 로 잔상이 줄어듦
 COLOR_BAR_BACK = (30, 26, 38)

@@ -13,7 +13,7 @@ from game.core.clock import FrameClock
 from game.input.input_state import Action, InputState
 from game.input.pico2d_input import poll_input
 from game.render.renderer import Renderer
-from game.render.sound_player import SoundPlayer, play_bgm
+from game.render.sound_player import BgmPlayer, SoundPlayer
 from game.scenes.field_scene import FieldScene
 from game.scenes.stage import Stage
 from game.world.grid import Grid
@@ -33,7 +33,7 @@ def run(max_frames: int | None = None, test_room: bool = False) -> int:
         input_state = InputState()
         clock = FrameClock(config.MAX_DELTA_TIME)
         sound_player = SoundPlayer()
-        bgm = play_bgm(config.BGM_PATH, config.BGM_VOLUME)  # noqa: F841  지하 미궁 배경음 (계속 반복)
+        bgm = BgmPlayer(config.BGM_VOLUME, config.BGM_FADE_MS)  # 방마다 배경음 (1-0 시험장은 없음)
         if test_room:
             scene = FieldScene(Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE))
         else:
@@ -50,6 +50,7 @@ def run(max_frames: int | None = None, test_room: bool = False) -> int:
             scene.update(dt, input_state)
             sound_player.play(scene.sounds.take(), scene.player_tile)  # 이번 프레임에 난 효과음 (주인공과 거리로 볼륨)
             sound_player.update_loops(scene.loops, scene.player_tile)  # 불타는 소리처럼 계속 울리는 소리
+            bgm.set(scene.bgm_path)
 
             pico2d.clear_canvas()
             scene.draw(renderer)

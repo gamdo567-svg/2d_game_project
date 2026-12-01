@@ -18,7 +18,7 @@ pico2d.open_canvas(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, sync=False)
 r = Renderer(config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
 stage = Stage(config.STAGE1_MAPS, config.STAGE1_NAMES)
 inp = InputState()
-for _ in range(30):
+for _ in range(60):
     stage.update(1 / 60, inp)
     inp.begin_frame()
 room = stage.room

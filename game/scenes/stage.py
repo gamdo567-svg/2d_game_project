@@ -16,7 +16,7 @@ from game import config
 from game.input.input_state import InputState
 from game.player.facing import Facing
 from game.scenes.door_draw import door_side
-from game.scenes.field_scene import FieldScene
+from game.scenes.field_scene import FieldScene, _hud_meta
 
 
 class Stage:
@@ -34,6 +34,11 @@ class Stage:
         self.pending: tuple[int, str] | None = None  # (갈 방, 도착할 문 종류 "back"/"next")
         self.banner_left = config.STAGE_BANNER_TIME
         self.cleared = False
+
+    @property
+    def bgm_path(self):
+        """지금 방의 배경음 (STAGE1_SILENT_ROOMS 방은 없음)."""
+        return None if self.names[self.index] in config.STAGE1_SILENT_ROOMS else config.BGM_PATH
 
     @property
     def sounds(self):
@@ -114,8 +119,28 @@ class Stage:
         elif self.fade_in_left > 0.0:
             renderer.fill_shade(0, 0, w, h, self.fade_in_left / config.STAGE_FADE_TIME)
         if self.banner_left > 0.0 and self.fade_left <= 0.0:
-            text = "STAGE CLEAR" if self.cleared else f"STAGE {self.names[self.index]}"
+            self._draw_banner(renderer, w, h)
+
+    def _draw_banner(self, renderer, w: float, h: float) -> None:
+        """방 이름 판 (2026-12-01 사용자: 스테이지 알리는 UI 를 게임에 맞게): HUD 와 같은 PixelLab 쇠·청동 판 위에 글자.
+        위에서 내려와 머물다 다시 올라감 (STAGE CLEAR 는 화면 가운데에 머묾). 판 그림이 없으면 예전 어두운 상자."""
+        text = "STAGE CLEAR" if self.cleared else f"STAGE {self.names[self.index]}"
+        total = config.STAGE_CLEAR_TIME if self.cleared else config.STAGE_BANNER_TIME
+        shown = total - self.banner_left
+        slide = config.STAGE_BANNER_SLIDE
+        k = max(0.0, 1.0 - shown / slide, 0.0 if self.cleared else 1.0 - self.banner_left / slide)
+        k = k * k  # 끝에서 부드럽게 멈춤
+        y = (h / 2 if self.cleared else h - config.STAGE_BANNER_TOP) + k * config.STAGE_BANNER_RISE
+        meta = _hud_meta().get("stage_banner")
+        if meta is None:
             box_w = 16 + len(text) * 11
-            y = h - 70 if not self.cleared else h / 2
             renderer.fill_shade(w / 2 - box_w / 2, y - 20, w / 2 + box_w / 2, y + 20, 0.6)
             renderer.draw_text(w / 2 - box_w / 2 + 8, y, text, config.STAGE_BANNER_COLOR)
+            return
+        bw, bh = meta["size"]
+        renderer.draw_image_centered(str(config.HUD_DIR / "stage_banner.png"), w / 2, y,
+                                     scale=1 / config.RENDER_SCALE)
+        l, t, r, b = meta["inner"]
+        cy = y + bh / 2 - (t + b) / 2  # 판 안쪽 칸 가운데
+        renderer.draw_text_centered(w / 2 - bw / 2 + (l + r) / 2, cy, text, config.STAGE_BANNER_COLOR,
+                                    config.STAGE_BANNER_TEXT_SIZE, shadow=config.STAGE_BANNER_SHADOW)

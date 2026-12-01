@@ -26,6 +26,8 @@ class Renderer:
         self.screen_width = screen_width
         self.screen_height = screen_height
         self._font = self._load_font(font_size)
+        self._font_size = font_size
+        self._fonts: dict[int, object] = {font_size: self._font}  # 글자 크기별 글꼴
         self._images: dict[str, pico2d.Image | None] = {}
         # 도트 그래픽이 흐려지지 않도록 확대·축소 시 가장 가까운 픽셀을 쓴다.
         # 이 힌트는 이후에 만드는 텍스처(이미지)에 적용된다.
@@ -86,10 +88,27 @@ class Renderer:
         r, g, b = color
         pico2d.draw_line(x1, y1, x2, y2, r, g, b)
 
-    def draw_text(self, x: float, y: float, text: str, color: Color) -> None:
-        """(x, y) 를 왼쪽·세로 중앙 기준으로 글자를 그린다."""
-        if self._font is not None:
-            self._font.draw(x, y, text, color)
+    def draw_text(self, x: float, y: float, text: str, color: Color, size: int | None = None) -> None:
+        """(x, y) 를 왼쪽·세로 중앙 기준으로 글자를 그린다. size 를 주면 그 크기 글꼴 (처음 쓸 때 불러 둠)."""
+        size = size or self._font_size
+        if size not in self._fonts:
+            self._fonts[size] = self._load_font(size)
+        font = self._fonts[size]
+        if font is not None:
+            font.draw(x, y, text, color)
+
+    @staticmethod
+    def text_width(text: str, size: int) -> float:
+        """글자 폭 어림 (기본 글꼴 Consolas 계열: 영문·숫자 한 글자가 크기의 약 0.55 배). 가운데 맞추기용."""
+        return len(text) * size * 0.55
+
+    def draw_text_centered(self, cx: float, cy: float, text: str, color: Color, size: int,
+                           shadow: Color | None = None) -> None:
+        """(cx, cy) 가운데에 글자를 그린다. shadow 를 주면 오른쪽 아래 1 픽셀에 그림자."""
+        x = round(cx - self.text_width(text, size) / 2)
+        if shadow is not None:
+            self.draw_text(x + 1, cy - 1, text, shadow, size)
+        self.draw_text(x, cy, text, color, size)
 
     # ----- 칸 격자 -----
     def draw_grid(self, grid: Grid, color: Color) -> None:

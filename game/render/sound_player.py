@@ -15,23 +15,42 @@ from game import config
 from game.audio.sounds import SoundEvent
 
 try:  # pico2d 가 쓰는 SDL_mixer 함수 (채널마다 볼륨을 따로 정하려고 직접 부름)
-    from sdl2.sdlmixer import Mix_AllocateChannels, Mix_HaltChannel, Mix_PlayChannel, Mix_Volume
+    from sdl2.sdlmixer import (Mix_AllocateChannels, Mix_FadeInMusic, Mix_FadeOutMusic, Mix_HaltChannel,
+                               Mix_PlayChannel, Mix_Volume, Mix_VolumeMusic)
 except ImportError:  # pragma: no cover
     Mix_AllocateChannels = Mix_HaltChannel = Mix_PlayChannel = Mix_Volume = None
+    Mix_FadeInMusic = Mix_FadeOutMusic = Mix_VolumeMusic = None
 
 
-def play_bgm(path, volume: float):
-    """배경음을 처음부터 계속 반복 (2026-12-01 지하 미궁 앰비언트). 소리 장치가 없거나 파일을 못 읽으면 None."""
-    if not getattr(pico2d.pico2d, "audio_on", False) or not path.exists():
-        return None
-    try:
-        music = pico2d.load_music(str(path))
-    except (IOError, OSError):
-        print(f"WARNING: 배경음을 불러오지 못했습니다: {path}")
-        return None
-    music.set_volume(int(128 * max(0.0, min(1.0, volume))))
-    music.repeat_play()
-    return music  # 재생하는 동안 붙잡아 둠
+class BgmPlayer:
+    """배경음: 장면이 원하는 배경음(경로 또는 None)을 매 프레임 받아, 바뀌면 서서히 끄고 켠다 (방마다 다를 수 있음,
+    2026-12-01 사용자: 1-0 시험장은 배경음 없이). 소리 장치가 없거나 파일을 못 읽으면 조용히 건너뛴다."""
+
+    def __init__(self, volume: float, fade_ms: int) -> None:
+        self.volume = volume
+        self.fade_ms = fade_ms
+        self.current = None  # 지금 틀고 있는 경로
+        self._music: dict = {}
+        self.enabled = bool(getattr(pico2d.pico2d, "audio_on", False)) and Mix_FadeInMusic is not None
+
+    def set(self, path) -> None:
+        if not self.enabled or path == self.current:
+            return
+        self.current = path
+        if path is None or not path.exists():
+            Mix_FadeOutMusic(self.fade_ms)
+            return
+        if path not in self._music:
+            try:
+                self._music[path] = pico2d.load_music(str(path))
+            except (IOError, OSError):
+                print(f"WARNING: 배경음을 불러오지 못했습니다: {path}")
+                self._music[path] = None
+        music = self._music[path]
+        if music is None:
+            return
+        Mix_VolumeMusic(int(128 * max(0.0, min(1.0, self.volume))))
+        Mix_FadeInMusic(music.music, -1, self.fade_ms)
 
 
 class SoundPlayer:
