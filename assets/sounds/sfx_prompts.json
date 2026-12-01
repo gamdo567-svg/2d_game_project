@@ -248,5 +248,26 @@
   "raw_sword/flesh_c": [
     "a heavy hit on a monster, fleshy thump and tearing slice, organic body impact, no ringing metal",
     1.0
+  ],
+  "_note3": "2026-12-01 사용자 지적(곡괭이꾼 공격 소리가 옹졸함)으로 miner_slam·miner_sweep 은 raw_miner 원본에서 build_miner_sfx.py 가 다시 만듦.",
+  "raw_miner/slam_a": [
+    "a heavy iron pickaxe slammed down into a stone floor, huge crunching impact, rock cracking and debris scattering, deep powerful boom",
+    1.5
+  ],
+  "raw_miner/slam_b": [
+    "a massive pickaxe smashing into the ground with full force, thunderous stone impact, cracking rocks and a deep heavy thud",
+    1.5
+  ],
+  "raw_miner/embed_a": [
+    "a pickaxe biting deep into solid rock and getting stuck, heavy metallic thunk followed by grinding stone",
+    1.2
+  ],
+  "raw_miner/embed_b": [
+    "an iron pickaxe head lodging deep into a stone floor, solid heavy chunk and crumbling gravel",
+    1.2
+  ],
+  "raw_miner/sweep_heavy": [
+    "a massive heavy pickaxe swung horizontally with great force, powerful deep whoosh",
+    1.0
   ]
 }
