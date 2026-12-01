@@ -114,9 +114,22 @@ class FieldScene:
         self.camera = Camera(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, grid.width_px, grid.height_px)
         self.effects: list[SpriteEffect] = []  # 재생 중인 이펙트 (그리기 전용)
         self.sounds = SoundQueue()  # 이번 프레임에 난 효과음 (재생은 game/render/sound_player.py, 2026-12-01)
-        self._swing_flip = False
         self.shake = ScreenShake()
         self._follow_player()
+
+    @property
+    def loops(self) -> dict:
+        """지금 계속 울려야 하는 반복 소리 → 그 소리가 나는 가장 가까운 칸 (재생기가 거리로 볼륨을 정함).
+        불타는 소리: 주인공·몬스터·허수아비 중 불이 붙은 것 (2026-12-01 사용자가 구해 온 소리)."""
+        burning = []
+        if self.player.burn.burning:
+            burning.append(self.player_tile)
+        burning += [m.center for m in self.monsters if m.burn.burning and m.alive]
+        burning += [(d.col + 0.5, d.row + 0.5) for d in self.dummies if d.burn.burning]
+        if not burning:
+            return {}
+        px, py = self.player_tile
+        return {"burning_loop": min(burning, key=lambda p: (p[0] - px) ** 2 + (p[1] - py) ** 2)}
 
     @property
     def player_tile(self) -> tuple[float, float]:
@@ -188,15 +201,17 @@ class FieldScene:
         if self.player.discharge_requested:  # 검의 번개를 끔: 전기 게이지가 찬 상대가 모두 감전 (2026-11-20)
             for target in [*self.dummies, *self.monsters]:
                 target.discharge()  # 안의 전기가 모이기 시작 (잠시 뒤 터짐)
-        if self.player.strikes:  # 칼을 휘두름 (3타 찌르기는 찌르는 소리)
-            first = self.player.strikes[0]
-            self._swing_flip = not self._swing_flip
-            self.sounds.emit("sword_thrust" if first.reach >= 2 else ("sword_swing1" if self._swing_flip else "sword_swing2"))
+        heavy = False
+        if self.player.strikes:  # 칼을 휘두름: 같은 휘두르는 소리를 타마다 높낮이만 바꿔 (1타·2타 올려베기·3타 찌르기)
+            step = self.player.combo.index
+            heavy = step >= 2
+            self.sounds.emit(("sword_swing1", "sword_swing2", "sword_thrust")[min(step, 2)])
+        hit_suffix = "_heavy" if heavy else ""  # 3타로 맞히면 낮고 묵직한 타격음
         for strike in self.player.strikes:
             tiles = attack_tiles(strike, self.tile_map.is_wall)
             for dummy in self.dummies:
                 if (dummy.col, dummy.row) in tiles and dummy.take_hit(strike.damage, strike.direction):
-                    self.sounds.emit("hit_flesh", dummy.col, dummy.row)
+                    self.sounds.emit("hit_straw" + hit_suffix, dummy.col, dummy.row)
                     if strike.element == config.BURN_ELEMENT:
                         dummy.ignite()  # 불 속성 칼: 불이 붙음
                     elif strike.element == config.CHARGE_ELEMENT:
@@ -211,7 +226,7 @@ class FieldScene:
                     continue
                 if monster.take_hit(strike.damage, strike.direction):
                     hard = monster_kind(monster) in ("golem", "sentinel")  # 돌·쇠는 딱딱한 소리
-                    self.sounds.emit("hit_stone" if hard else "hit_flesh", *monster.center)
+                    self.sounds.emit(("hit_stone" if hard else "hit_flesh") + hit_suffix, *monster.center)
                     self._aggro_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element == config.BURN_ELEMENT:
                         monster.ignite()

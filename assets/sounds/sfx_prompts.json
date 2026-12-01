@@ -1,58 +1,240 @@
 {
   "_note": "2026-12-01 사용자 결정: 효과음은 PixelLab create_sound_effect 로 생성 (몬스터·함정·주인공). 이름 → [프롬프트, 초]. 파일은 sfx/<이름>.wav",
-  "sword_swing1": ["a quick light sword swing whoosh through the air", 0.5],
-  "sword_swing2": ["an upward rising sword slash whoosh, slightly heavier", 0.5],
-  "sword_thrust": ["a fast sword thrust stab, sharp short whoosh", 0.5],
-  "hit_flesh": ["a sword slicing hit on a monster, short meaty impact", 0.6],
-  "hit_stone": ["a sword striking hard stone, sharp clink with small crumble", 0.6],
-  "parry": ["a metal sword parry, loud clang with a bright ringing tail", 0.8],
-  "dodge": ["a quick dash, whoosh of cloth and air", 0.5],
-  "jump": ["a light jump, cloth rustle and boots pushing off stone", 0.5],
-  "land": ["a soft landing thud of boots on a stone floor", 0.5],
-  "player_hurt": ["a young hooded adventurer short grunt of pain", 0.6],
-  "enchant_fire": ["fire igniting along a sword blade, rising whoosh and crackle", 1.2],
-  "enchant_lightning": ["electric crackle charging up a sword blade", 1.2],
-  "enchant_dark": ["dark magic swirling into a blade, deep eerie whoosh", 1.2],
-  "discharge": ["a burst of electricity discharging, loud zap and crackle", 1.0],
-  "burn_ignite": ["something catching fire, quick flame whoosh", 0.6],
-  "golem_wake": ["a stone golem awakening, deep grinding rumble of rocks", 1.2],
-  "golem_slam": ["heavy stone fists slamming the ground, deep boom", 1.0],
-  "golem_kick": ["a heavy stone leg kick swinging, low whoosh", 0.7],
-  "golem_stomp": ["a massive stomp shaking the ground, rumble with falling debris", 1.5],
-  "golem_laser_charge": ["magical energy charging up, rising humming whine", 3.0],
-  "golem_laser_fire": ["a laser beam blast hitting and exploding", 1.2],
-  "golem_death": ["a stone golem crumbling apart into a pile of rubble", 2.5],
-  "spider_wake": ["a giant spider angry hiss and clicking mandibles", 0.8],
-  "spider_leap": ["a giant spider leaping, fast skittering legs", 0.6],
-  "spider_land": ["a heavy creature landing with a thump and skitter of legs", 0.8],
-  "spider_web": ["a spider spitting a sticky web, wet thwip", 0.6],
-  "spider_claw": ["a spider claw slashing strike on stone", 0.5],
-  "spider_death": ["a giant spider death screech and collapse", 1.5],
-  "sentinel_wake": ["an armored guard stirring, metal armor shuffle and low grunt", 0.8],
-  "sentinel_thrust": ["a spear thrust with a whoosh and metal rattle", 0.6],
-  "sentinel_charge": ["an armored warrior charging, heavy running footsteps and shield rattle", 1.5],
-  "sentinel_crash": ["a metal tower shield crashing into a stone wall, loud bang", 1.0],
-  "sentinel_slam": ["a heavy metal shield slammed into the ground, deep boom", 1.0],
-  "guard_block": ["a metal shield blocking a sword strike, clang", 0.6],
-  "sentinel_death": ["a suit of armor collapsing to the floor, metal clatter", 1.5],
-  "miner_wake": ["a small gruff goblin miner grunt", 0.6],
-  "miner_slam": ["a pickaxe slamming into a stone floor, sharp crack", 0.8],
-  "miner_pull": ["a small creature straining and grunting, pulling a stuck pickaxe from rock", 1.2],
-  "miner_release": ["a pickaxe yanked free from stone, scrape and pop", 0.6],
-  "miner_sweep": ["a heavy pickaxe horizontal swing, deep whoosh", 0.7],
-  "miner_run": ["quick small footsteps running on stone", 0.6],
-  "miner_death": ["a small creature death groan and a metal tool clattering down", 1.2],
-  "spike_up": ["metal spikes shooting up from the floor, sharp metallic shing", 0.5],
-  "axe_swing": ["a large pendulum blade swinging past, heavy whoosh", 0.8],
-  "arrow_fire": ["a crossbow bolt fired from a wall trap, twang and whoosh", 0.5],
-  "arrow_break": ["an arrow snapping against stone", 0.5],
-  "flame_warn": ["a hiss of gas with crackling embers", 0.8],
-  "flame_burst": ["a jet of fire roaring out of a nozzle", 1.2],
-  "boulder_rumble": ["heavy stones grinding and rumbling", 0.8],
-  "boulder_roll": ["a huge boulder rolling over a stone floor, rumbling", 2.5],
-  "boulder_crash": ["a boulder smashing into a wall and breaking apart", 1.2],
-  "tesla_zap": ["an electric arc buzzing and zapping", 1.0],
-  "shock": ["an electric shock zap with sizzling crackle", 1.0],
-  "door_open": ["an iron portcullis gate rising with rattling chains", 1.5],
-  "stage_clear": ["a short triumphant fantasy fanfare jingle", 2.0]
+  "sword_swing1": [
+    "a quick light sword swing whoosh through the air",
+    0.5
+  ],
+  "sword_swing2": [
+    "an upward rising sword slash whoosh, slightly heavier",
+    0.5
+  ],
+  "sword_thrust": [
+    "a fast sword thrust stab, sharp short whoosh",
+    0.5
+  ],
+  "hit_flesh": [
+    "a sword slicing hit on a monster, short meaty impact",
+    0.6
+  ],
+  "hit_stone": [
+    "a sword striking hard stone, sharp clink with small crumble",
+    0.6
+  ],
+  "parry": [
+    "a metal sword parry, loud clang with a bright ringing tail",
+    0.8
+  ],
+  "dodge": [
+    "a quick dash, whoosh of cloth and air",
+    0.5
+  ],
+  "jump": [
+    "a light jump, cloth rustle and boots pushing off stone",
+    0.5
+  ],
+  "land": [
+    "a soft landing thud of boots on a stone floor",
+    0.5
+  ],
+  "player_hurt": [
+    "a young hooded adventurer short grunt of pain",
+    0.6
+  ],
+  "enchant_fire": [
+    "fire igniting along a sword blade, rising whoosh and crackle",
+    1.2
+  ],
+  "enchant_lightning": [
+    "electric crackle charging up a sword blade",
+    1.2
+  ],
+  "enchant_dark": [
+    "dark magic swirling into a blade, deep eerie whoosh",
+    1.2
+  ],
+  "discharge": [
+    "a burst of electricity discharging, loud zap and crackle",
+    1.0
+  ],
+  "burn_ignite": [
+    "something catching fire, quick flame whoosh",
+    0.6
+  ],
+  "golem_wake": [
+    "a stone golem awakening, deep grinding rumble of rocks",
+    1.2
+  ],
+  "golem_slam": [
+    "heavy stone fists slamming the ground, deep boom",
+    1.0
+  ],
+  "golem_kick": [
+    "a heavy stone leg kick swinging, low whoosh",
+    0.7
+  ],
+  "golem_stomp": [
+    "a massive stomp shaking the ground, rumble with falling debris",
+    1.5
+  ],
+  "golem_laser_charge": [
+    "magical energy charging up, rising humming whine",
+    3.0
+  ],
+  "golem_laser_fire": [
+    "a laser beam blast hitting and exploding",
+    1.2
+  ],
+  "golem_death": [
+    "a stone golem crumbling apart into a pile of rubble",
+    2.5
+  ],
+  "spider_wake": [
+    "a giant spider angry hiss and clicking mandibles",
+    0.8
+  ],
+  "spider_leap": [
+    "a giant spider leaping, fast skittering legs",
+    0.6
+  ],
+  "spider_land": [
+    "a heavy creature landing with a thump and skitter of legs",
+    0.8
+  ],
+  "spider_web": [
+    "a spider spitting a sticky web, wet thwip",
+    0.6
+  ],
+  "spider_claw": [
+    "a spider claw slashing strike on stone",
+    0.5
+  ],
+  "spider_death": [
+    "a giant spider death screech and collapse",
+    1.5
+  ],
+  "sentinel_wake": [
+    "an armored guard stirring, metal armor shuffle and low grunt",
+    0.8
+  ],
+  "sentinel_thrust": [
+    "a spear thrust with a whoosh and metal rattle",
+    0.6
+  ],
+  "sentinel_charge": [
+    "an armored warrior charging, heavy running footsteps and shield rattle",
+    1.5
+  ],
+  "sentinel_crash": [
+    "a metal tower shield crashing into a stone wall, loud bang",
+    1.0
+  ],
+  "sentinel_slam": [
+    "a heavy metal shield slammed into the ground, deep boom",
+    1.0
+  ],
+  "guard_block": [
+    "a metal shield blocking a sword strike, clang",
+    0.6
+  ],
+  "sentinel_death": [
+    "a suit of armor collapsing to the floor, metal clatter",
+    1.5
+  ],
+  "miner_wake": [
+    "a small gruff goblin miner grunt",
+    0.6
+  ],
+  "miner_slam": [
+    "a pickaxe slamming into a stone floor, sharp crack",
+    0.8
+  ],
+  "miner_pull": [
+    "a small creature straining and grunting, pulling a stuck pickaxe from rock",
+    1.2
+  ],
+  "miner_release": [
+    "a pickaxe yanked free from stone, scrape and pop",
+    0.6
+  ],
+  "miner_sweep": [
+    "a heavy pickaxe horizontal swing, deep whoosh",
+    0.7
+  ],
+  "miner_run": [
+    "quick small footsteps running on stone",
+    0.6
+  ],
+  "miner_death": [
+    "a small creature death groan and a metal tool clattering down",
+    1.2
+  ],
+  "spike_up": [
+    "metal spikes shooting up from the floor, sharp metallic shing",
+    0.5
+  ],
+  "axe_swing": [
+    "a large pendulum blade swinging past, heavy whoosh",
+    0.8
+  ],
+  "arrow_fire": [
+    "a crossbow bolt fired from a wall trap, twang and whoosh",
+    0.5
+  ],
+  "arrow_break": [
+    "an arrow snapping against stone",
+    0.5
+  ],
+  "flame_warn": [
+    "a hiss of gas with crackling embers",
+    0.8
+  ],
+  "flame_burst": [
+    "a jet of fire roaring out of a nozzle",
+    1.2
+  ],
+  "boulder_rumble": [
+    "heavy stones grinding and rumbling",
+    0.8
+  ],
+  "boulder_roll": [
+    "a huge boulder rolling over a stone floor, rumbling",
+    2.5
+  ],
+  "boulder_crash": [
+    "a boulder smashing into a wall and breaking apart",
+    1.2
+  ],
+  "tesla_zap": [
+    "an electric arc buzzing and zapping",
+    1.0
+  ],
+  "shock": [
+    "an electric shock zap with sizzling crackle",
+    1.0
+  ],
+  "door_open": [
+    "an iron portcullis gate rising with rattling chains",
+    1.5
+  ],
+  "stage_clear": [
+    "a short triumphant fantasy fanfare jingle",
+    2.0
+  ],
+  "_note2": "2026-12-01 사용자 지적(평타 1·2·3타 소리가 따로 놀고 때리는 느낌이 없음)으로 sword_swing1/2·sword_thrust·hit_flesh·hit_stone 은 아래 raw_sword 원본에서 build_sword_sfx.py 가 다시 만듦 (위 같은 이름 프롬프트는 예전 것). parry·golem_death 는 사용자가 구해 온 소리로 바꿈 (import_user_sfx.py), burning_loop 도 사용자 소리.",
+  "raw_sword/sword_whoosh_base": [
+    "a single sharp steel sword swing, crisp clean whoosh of one blade cutting the air, short",
+    1.0
+  ],
+  "raw_sword/sword_hit_flesh": [
+    "a steel sword slash striking and cutting into a creature, sharp metallic slice with a heavy meaty thud on impact",
+    1.0
+  ],
+  "raw_sword/sword_hit_stone": [
+    "a steel sword blade striking hard stone, loud sharp metallic clang with a stone crack on impact",
+    1.0
+  ],
+  "raw_sword/sword_hit_straw": [
+    "a steel sword slashing through a straw training dummy, crunchy straw and wood thump on impact",
+    1.0
+  ]
 }

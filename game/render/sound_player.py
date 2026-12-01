@@ -12,17 +12,19 @@ import time
 import pico2d
 
 from game import config
+from game.audio.sounds import SoundEvent
 
 try:  # pico2d 가 쓰는 SDL_mixer 함수 (채널마다 볼륨을 따로 정하려고 직접 부름)
-    from sdl2.sdlmixer import Mix_AllocateChannels, Mix_PlayChannel, Mix_Volume
+    from sdl2.sdlmixer import Mix_AllocateChannels, Mix_HaltChannel, Mix_PlayChannel, Mix_Volume
 except ImportError:  # pragma: no cover
-    Mix_AllocateChannels = Mix_PlayChannel = Mix_Volume = None
+    Mix_AllocateChannels = Mix_HaltChannel = Mix_PlayChannel = Mix_Volume = None
 
 
 class SoundPlayer:
     def __init__(self) -> None:
         self._wavs: dict[str, object] = {}
         self._last: dict[str, float] = {}
+        self._loop_channels: dict[str, int] = {}  # 반복 재생 중인 소리 → 채널
         self.enabled = bool(getattr(pico2d.pico2d, "audio_on", False)) and Mix_PlayChannel is not None
         if self.enabled:
             Mix_AllocateChannels(config.SOUND_CHANNELS)
@@ -37,6 +39,25 @@ class SoundPlayer:
             if self._wavs[name] is None:
                 print(f"WARNING: 효과음을 불러오지 못했습니다: {path}")
         return self._wavs[name]
+
+    def update_loops(self, loops: dict, listener: tuple[float, float]) -> None:
+        """반복 소리 (예: 불타는 소리): loops 에 있으면 계속 울리며 가장 가까운 자리로 볼륨을 맞추고, 빠지면 멈춘다."""
+        if not self.enabled:
+            return
+        for name, (col, row) in loops.items():
+            volume = self.volume_at(SoundEvent(name, col, row), listener)
+            channel = self._loop_channels.get(name)
+            if channel is None:
+                wav = self._wav(name)
+                if wav is None:
+                    continue
+                channel = Mix_PlayChannel(-1, wav.wav, -1)
+                if channel < 0:
+                    continue
+                self._loop_channels[name] = channel
+            Mix_Volume(channel, int(128 * min(1.0, volume)))
+        for name in [n for n in self._loop_channels if n not in loops]:
+            Mix_HaltChannel(self._loop_channels.pop(name))
 
     def volume_at(self, event, listener: tuple[float, float]) -> float:
         """0~1. 소리가 난 칸과 주인공 사이 거리로 줄인 볼륨 × 소리마다 정한 크기 × 전체 볼륨."""

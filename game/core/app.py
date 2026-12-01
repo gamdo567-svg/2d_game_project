@@ -48,6 +48,7 @@ def run(max_frames: int | None = None, test_room: bool = False) -> int:
 
             scene.update(dt, input_state)
             sound_player.play(scene.sounds.take(), scene.player_tile)  # 이번 프레임에 난 효과음 (주인공과 거리로 볼륨)
+            sound_player.update_loops(scene.loops, scene.player_tile)  # 불타는 소리처럼 계속 울리는 소리
 
             pico2d.clear_canvas()
             scene.draw(renderer)

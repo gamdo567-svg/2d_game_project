@@ -45,6 +45,10 @@ class Stage:
         return self.room.player_tile
 
     @property
+    def loops(self) -> dict:
+        return self.room.loops
+
+    @property
     def room(self) -> FieldScene:
         return self.rooms[self.index]
 

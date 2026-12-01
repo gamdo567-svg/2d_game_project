@@ -45,7 +45,8 @@ SOUND_CHANNELS = 32  # 동시에 울릴 수 있는 소리 수
 # 소리마다 크기 (1 이 기본). 자주 나거나 긴 소리는 작게
 SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_warn": 0.5, "spike_up": 0.6,
               "axe_swing": 0.7, "arrow_fire": 0.8, "golem_laser_charge": 0.7, "land": 0.6, "jump": 0.6,
-              "sword_swing1": 0.8, "sword_swing2": 0.8, "sword_thrust": 0.8, "miner_pull": 0.8}
+              "sword_swing1": 0.75, "sword_swing2": 0.75, "sword_thrust": 0.75, "miner_pull": 0.8,
+              "burning_loop": 0.5}
 # 1스테이지 (2026-11-30 사용자 결정: 방 5개, 방마다 크기가 다름, 앞뒤로 오감, 마지막 방은 몬스터를 다 잡으면 출구가 열림)
 STAGE1_MAPS = [MAP_DIR / f"stage1_{i}.txt" for i in range(1, 6)]
 STAGE1_NAMES = ["1-1", "1-2", "1-3", "1-4", "1-5"]

@@ -63,8 +63,18 @@ class SceneSoundsTest(unittest.TestCase):
                           "#P.......#",
                           "##########"])
         names = run(scene, 4.0, [Action.ATTACK])
-        for name in ("arrow_fire", "spike_up", "sword_swing1"):
+        for name in ("arrow_fire", "spike_up", "sword_swing1", "sword_swing2"):
             self.assertIn(name, names)
+
+
+class LoopTest(unittest.TestCase):
+    def test_burning_loop_while_something_burns(self):
+        scene = scene_of(["######",
+                          "#P.D.#",
+                          "######"])
+        self.assertEqual(scene.loops, {})
+        scene.dummies[0].ignite()
+        self.assertIn("burning_loop", scene.loops)
 
 
 class SoundFilesTest(unittest.TestCase):
@@ -76,11 +86,15 @@ class SoundFilesTest(unittest.TestCase):
         sources += (ROOT / "game" / "scenes" / "stage.py").read_text(encoding="utf-8")
         used |= set(re.findall(r'emit\("([a-z_0-9]+)"', sources))
         used |= {f"enchant_{e}" for e in config.SWORD_ELEMENTS} | {"sword_swing1", "sword_swing2", "sword_thrust",
-                                                                     "hit_stone", "hit_flesh", "flame_warn", "flame_burst"}
+                                                                     "flame_warn", "flame_burst", "burning_loop"}
+        used |= {f"hit_{t}{h}" for t in ("flesh", "stone", "straw") for h in ("", "_heavy")}
+        # 출처: PixelLab 프롬프트, 칼 소리 레시피(build_sword_sfx.py), 사용자가 구해 온 소리(import_user_sfx.py)
         prompts = json.loads((ROOT / "assets" / "sounds" / "sfx_prompts.json").read_text(encoding="utf-8"))
+        sources = (ROOT / "assets" / "sounds" / "build_sword_sfx.py").read_text(encoding="utf-8")
+        sources += (ROOT / "assets" / "sounds" / "import_user_sfx.py").read_text(encoding="utf-8")
         for name in used:
             self.assertTrue((config.SOUND_DIR / f"{name}.wav").exists(), name)
-            self.assertIn(name, prompts)
+            self.assertTrue(name in prompts or f'"{name}"' in sources, name)
 
 
 if __name__ == "__main__":
