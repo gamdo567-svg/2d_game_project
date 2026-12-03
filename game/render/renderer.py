@@ -94,6 +94,15 @@ class Renderer:
         image.composite_draw(0, "", (left + right) / 2, (bottom + top) / 2, right - left, top - bottom)
         image.opacify(1.0)
 
+    def fill_plasma(self, left: float, bottom: float, right: float, top: float, alpha: float) -> None:
+        """분홍빛 번짐 (플라즈마, 2026-12-04). 1×1 그림(effects/plasma_pixel.png)을 늘려 비치게 그린다."""
+        image = self._image(str(config.EFFECT_IMAGE_DIR / "plasma_pixel.png"))
+        if image is None:
+            return
+        image.opacify(max(0.0, min(1.0, alpha)))
+        image.composite_draw(0, "", (left + right) / 2, (bottom + top) / 2, right - left, top - bottom)
+        image.opacify(1.0)
+
     def draw_line(self, x1: float, y1: float, x2: float, y2: float, color: Color) -> None:
         r, g, b = color
         pico2d.draw_line(x1, y1, x2, y2, r, g, b)

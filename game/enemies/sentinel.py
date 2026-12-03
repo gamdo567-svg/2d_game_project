@@ -316,8 +316,9 @@ class Sentinel:
             self.burst_now = True
             self.static.burst(self.charge.shock_power)
         if damage and self.alive:
-            self._lose_hp(damage, DamagePopup(damage, color=self.charge.text_color))
-        self.static.update(dt, self.charge.value, self.charge.shocked, self.charge.gather_progress, self.charge.release)
+            self._lose_hp(damage, DamagePopup(damage, color=self.charge.text_color,
+                                    size=config.PLASMA_STRIKE_TEXT_SIZE if self.charge.just_struck else None))
+        self.static.update(dt, self.charge.static_level, self.charge.shocked, self.charge.gather_progress, self.charge.release)
         if self.aggro_mark_age >= 0.0:
             self.aggro_mark_age += dt
             if self.aggro_mark_age > config.AGGRO_MARK_TIME:
@@ -823,7 +824,7 @@ class Sentinel:
         if not self.alive:
             return
         draw_burn(renderer, self.flames, cx, bottom, behind=False)
-        draw_static(renderer, self.static, cx, bottom, self.charge.dark_look)
+        draw_static(renderer, self.static, cx, bottom, self.charge.dark_look, self.charge.plasma_look)
         bar_top = top + 6 * s
         if self.state in (STUNNED, WALL_STUN):
             draw_stun_stars(renderer, cx, top + 2 * s, s, self.stun_time)
@@ -837,10 +838,10 @@ class Sentinel:
             renderer.fill_rect(cx - 20 * s, bar_top - 3 * s, cx + 20 * s, bar_top - 1 * s, config.COLOR_BAR_BACK)
             renderer.fill_rect(cx - 20 * s, bar_top - 3 * s, cx - 20 * s + 40 * s * self.posture.value,
                                bar_top - 1 * s, config.COLOR_POSTURE)
-            draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 20 * s, dark=self.charge.dark_look)
+            draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 20 * s, dark=self.charge.dark_look, plasma=self.charge.plasma_look)
         for popup in self.popups:
             rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
-            renderer.draw_text(cx - 10 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
+            renderer.draw_text(cx - 10 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color, popup.size)
 
     def _draw_body(self, renderer, cx: float, bottom: float) -> float:
         """몸 그림 (방향·동작별 시트). 못 읽으면 임시 도형. 머리 꼭대기 높이(화면)를 돌려준다."""

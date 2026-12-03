@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass, field
 
 from game.player.sword_lightning import _line
-from game.player.sword_lightning import BLUE as SWORD_BLUE, CYAN as SWORD_CYAN, DARK_PALETTE, WHITE as SWORD_WHITE
+from game.player.sword_lightning import BLUE as SWORD_BLUE, CYAN as SWORD_CYAN, DARK_PALETTE, PLASMA_PALETTE, WHITE as SWORD_WHITE
 
 FIRE_HEAT = [  # 열 문턱 → 색 (높은 것부터)
     (2.0, (255, 248, 214)),
@@ -69,6 +69,7 @@ class EnchantFX:
     bolts: list[Bolt] = field(default_factory=list)
     _bolt_source: tuple[float, float, float] | None = None  # 전기 폭발: (x, y, 남은 시간) 동안 번개를 계속 뻗음
     dark_bolts: bool = False  # 검은 번개 (2026-12-04): 번개·스파크를 검은 심 + 보라로
+    plasma_bolts: bool = False  # 플라즈마 (2026-12-04): 번개·스파크를 흰 심 + 분홍으로
 
     @property
     def active(self) -> bool:
@@ -114,8 +115,15 @@ class EnchantFX:
                 a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(40, 80)
                 self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp, rng.uniform(2.0, 3.4),
                                                rng.uniform(0.45, 0.6), "shadow", pull=(cx, cy)))
-        elif element in ("lightning", "dark_lightning"):
+        elif element in ("lightning", "dark_lightning", "plasma"):
             self.dark_bolts = element == "dark_lightning"
+            self.plasma_bolts = element == "plasma"
+            if self.plasma_bolts:  # 플라즈마: 번개와 함께 불똥도 튐 (불 + 전기)
+                for _ in range(24):
+                    x, y = on_blade()
+                    a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(60, 130)
+                    self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp, 0, rng.uniform(0.25, 0.5),
+                                                   "ember", gravity=50))
             if self.dark_bolts:  # 검은 번개: 둘레의 그림자가 칼로 빨려 듦 (흡수)
                 for _ in range(26):
                     a, d = rng.uniform(0, 2 * math.pi), rng.uniform(14, 26)
@@ -155,13 +163,14 @@ class EnchantFX:
             elif element == "dark_flame":
                 self.particles.append(Particle(x, y, vx, vy, rng.choice((0, 0, 1.6)), rng.uniform(0.25, 0.5),
                                                "dember", gravity=-140))
-            elif element in ("lightning", "dark_lightning"):
+            elif element in ("lightning", "dark_lightning", "plasma"):
                 self.particles.append(Particle(x, y, vx * 1.3, vy * 1.3, 0, rng.uniform(0.12, 0.28), "spark"))
             elif element == "dark":
                 self.particles.append(Particle(x, y, vx, vy, rng.uniform(1.2, 2.2), rng.uniform(0.3, 0.55), "drop",
                                                gravity=-160))
-        if element in ("lightning", "dark_lightning"):  # 털어낸 쪽으로 짧은 번개 몇 줄기
+        if element in ("lightning", "dark_lightning", "plasma"):  # 털어낸 쪽으로 짧은 번개 몇 줄기
             self.dark_bolts = element == "dark_lightning"
+            self.plasma_bolts = element == "plasma"
             for _ in range(3):
                 t = rng.uniform(0.5, 1.0)
                 x, y = hx + (tx - hx) * t, hy + (ty - hy) * t
@@ -287,7 +296,8 @@ class EnchantFX:
             elif p.kind == "speck":
                 out.append((math.floor(p.px), math.floor(p.py), GREY))
                 out.append((math.floor(p.x), math.floor(p.y), PALE))
-        if self.dark_bolts:  # 검은 번개: 흰 심은 검게, 파랑·하늘은 보라로
-            swap = {WHITE: DARK_PALETTE[SWORD_WHITE], BLUE: DARK_PALETTE[SWORD_BLUE], CYAN: DARK_PALETTE[SWORD_CYAN]}
+        if self.dark_bolts or self.plasma_bolts:  # 검은 번개: 흰 심은 검게, 파랑·하늘은 보라로 / 플라즈마: 분홍
+            palette = DARK_PALETTE if self.dark_bolts else PLASMA_PALETTE
+            swap = {WHITE: palette[SWORD_WHITE], BLUE: palette[SWORD_BLUE], CYAN: palette[SWORD_CYAN]}
             out = [(o[0], o[1], swap.get(o[2], o[2]), *o[3:]) if o[2] is not None else o for o in out]
         return out

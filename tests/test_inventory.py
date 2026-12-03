@@ -91,12 +91,14 @@ class PlayerInventoryTest(unittest.TestCase):
         inv = self.player.inventory
         lightning = next(a for a, i in inv.bag.items() if i == Rune("lightning"))
         self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불·어둠·전기 셋은 짝이 없음
-        dark = inv.runes[1]
-        inv.move((RUNE, 1), (BAG, (8, 4)))
-        self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불 + 전기도 아직 짝이 없음
-        inv.move((BAG, (8, 4)), (RUNE, 1))
-        self.assertEqual(inv.runes[1], dark)
-        self.assertTrue(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꾸면 전기 + 어둠 = 검은 번개
+        inv.runes = [Rune("fire"), Rune("fire"), None]
+        self.assertFalse(inv.magic_allowed())  # 같은 마법 룬 두 개도 안 됨
+        inv.runes = [Rune("fire"), Rune("dark"), None]
+        self.assertTrue(inv.move((BAG, lightning), (RUNE, 1)))  # 어둠과 바꾸면 불 + 전기 = 플라즈마
+        self.player.sync_runes()
+        self.assertEqual(self.player.enchant.selected, "plasma")
+        self.assertTrue(inv.move((RUNE, 0), (BAG, (8, 4))))
+        inv.runes[0] = Rune("dark")
         self.player.sync_runes()
         self.assertEqual(self.player.enchant.selected, "dark_lightning")
 

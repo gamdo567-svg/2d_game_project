@@ -1646,6 +1646,16 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-076 플라즈마 (2026-12-04)
+
+- 사용자 결정: 불 + 전기, 찌릿찌릿 도트 → 도트가 게이지를 채움 → 납도(E 로 끔)하면 큰 번개 한 방. 수치는 Claude 제안 (`PLASMA_*`).
+- 로직은 `Charge` 안 (`ignite_plasma`, `plasma_time`, `plasma_strike` → 다음 update 에서 한 번에, 짧은 감전 `plasma_shock`):
+  모든 상대가 감전 피해를 같은 길(`charge.update` → 피해 숫자·죽음)로 처리해서 상대 코드를 거의 건드리지 않음.
+  게이지는 마지막으로 채운 마법을 기억 (`dark`/`plasma`), 큰 번개는 플라즈마로 찬 게이지만 씀.
+- 그림: 검은 `LightningField(palette=PLASMA_PALETTE)`, 상대는 `draw_static(plasma)` + `Renderer.fill_plasma`, 테두리·달아오름은
+  `*_rim_plasma.png`·`*_charge_plasma.png` (`build_dark_shock.py` 에 분홍 단계 추가, 이름 끝은 `Charge.rim_suffix`).
+  큰 번개는 장면이 그림 (`FieldScene._draw_plasma_bolts`, 0.04초마다 다시 꺾임). 큰 피해 숫자는 `DamagePopup.size`.
+
 ## D-075 검은 번개 (2026-12-04)
 
 - 사용자 결정: 전기 + 어둠, 방전 피해는 전기의 절반, 준 피해의 절반만큼 회복 → 같은 날 조정: 0.4 배, 1/4 회복. `RUNE_COMBOS`·`MAGIC_PARTS` 에 추가,

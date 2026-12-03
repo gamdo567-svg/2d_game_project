@@ -330,7 +330,8 @@ class Golem:
     def _shock_damage(self, damage: int) -> None:
         """감전 동안 빠르게 나눠 깎이는 피해 (하늘색 숫자가 연달아 튐)."""
         self.hp = max(0, self.hp - damage)
-        self.popups.append(DamagePopup(damage, color=self.charge.text_color))
+        self.popups.append(DamagePopup(damage, color=self.charge.text_color,
+                                    size=config.PLASMA_STRIKE_TEXT_SIZE if self.charge.just_struck else None))
         if self.hp == 0:
             self._die()
 
@@ -398,7 +399,7 @@ class Golem:
             self._shock_burst()
         if damage and self.alive:
             self._shock_damage(damage)
-        self.static.update(dt, self.charge.value, self.charge.shocked, self.charge.gather_progress, self.charge.release)
+        self.static.update(dt, self.charge.static_level, self.charge.shocked, self.charge.gather_progress, self.charge.release)
         if self.charge.frozen and self.alive:
             return  # 전기가 모이는 동안·감전: 그 자리에 굳어 아무것도 하지 않음 (걷던 칸도 멈춤)
         if self._move_t < 1.0:
@@ -665,7 +666,7 @@ class Golem:
             core_y = self._draw_shapes(renderer, cx, bottom)
             bar_top = bottom + 66 * s
         draw_burn(renderer, self.flames, cx, bottom, behind=False)  # 타는 불꽃·불티·연기
-        draw_static(renderer, self.static, cx, bottom, self.charge.dark_look)  # 정전기·감전 번개
+        draw_static(renderer, self.static, cx, bottom, self.charge.dark_look, self.charge.plasma_look)  # 정전기·감전 번개
         if self._draw_laser(renderer, grid, cx, bottom):
             pass
         elif self.state == WINDUP and self.pattern == LASER:
@@ -685,7 +686,7 @@ class Golem:
         if self.state == DORMANT:
             for popup in self.popups:  # 휴면 중에는 막대 없이 피해 숫자만
                 rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
-                renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
+                renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color, popup.size)
             return
         # 체력·패링 게이지 막대 (머리 위)
         renderer.fill_rect(cx - 26 * s, bar_top, cx + 26 * s, bar_top + 3 * s, config.COLOR_BAR_BACK)
@@ -694,10 +695,10 @@ class Golem:
         renderer.fill_rect(cx - 26 * s, bar_top - 3 * s, cx + 26 * s, bar_top - 1 * s, config.COLOR_BAR_BACK)
         renderer.fill_rect(cx - 26 * s, bar_top - 3 * s, cx - 26 * s + 52 * s * self.posture.value, bar_top - 1 * s,
                            config.COLOR_POSTURE)
-        draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 26 * s, dark=self.charge.dark_look)  # 파란 전기 게이지 (찼을 때만)
+        draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 26 * s, dark=self.charge.dark_look, plasma=self.charge.plasma_look)  # 파란 전기 게이지 (찼을 때만)
         for popup in self.popups:
             rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
-            renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
+            renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color, popup.size)
 
     def _draw_aggro_mark(self, renderer, cx: float, base_y: float) -> None:
         draw_aggro_mark(renderer, self.aggro_mark_age, cx, base_y)
@@ -717,13 +718,13 @@ class Golem:
             layers = {BLACK: [base + "_black.png", base + "_bones_light.png"],
                       WHITE: [base + "_white.png", base + "_bones_dark.png"]}.get(look, [self.sprite_path()])
             if self.charge.shock_rim:
-                layers.insert(0, base + ("_rim_dark.png" if self.charge.draining else "_rim.png"))  # 검은 번개는 보라
+                layers.insert(0, base + f"_rim{self.charge.rim_suffix}.png")  # 검은 번개 보라·플라즈마 분홍
             jx, jy = self.charge.shock_jitter
             foot = bottom - config.GOLEM_SPRITE_FOOT_MARGIN[self.view] * s + jy * s
             drawn = False
             for path in layers:
                 drawn = bool(renderer.draw_sprite_frame(path, 0, size, size, cx + jx * s, foot, size * s, size * s)) or drawn
-            glow = base + ("_charge_dark.png" if self.charge.draining else "_charge.png")
+            glow = base + f"_charge{self.charge.rim_suffix}.png"
             draw_charge_glow(renderer, self.charge, glow, 0, (size, size), cx + jx * s, foot)
             return drawn
         if self.flash_left > 0.0 and int(self.flash_left / 0.03) % 2 == 0:

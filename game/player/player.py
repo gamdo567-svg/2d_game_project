@@ -35,7 +35,7 @@ from game.combat.web import Snare
 from game.player.shadow_clone import ShadowClones
 from game.player.enchant_fx import EnchantFX
 from game.player.sword_dark import DarkField
-from game.player.sword_lightning import DARK_PALETTE, SWORD_SHAPE, BladeShape, LightningField
+from game.player.sword_lightning import DARK_PALETTE, PLASMA_PALETTE, SWORD_SHAPE, BladeShape, LightningField
 from game.player.state_machine import (ATTACK, DODGE, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
                                        PlayerStateMachine)
 from game.world.grid import Grid
@@ -203,7 +203,8 @@ class Player:
         self.effect_clock = 0.0  # 검 이펙트 반복 재생 시간
         # 전기·어둠 이펙트는 시트 대신 게임이 도는 동안 계산해 만든다 (SWORD_PROCEDURAL_ELEMENTS)
         self.procedural = {"lightning": LightningField(), "dark": DarkField(),
-                           "dark_lightning": LightningField(palette=DARK_PALETTE)}  # 검은 번개 (2026-12-04)
+                           "dark_lightning": LightningField(palette=DARK_PALETTE),  # 검은 번개 (2026-12-04)
+                           "plasma": LightningField(palette=PLASMA_PALETTE)}  # 플라즈마 (2026-12-04)
         self.fx = EnchantFX()  # 입히기 폭발·털어내기 입자
         # 불 붙음 (적과 같은 규칙, game/combat/burn.py). 주인공은 회피하면 꺼진다. 지금은 불을 쓰는 적이 없다.
         self.burn = Burn()
@@ -214,6 +215,7 @@ class Player:
         self._flicked = False  # 이번 입히기에서 털어내기 입자를 냈는지
         self.shake_requests: list[dict] = []  # 장면이 읽어 화면을 흔든다
         self.discharge_requested = False  # 검의 번개를 끈 프레임 (전기 방전, 장면이 처리)
+        self.plasma_strike_requested = False  # 플라즈마를 끈 프레임 (납도: 큰 번개, 장면이 처리, 2026-12-04)
         self.clones = ShadowClones()  # 어둠 능력: 그림자 분신들
         self._clone_key: tuple | None = None  # 분신에게 알린 주인공의 마지막 타
         self.max_hp = self._rune_max_hp()  # 체력의 룬이면 늘어남 (sync_runes 가 맞춤)
@@ -323,6 +325,7 @@ class Player:
         self.effect_clock += dt
         self.shake_requests = []
         self.discharge_requested = False  # 이번 프레임에 검의 번개를 껐는지 (전기 방전, 장면이 처리)
+        self.plasma_strike_requested = False
         self.fx.update(dt)
         burn_damage = self.burn.update(dt)
         if burn_damage:  # 불 피해: 경직 없이 체력만
@@ -370,6 +373,8 @@ class Player:
                 if self.enchant.press():
                     self.combo.cancel_window()
                     self.fsm.trigger("enchant")
+                elif self.enchant.removed == config.PLASMA_ELEMENT:
+                    self.plasma_strike_requested = True  # 플라즈마를 끔(납도): 찌릿찌릿하던 상대에게 큰 번개
                 elif self.enchant.removed in config.CHARGE_ELEMENTS:
                     self.discharge_requested = True  # 검의 번개를 끔: 장면이 게이지가 찬 상대를 모두 감전시킨다
             elif self._buffered(Action.JUMP):

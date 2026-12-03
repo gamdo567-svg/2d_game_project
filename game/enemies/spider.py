@@ -315,8 +315,9 @@ class Spider:
             self.burst_now = True
             self.static.burst(self.charge.shock_power)
         if damage and self.alive:
-            self._lose_hp(damage, DamagePopup(damage, color=self.charge.text_color))
-        self.static.update(dt, self.charge.value, self.charge.shocked, self.charge.gather_progress, self.charge.release)
+            self._lose_hp(damage, DamagePopup(damage, color=self.charge.text_color,
+                                    size=config.PLASMA_STRIKE_TEXT_SIZE if self.charge.just_struck else None))
+        self.static.update(dt, self.charge.static_level, self.charge.shocked, self.charge.gather_progress, self.charge.release)
         if self.aggro_mark_age >= 0.0:
             self.aggro_mark_age += dt
             if self.aggro_mark_age > config.AGGRO_MARK_TIME:
@@ -996,7 +997,7 @@ class Spider:
         self._draw_body(renderer, ground_x, ground_y, look)
         _draw_runs(renderer, self.legs.pixels(False, leg_colors), ox, oy, s)
         draw_burn(renderer, self.flames, ground_x, bottom, behind=False)
-        draw_static(renderer, self.static, ground_x, bottom, self.charge.dark_look)
+        draw_static(renderer, self.static, ground_x, bottom, self.charge.dark_look, self.charge.plasma_look)
         if look in (BLACK, WHITE):  # 몸속은 번개 섬광 위에 한 번 더 (방전이 터지는 순간에도 심장이 보이게)
             self._draw_xray(renderer, ground_x, ground_y, look)
         if self.state == DEAD:
@@ -1015,10 +1016,10 @@ class Spider:
             renderer.fill_rect(ground_x - 22 * s, bar_top - 3 * s, ground_x + 22 * s, bar_top - 1 * s, config.COLOR_BAR_BACK)
             renderer.fill_rect(ground_x - 22 * s, bar_top - 3 * s, ground_x - 22 * s + 44 * s * self.posture.value,
                                bar_top - 1 * s, config.COLOR_POSTURE)
-            draw_charge_bar(renderer, self.charge.bar_value, ground_x, bar_top - 6 * s, 22 * s, dark=self.charge.dark_look)
+            draw_charge_bar(renderer, self.charge.bar_value, ground_x, bar_top - 6 * s, 22 * s, dark=self.charge.dark_look, plasma=self.charge.plasma_look)
         for popup in self.popups:
             rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
-            renderer.draw_text(ground_x - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
+            renderer.draw_text(ground_x - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color, popup.size)
 
     def _draw_xray(self, renderer, ground_x: float, ground_y: float, look) -> None:
         """감전: 몸속(균열 심장·핏줄·실샘·신경·독샘)이 엑스레이처럼 비침. 검은 그림자에는 밝게, 흰 그림에는 진하게."""
@@ -1053,11 +1054,11 @@ class Spider:
         renderer.draw_image_rotated(path, ground_x, y, w * s, max(1, round(h * s * scale_y)), 0.0, flip, opacity=opacity)
         view = "east" if self.view == "west" else self.view
         if self.alive and self.charge.glow > 0.0 and look not in (BLACK, WHITE):  # 방전 직전: 안의 전기가 모이며 몸이 파랗게 달아오름 (검은·흰 그림일 때는 속이 가리지 않게 빼고)
-            dark = "_dark" if self.charge.draining else ""  # 검은 번개는 보라로 달아오름
+            dark = self.charge.rim_suffix  # 검은 번개는 보라로 달아오름
             renderer.draw_image_rotated(str(config.SPIDER_IMAGE_DIR / f"shock_{view}_charge{dark}.png"), ground_x, y,
                                         w * s, h * s, 0.0, flip, opacity=min(1.0, self.charge.glow))
         if self.alive and self.charge.shock_rim:  # 감전: 몸을 감싼 전기 테두리가 깜빡임
-            dark = "_dark" if self.charge.draining else ""
+            dark = self.charge.rim_suffix
             renderer.draw_image_rotated(str(config.SPIDER_IMAGE_DIR / f"shock_{view}_rim{dark}.png"), ground_x, y,
                                         w * s, h * s, 0.0, flip)
         if self.flash_left > 0.0 and look not in (BLACK, WHITE):  # 맞으면 하얗게 번쩍 (평소 look 은 NORMAL)

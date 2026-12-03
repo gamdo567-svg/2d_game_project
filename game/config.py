@@ -332,14 +332,15 @@ PLAYER_WEAPON = "old_sword"  # 시작 장비: 낡은 검 (2026-12-03 부터 인�
 # 같은 속성으로 다시 E 를 누르면 풀린다. 지금은 그림만 (피해·추가 효과는 마법석 기획이 정해지면).
 SWORD_ELEMENTS = ("fire", "lightning", "dark")
 SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠", "dark_flame": "다크플레임",
-                       "dark_lightning": "검은 번개"}
+                       "dark_lightning": "검은 번개", "plasma": "플라즈마"}
 SWORD_ELEMENT_COLORS = {"fire": (255, 140, 50), "lightning": (120, 200, 255), "dark": (170, 110, 220),
-                        "dark_flame": (190, 120, 255), "dark_lightning": (176, 120, 255)}
+                        "dark_flame": (190, 120, 255), "dark_lightning": (176, 120, 255), "plasma": (255, 120, 210)}
 # 마법 섞기 (2026-12-04 사용자 결정): 1·2·3 으로 고르지 않고, 룬 칸에 끼운 마법 룬들로 E 가 입히는 마법이 정해진다.
 # 마법 룬 하나면 그 속성, 아래 짝이면 섞인 마법. 짝이 정해지지 않은 마법 룬끼리는 함께 끼울 수 없다 (사용자 결정).
 RUNE_COMBOS = {frozenset(("fire", "dark")): "dark_flame",  # 불 + 어둠 = 다크플레임 (꺼지지 않는 검은 불)
-               frozenset(("lightning", "dark")): "dark_lightning"}  # 전기 + 어둠 = 검은 번개 (체력 흡수, 2026-12-04)
-MAGIC_PARTS = {"dark_flame": ("fire", "dark"), "dark_lightning": ("lightning", "dark")}  # 섞인 마법 → 재료 룬 (재료 룬을 빼면 검에서도 풀림)
+               frozenset(("lightning", "dark")): "dark_lightning",  # 전기 + 어둠 = 검은 번개 (체력 흡수, 2026-12-04)
+               frozenset(("fire", "lightning")): "plasma"}  # 불 + 전기 = 플라즈마 (찌릿찌릿 도트 → 납도하면 큰 번개, 2026-12-04)
+MAGIC_PARTS = {"dark_flame": ("fire", "dark"), "dark_lightning": ("lightning", "dark"), "plasma": ("fire", "lightning")}  # 섞인 마법 → 재료 룬 (재료 룬을 빼면 검에서도 풀림)
 # 인벤토리 (2026-12-03 사용자 요청: Tab 으로 열고, 마법은 룬으로 검에 장착. 룬 칸 3, 열려 있어도 게임은 계속, 마우스로 옮김)
 # 칸 차지 (같은 날 사용자 요청: 타르코프처럼 아이템마다 차지하는 칸이 다름, 돌리기 없음): 가방은 10×6 칸,
 # 룬은 2×2, 검은 1×4 (가로 × 세로). 아이템은 붙은 칸을 모두 차지하고, 다른 아이템과 겹치게 놓을 수 없다.
@@ -443,7 +444,7 @@ SWORD_EFFECT_FPS = 12
 # (2026-11-20 사용자: 잘라 보여 주던 방식은 레이저처럼 올라가 불타오르는 느낌이 없었음)
 SWORD_EFFECT_IGNITE_FRAMES = 12
 # 시트 대신 게임이 도는 동안 계산해 만드는 속성 (game/player/sword_lightning.py). 2026-11-20 사용자: 미리 그린 번개는 일정해 보임.
-SWORD_PROCEDURAL_ELEMENTS = ("lightning", "dark", "dark_lightning")  # 어둠: 블랙홀처럼 빨아들임 (sword_dark.py)
+SWORD_PROCEDURAL_ELEMENTS = ("lightning", "dark", "dark_lightning", "plasma")  # 어둠: 블랙홀처럼 빨아들임 (sword_dark.py)
 # 불 능력 (2026-11-20 사용자 결정, game/combat/burn.py): 불 속성 칼로 맞으면 불이 붙어 체력이 서서히 깎인다.
 # 많이 때릴수록 오래 타고, 회피(대쉬)할 수 있는 캐릭터는 회피하면 꺼진다. 수치는 [임시값].
 BURN_ELEMENT = "fire"
@@ -517,6 +518,23 @@ DARK_SHOCK_COOL = (96, 44, 150)  # 끝무렵 식은 심
 COLOR_DRAIN_SHOCK_TEXT = (180, 120, 250)  # 검은 번개 감전 피해 숫자
 COLOR_DRAIN_BAR = (150, 80, 235)  # 검은 번개 게이지 막대
 COLOR_HEAL_TEXT = (120, 236, 140)  # 회복 숫자
+# 플라즈마 (2026-12-04 사용자 결정: 불 + 전기. 수치는 [제안] 임시값): 때리면 불 대신 전기가 찌릿찌릿 붙어 불처럼 도트 피해,
+# 게이지는 때릴 때가 아니라 도트 피해가 들어갈 때마다 참. E 로 끄면(납도) 찌릿찌릿이 바로 사라지고 위에서 큰 번개가 떨어져 한 방에 큰 피해.
+PLASMA_ELEMENT = "plasma"
+PLASMA_DPS = 4  # 초당 도트 피해 (불과 같음)
+PLASMA_SECONDS_PER_HIT = 2.0  # 한 대에 늘어나는 찌릿찌릿 시간
+PLASMA_MAX_SECONDS = 10.0
+PLASMA_CHARGE_PER_TICK = 0.1  # 도트 피해 한 번(1초)에 차는 게이지 (10초면 가득)
+PLASMA_STRIKE_FULL = 200  # 게이지 가득일 때 큰 번개 피해 (게이지에 비례, 한 번에)
+PLASMA_STRIKE_STUN = 0.4  # 큰 번개에 맞아 굳는 시간 (초)
+PLASMA_STATIC_MIN = 0.65  # 찌릿찌릿하는 동안 정전기 세기 최소 (게이지가 비어도 잘 보이게)
+PLASMA_STRIKE_TEXT_SIZE = 30  # 큰 번개 피해 숫자 크기 (한 방이 크게 보이게)
+PLASMA_CORE = (255, 252, 246)  # 번개 심
+PLASMA_COOL = (255, 168, 222)  # 식은 심
+COLOR_PLASMA_TEXT = (255, 140, 214)  # 플라즈마 피해 숫자
+COLOR_PLASMA_BAR = (255, 90, 190)  # 플라즈마 게이지 막대
+PLASMA_BOLT_TIME = 0.45  # 큰 번개가 보이는 시간 (초)
+PLASMA_BOLT_SHAKE = {"amplitude": 7, "duration": 0.3, "frequency": 34}  # 큰 번개 화면 흔들림
 DRAIN_POPUP_MERGE = 0.25  # 이 시간 안에 잇달아 들어온 회복은 한 숫자로 합침 (초)
 DRAIN_MOTE_TIME = 0.6  # 흡수한 생명이 상대에게서 주인공에게 흘러가는 시간 (초)
 DRAIN_MOTE_COLORS = ((236, 214, 255), (170, 96, 250), (90, 30, 140))  # 머리 → 꼬리

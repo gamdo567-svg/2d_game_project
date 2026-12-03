@@ -134,6 +134,7 @@ class FieldScene:
         self.drain_motes: list[list[float]] = []  # 검은 번개로 흡수한 생명 [시작 col, row, 나이, 굽음] (2026-12-04)
         self.heal_popups: list[list[float]] = []  # 회복 숫자 [양, 나이]
         self.rng_fx = random.Random()  # 그림용 무작위 (흡수 알갱이)
+        self.plasma_bolts: list[list[float]] = []  # 플라즈마 큰 번개 [col, row, 나이, 모양 씨앗] (2026-12-04)
         self.sounds = SoundQueue()  # 이번 프레임에 난 효과음 (재생은 game/render/sound_player.py, 2026-12-01)
         self.shake = ScreenShake()
         self._follow_player()
@@ -229,6 +230,16 @@ class FieldScene:
         if self.player.discharge_requested:  # 검의 번개를 끔: 전기 게이지가 찬 상대가 모두 감전 (2026-11-20)
             for target in [*self.dummies, *self.monsters]:
                 target.discharge()  # 안의 전기가 모이기 시작 (잠시 뒤 터짐)
+        if self.player.plasma_strike_requested:  # 플라즈마를 끔(납도): 찌릿찌릿하던 상대에게 위에서 큰 번개 (2026-12-04)
+            struck = False
+            for target in [*self.dummies, *self.monsters]:
+                if _target_alive(target) and target.charge.plasma_strike():
+                    col, row = _target_center(target)
+                    self.plasma_bolts.append([col, row, 0.0, self.rng_fx.randrange(1 << 20)])
+                    self.sounds.emit("shock", col, row)
+                    struck = True
+            if struck:
+                self.shake.start(**config.PLASMA_BOLT_SHAKE)
         heavy = False
         if self.player.strikes:  # 칼을 휘두름: 같은 휘두르는 소리를 타마다 높낮이만 바꿔 (1타·2타 올려베기·3타 찌르기)
             step = self.player.combo.index
@@ -244,6 +255,8 @@ class FieldScene:
                         dummy.ignite(strike.element == config.DARK_FLAME_ELEMENT)  # 불·다크플레임 칼: 불이 붙음
                     elif strike.element in config.CHARGE_ELEMENTS:
                         dummy.add_charge(strike.element == config.DRAIN_ELEMENT)  # 전기·검은 번개 칼: 게이지가 참
+                    elif strike.element == config.PLASMA_ELEMENT and _target_alive(dummy):
+                        dummy.charge.ignite_plasma()  # 플라즈마 칼: 찌릿찌릿 도트 (게이지는 도트가 채움)
             for monster in self.monsters:
                 if not monster.tiles.intersection(tiles):
                     continue
@@ -260,6 +273,8 @@ class FieldScene:
                         monster.ignite(strike.element == config.DARK_FLAME_ELEMENT)
                     elif strike.element in config.CHARGE_ELEMENTS:
                         monster.add_charge(strike.element == config.DRAIN_ELEMENT)
+                    elif strike.element == config.PLASMA_ELEMENT and _target_alive(monster):
+                        monster.charge.ignite_plasma()
         for dummy in self.dummies:
             dummy.update(dt)
         player_tile = (self.player.col, self.player.row)
@@ -626,6 +641,7 @@ class FieldScene:
             if effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
         self._draw_drain(renderer)  # 검은 번개로 흡수한 생명 (2026-12-04)
+        self._draw_plasma_bolts(renderer)  # 플라즈마 큰 번개 (2026-12-04)
 
         self._draw_hud(renderer)
         self.inventory_panel.draw(renderer, self.player)
@@ -809,16 +825,55 @@ class FieldScene:
                 self.heal_popups[-1][0] += healed  # 잇달아 들어오는 회복은 한 숫자로 (겹쳐 읽히지 않게)
             elif healed:
                 self.heal_popups.append([healed, 0.0])
-            col, row = target.center if hasattr(target, "center") else (target.col + 0.5, target.row + 0.7)
+            col, row = _target_center(target)
             for _ in range(3):
                 self.drain_motes.append([col + self.rng_fx.uniform(-0.3, 0.3), row + self.rng_fx.uniform(-0.2, 0.4), 0.0,
                                          self.rng_fx.uniform(-1.0, 1.0)])
+        for bolt in self.plasma_bolts:
+            bolt[2] += dt
+        self.plasma_bolts = [b for b in self.plasma_bolts if b[2] < config.PLASMA_BOLT_TIME]
         for mote in self.drain_motes:
             mote[2] += dt
         self.drain_motes = [m for m in self.drain_motes if m[2] < config.DRAIN_MOTE_TIME]
         for popup in self.heal_popups:
             popup[1] += dt
         self.heal_popups = [p for p in self.heal_popups if p[1] < config.DAMAGE_POPUP_TIME]
+
+    def _draw_plasma_bolts(self, renderer) -> None:
+        """플라즈마 큰 번개 (2026-12-04): 화면 위에서 상대에게 굵게 꺾이며 내리꽂힘 — 분홍 번짐 + 흰 심 + 갈래, 꽂힌 자리에 빛 고리.
+        0.04초마다 모양이 다시 꺾여 지직거리고, 처음 0.25초만 심이 보인 뒤 번짐이 사그라듦."""
+        s = config.RENDER_SCALE
+        for col, row, age, seed in self.plasma_bolts:
+            t = age / config.PLASMA_BOLT_TIME
+            x0, y0 = self.grid.tile_to_pixel(col - 0.5, row - 0.5)
+            rng = random.Random(int(seed) + int(age / 0.04))
+            points = [(x0, y0)]
+            y = y0
+            top = renderer.screen_height + 40
+            while y < top:
+                y = min(top, y + rng.uniform(18, 34) * s / 2)
+                spread = (y - y0) / max(1.0, top - y0)
+                points.append((x0 + rng.uniform(-14, 14) * s * (0.4 + spread), y))
+            branches = []
+            for _ in range(3):
+                k = rng.randrange(1, max(2, len(points) - 1))
+                bx, by = points[k]
+                side = rng.choice((-1, 1))
+                branches.append([(bx, by), (bx + side * rng.uniform(16, 34) * s, by - rng.uniform(10, 28) * s)])
+            fade = 1.0 - t
+            for line, width, glow in ((points, 9 * s, 0.4), *((b, 4 * s, 0.3) for b in branches)):
+                _thick_line(renderer, line, width, lambda l, b, r, tp, a=glow * fade: renderer.fill_plasma(l, b, r, tp, a))
+            if age < 0.25 and int(age / 0.04) % 3 != 2:  # 흰 심이 번쩍번쩍
+                _thick_line(renderer, points, 2 * s, lambda l, b, r, tp: renderer.fill_rect(l, b, r, tp, config.PLASMA_CORE))
+                for b in branches:
+                    _thick_line(renderer, b, s, lambda l, bt, r, tp: renderer.fill_rect(l, bt, r, tp, config.PLASMA_COOL))
+            radius = (10 + 34 * t) * s  # 꽂힌 자리 빛 고리
+            for k in range(24):
+                a = k / 24 * 2 * math.pi
+                px, py = x0 + math.cos(a) * radius, y0 + math.sin(a) * radius * 0.45 - 20 * s
+                renderer.fill_plasma(px - s, py - s, px + s, py + s, 0.9 * fade)
+            if age < 0.08:  # 화면이 번쩍
+                renderer.fill_mist(0, 0, renderer.screen_width, renderer.screen_height, 0.25 * (1 - age / 0.08))
 
     def _draw_drain(self, renderer) -> None:
         """흡수한 생명 알갱이 (상대 → 주인공, 휘어 날아가며 빨려 듦)와 주인공 머리 위 회복 숫자."""
@@ -868,3 +923,23 @@ class FieldScene:
             renderer.draw_text_centered((x0 + x1) / 2, (y0 + y1) / 2, f"{player.hp} / {player.max_hp}",
                                         config.COLOR_HUD_HP_TEXT, config.HUD_HP_TEXT_SIZE, shadow=config.COLOR_HUD_TEXT_SHADOW)
         # 고른 검 속성 글자는 지움 (2026-12-01 사용자 요청)
+
+
+def _target_alive(target) -> bool:
+    """맞힐 수 있는 상대인지 (허수아비는 쓰러져 있지 않음, 몬스터는 살아 있음)."""
+    return getattr(target, "alive", True) and not getattr(target, "is_down", False)
+
+
+def _target_center(target) -> tuple[float, float]:
+    """상대 몸 가운데 (연속 칸 좌표). 허수아비는 칸 가운데 조금 위."""
+    return target.center if hasattr(target, "center") else (target.col + 0.5, target.row + 0.7)
+
+
+def _thick_line(renderer, points, width: float, fill) -> None:
+    """꺾은선을 width 굵기로 (작은 네모를 이어 찍음). fill(left, bottom, right, top)."""
+    half = width / 2
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        n = max(1, int(math.hypot(x2 - x1, y2 - y1) / max(1.0, half)))
+        for k in range(n + 1):
+            x, y = x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n
+            fill(x - half, y - half, x + half, y + half)

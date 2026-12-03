@@ -43,6 +43,58 @@ class Charge:
         self.dark = False  # 검은 번개로 찬 게이지 (마지막으로 채운 마법)
         self.draining = False  # 이번 방전이 검은 번개 (흡수)
         self._drain = 0.0  # 흡수해 아직 주인공에게 넘기지 않은 체력
+        # 플라즈마 (2026-12-04 불 + 전기): 찌릿찌릿 도트가 게이지를 채우고, 납도하면 큰 번개 한 방
+        self.plasma_time = 0.0  # 남은 찌릿찌릿 시간
+        self._plasma_tick = 0.0
+        self.plasma = False  # 플라즈마로 찬 게이지
+        self.plasma_shock = False  # 지금 감전이 큰 번개에 맞은 것
+        self.just_struck = False  # 이번 update 에서 큰 번개 피해가 들어감
+        self._strike_pending = 0
+        self._last_plasma = False  # 마지막 피해가 플라즈마 (숫자 색)
+
+    @property
+    def plasma_look(self) -> bool:
+        """플라즈마 색으로 그림 (찌릿찌릿·플라즈마 게이지·큰 번개 감전)."""
+        if self.shocked:
+            return self.plasma_shock
+        return self.plasma_time > 0.0 or (self.plasma and self.value > 0.0)
+
+    @property
+    def static_level(self) -> float:
+        """정전기 세기: 게이지, 찌릿찌릿하는 동안은 최소 PLASMA_STATIC_MIN."""
+        return max(self.value, config.PLASMA_STATIC_MIN) if self.plasma_time > 0.0 else self.value
+
+    @property
+    def rim_suffix(self) -> str:
+        """감전 테두리·달아오름 그림 이름 끝 (검은 번개 _dark, 플라즈마 _plasma)."""
+        return "_dark" if self.draining else "_plasma" if self.plasma_shock else ""
+
+    def ignite_plasma(self) -> None:
+        """플라즈마 칼에 맞음: 찌릿찌릿 시간이 늘어남 (최대치까지)."""
+        if self.frozen:
+            return
+        if self.plasma_time <= 0.0:
+            self._plasma_tick = 0.0
+        self.plasma_time = min(config.PLASMA_MAX_SECONDS, self.plasma_time + config.PLASMA_SECONDS_PER_HIT)
+
+    def plasma_strike(self) -> bool:
+        """납도: 찌릿찌릿이 바로 사라지고 큰 번개 (피해 = PLASMA_STRIKE_FULL × 게이지, 다음 update 에서 한 번에). 없으면 False."""
+        power = self.value if self.plasma else 0.0
+        if self.plasma_time <= 0.0 and power <= 0.0 or self.gathering:
+            return False
+        self._strike_pending = max(1, round(config.PLASMA_STRIKE_FULL * power))
+        self.plasma_time = 0.0
+        self._plasma_tick = 0.0
+        if self.plasma:
+            self.value = 0.0
+            self.plasma = False
+        self._pending = []
+        self.draining = False
+        self.plasma_shock = True
+        self.shock_power = max(power, 0.3)
+        self.shock_time = self.shock_left = config.PLASMA_STRIKE_STUN
+        self._tick = 0.0
+        return True
 
     @property
     def dark_look(self) -> bool:
@@ -53,6 +105,8 @@ class Charge:
 
     @property
     def text_color(self) -> tuple[int, int, int]:
+        if self._last_plasma:
+            return config.COLOR_PLASMA_TEXT
         return config.COLOR_DRAIN_SHOCK_TEXT if self.draining else config.COLOR_SHOCK_TEXT
 
     def take_drain(self) -> int:
@@ -107,6 +161,7 @@ class Charge:
         if not self.frozen:
             self.value = min(1.0, self.value + config.CHARGE_PER_HIT)
             self.dark = dark
+            self.plasma = False
 
     def discharge(self) -> bool:
         """방전 시작: 쌓인 게이지가 모이기 시작한다 (피해는 모임이 끝나 터질 때 update 가 돌려줌). 게이지가 없으면 False."""
@@ -114,6 +169,8 @@ class Charge:
         if power <= 0.0 or self.frozen:
             return False
         self.value = 0.0
+        self.plasma = False
+        self.plasma_shock = False
         self.shock_power = power
         self.draining = self.dark
         self.dark = False
@@ -128,6 +185,9 @@ class Charge:
         self._pending = []
         self.dark = self.draining = False
         self._drain = 0.0
+        self.plasma_time = 0.0
+        self.plasma = self.plasma_shock = False
+        self._strike_pending = 0
 
     def update(self, dt: float) -> int:
         """시간이 흐른다. 이번에 깎을 감전 피해를 돌려준다.
@@ -135,7 +195,25 @@ class Charge:
         한 번에 터져 죽는 느낌보다 감전당하는 느낌 (2026-11-20 사용자): 터지는 순간(just_burst)은 연출만, 피해는 감전 동안
         SHOCK_TICK 초마다 고르게 나눠 빠르게 깎는다 (가득이면 1.5초 동안 0.1초마다 4 씩 = 60)."""
         self.just_burst = False
+        self.just_struck = False
         damage = 0
+        if self._strike_pending:  # 큰 번개: 한 번에
+            damage += self._strike_pending
+            self._strike_pending = 0
+            self.just_struck = True
+            self._last_plasma = True
+        if self.plasma_time > 0.0:  # 찌릿찌릿 도트: 불처럼 BURN_TICK 마다, 들어갈 때마다 게이지가 참
+            step = min(dt, self.plasma_time)
+            self.plasma_time = max(0.0, self.plasma_time - dt)
+            self._plasma_tick += step
+            while self._plasma_tick >= config.BURN_TICK - 1e-9:
+                self._plasma_tick -= config.BURN_TICK
+                damage += round(config.PLASMA_DPS * config.BURN_TICK)
+                self._last_plasma = True
+                if not self.gathering:
+                    self.value = min(1.0, self.value + config.PLASMA_CHARGE_PER_TICK)
+                    self.plasma = True
+                    self.dark = False
         if self.shocked:
             self._tick += dt
             while self._tick >= config.SHOCK_TICK and self._pending:
@@ -145,6 +223,8 @@ class Charge:
             if not self.shocked and self._pending:  # 감전이 끝나면 남은 몫을 마저
                 damage += sum(self._pending)
                 self._pending = []
+            if not self.shocked:
+                self.plasma_shock = False
         if self.gathering:
             self.gather_left -= dt
             if self.gather_left <= 0.0:  # 모인 전기가 터짐 → 감전 시작
@@ -157,6 +237,7 @@ class Charge:
                 n = max(1, round(self.shock_time / config.SHOCK_TICK))
                 self._pending = [total // n + (1 if k < total % n else 0) for k in range(n)]
                 self._tick = 0.0
+                self._last_plasma = False
         if damage and self.draining:
             self._drain += damage * config.DRAIN_HEAL_RATIO  # 검은 번개: 준 피해의 일부를 흡수
         return damage
@@ -425,7 +506,8 @@ class StaticField:
         return out
 
 
-def draw_static(renderer, static: StaticField, cx: float, bottom: float, dark: bool = False) -> None:
+def draw_static(renderer, static: StaticField, cx: float, bottom: float, dark: bool = False,
+                plasma: bool = False) -> None:
     """정전기·감전 번개를 화면에 그린다 (cx, bottom = 대상 발 밑 가운데 화면 좌표): 푸른 번짐 먼저, 흰 심은 위에.
     dark 면 검은 번개 (2026-12-04): 보라 번짐 위에 검은 심."""
     s = config.RENDER_SCALE
@@ -434,11 +516,15 @@ def draw_static(renderer, static: StaticField, cx: float, bottom: float, dark: b
         if colour is None:
             if dark:
                 renderer.fill_void(left, bottom_y, left + s, bottom_y + s, alpha)
+            elif plasma:  # 플라즈마 (2026-12-04): 분홍빛 번짐
+                renderer.fill_plasma(left, bottom_y, left + s, bottom_y + s, alpha)
             else:
                 renderer.fill_glow(left, bottom_y, left + s, bottom_y + s, alpha)
         else:
             if dark:
                 colour = config.DARK_SHOCK_CORE if colour == config.SHOCK_CORE_COLOR else config.DARK_SHOCK_COOL
+            elif plasma:
+                colour = config.PLASMA_CORE if colour == config.SHOCK_CORE_COLOR else config.PLASMA_COOL
             renderer.fill_rect(left, bottom_y, left + s, bottom_y + s, colour)
 
 
@@ -454,11 +540,12 @@ def draw_charge_glow(renderer, charge: Charge, path: str, frame: int, size: tupl
     renderer.draw_sprite_frame(path, frame, w, h, cx, bottom, w * s, round(h * s * scale_y), opacity=glow * flicker)
 
 
-def draw_charge_bar(renderer, value: float, cx: float, top: float, half_width: float, dark: bool = False) -> None:
+def draw_charge_bar(renderer, value: float, cx: float, top: float, half_width: float, dark: bool = False,
+                    plasma: bool = False) -> None:
     """파란 전기 게이지 막대 (게이지가 있을 때만). top = 막대 아래쪽 화면 y."""
     if value <= 0.0:
         return
     s = config.RENDER_SCALE
     renderer.fill_rect(cx - half_width, top, cx + half_width, top + 2 * s, config.COLOR_BAR_BACK)
     renderer.fill_rect(cx - half_width, top, cx - half_width + 2 * half_width * value, top + 2 * s,
-                       config.COLOR_DRAIN_BAR if dark else config.COLOR_CHARGE_BAR)
+                       config.COLOR_DRAIN_BAR if dark else config.COLOR_PLASMA_BAR if plasma else config.COLOR_CHARGE_BAR)
