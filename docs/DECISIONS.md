@@ -1646,6 +1646,17 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-074 마법 섞기와 다크플레임 (2026-12-04)
+
+- 사용자 결정: E 로 입힐 마법은 룬 칸의 마법 룬들로 정해짐 (`Inventory.magic`, `RUNE_COMBOS`), 1·2·3 고르기·`Action.ELEMENT_*`·
+  `Player.rune_slot`·`SwordEnchant.select` 는 없앰. 짝 없는 마법 룬 조합은 `Inventory.move` 가 되돌림 (`magic_allowed`).
+  섞인 마법의 재료는 `MAGIC_PARTS` — 재료 룬이 빠지면 `sync_runes` 가 검에서 풂, 소리는 재료 소리를 겹침.
+- 다크플레임은 `Burn` 안에 따로 쌓임 (`dark_time`·`dark_hits`, `ignite(dark=True)`, `extinguish(dodge=True)` 는 일반 불만 끔).
+  피해 숫자 색은 `Burn.text_color`, 불꽃 그림은 `BurnFlames.update(dt, visual_time, dark)` → `BURN_FLAME_SHEETS_DARK`.
+- 그림은 새로 그리지 않고 불 그림의 색만 바꿈 (`assets/concepts/pixellab/dark_flame/build_dark_flame.py`) — 불 그림과 움직임·모양이
+  같아 "불의 변종" 으로 읽히고, 불 그림을 고치면 다시 돌리면 됨.
+- 테스트 도우미 `tests.test_player.equip_magic(player, *kinds)`, `make_player` 는 불 룬 하나로 시작 (예전 기본과 같게).
+
 ## D-073 능력 룬 (2026-12-04)
 
 - 사용자 결정: 체력·공격·패링의 룬, 마법 룬과 같은 룬 칸 3개, 겹치지 않음. 배율은 `STAT_RUNES` (모두 1.5).

@@ -3,6 +3,8 @@ pico2d 없이."""
 import random
 import unittest
 
+from tests.test_player import equip_magic
+
 from game import config
 from game.combat.charge import BLACK, NORMAL, WHITE, Charge, StaticField
 from game.combat.training_dummy import TrainingDummy
@@ -178,7 +180,7 @@ class LightningSwordTest(unittest.TestCase):
         self.run_for(1.0)
         self.input.release(Action.MOVE_RIGHT)
         self.run_for(0.3)
-        self.tap(Action.ELEMENT_2)
+        equip_magic(self.scene.player, "lightning")
         self.tap(Action.ENCHANT)
         self.run_for(config.PLAYER_ENCHANT_DURATION + 0.1)
         self.assertEqual(self.scene.player.enchant.active, "lightning")

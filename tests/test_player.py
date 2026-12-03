@@ -33,8 +33,18 @@ class _RecordingRenderer:
         return record
 
 
+def equip_magic(player, *kinds):
+    """룬 칸에 마법 룬 kinds 만 끼운다 (2026-12-04 마법 섞기: E 로 입힐 마법은 끼운 룬들로 정해짐)."""
+    from game.player.inventory import Rune
+    runes = [Rune(k) for k in kinds]
+    player.inventory.runes = runes + [None] * (len(player.inventory.runes) - len(runes))
+    player.sync_runes()
+    return player
+
+
 def make_player(col=5, row=5):
-    return Player(Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE), col, row)
+    """테스트용 주인공: 예전처럼 불 룬 하나만 끼움 (E = 불)."""
+    return equip_magic(Player(Grid(config.GRID_COLS, config.GRID_ROWS, config.RENDER_TILE_SIZE), col, row), "fire")
 
 
 class PlayerTest(unittest.TestCase):

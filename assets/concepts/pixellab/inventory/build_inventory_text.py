@@ -104,8 +104,8 @@ def bag_grid() -> Image.Image:
 def main() -> None:
     os.makedirs(TEXT_OUT, exist_ok=True)
     images = {"title": text_image("인벤토리", 13, 2, GOLD)}
-    for i in range(config.INVENTORY_RUNE_SLOTS):
-        images[f"key_{i + 1}"] = text_image(str(i + 1), 9, 2, GOLD)
+    for magic, name in config.SWORD_ELEMENT_NAMES.items():  # 룬 칸 아래 E 로 입힐 마법 (2026-12-04)
+        images[f"magic_{magic}"] = text_image(name, 11, 2, config.SWORD_ELEMENT_COLORS[magic])
     items = [(f"rune_{e}", f"{config.SWORD_ELEMENT_NAMES[e]}의 룬", config.SWORD_ELEMENT_COLORS[e],
               config.RUNE_DESCRIPTIONS[e]) for e in config.SWORD_ELEMENTS]
     items += [(f"rune_{k}", v["name"], config.STAT_RUNE_COLOR, config.RUNE_DESCRIPTIONS[k])  # 능력 룬 (2026-12-04)

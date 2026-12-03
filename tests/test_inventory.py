@@ -49,9 +49,9 @@ class InventoryTest(unittest.TestCase):
 
     def test_rune_slot_swaps_with_bag_rune(self):
         inv = Inventory.starting()
-        anchor = inv.add(Rune("dark"))[1]
+        anchor = next(a for a, i in inv.bag.items() if i == Rune("vitality"))
         self.assertTrue(inv.move((RUNE, 0), (BAG, anchor)))  # 장비 칸 → 가방 룬 위: 서로 바뀜
-        self.assertEqual(inv.runes[0], Rune("dark"))
+        self.assertEqual(inv.runes[0], Rune("vitality"))
         self.assertEqual(inv.bag[anchor], Rune("fire"))
         self.assertFalse(inv.move((BAG, anchor), (WEAPON, 0)))  # 룬은 검 칸에 못 들어감
         self.assertTrue(inv.move((RUNE, 1), (BAG, (5, 4))))  # 빈자리로 빼기
@@ -80,25 +80,44 @@ class PlayerInventoryTest(unittest.TestCase):
         self.player.update(DT, self.inp)
         self.inp.begin_frame()
 
-    def test_keys_pick_rune_slots(self):
-        self.tap(Action.ELEMENT_2)
-        self.assertEqual(self.player.rune_slot, 1)
+    def test_e_uses_equipped_magic(self):
+        # 처음: 불 + 어둠 = 다크플레임 (2026-12-04 마법 섞기)
+        self.assertEqual(self.player.enchant.selected, "dark_flame")
+        self.player.inventory.move((RUNE, 1), (BAG, (8, 4)))  # 어둠을 뺌 → 불
+        self.player.sync_runes()
+        self.assertEqual(self.player.enchant.selected, "fire")
+
+    def test_uncombinable_magic_runes_blocked(self):
+        inv = self.player.inventory
+        lightning = next(a for a, i in inv.bag.items() if i == Rune("lightning"))
+        self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불·어둠이 있는데 전기는 못 끼움
+        self.assertFalse(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꿔도 전기 + 어둠은 짝이 없음
+        inv.move((RUNE, 1), (BAG, (8, 4)))
+        self.assertTrue(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꾸면 전기 하나
+        self.player.sync_runes()
         self.assertEqual(self.player.enchant.selected, "lightning")
 
-    def test_empty_slot_cannot_enchant(self):
-        self.player.inventory.move((RUNE, 2), (BAG, (8, 0)))
+    def test_no_magic_rune_cannot_enchant(self):
+        inv = self.player.inventory
+        inv.move((RUNE, 0), (BAG, (8, 4)))
+        inv.move((RUNE, 1), (BAG, (6, 4)))
         self.player.sync_runes()
-        self.tap(Action.ELEMENT_3)
         self.assertIsNone(self.player.enchant.selected)
         self.tap(Action.ENCHANT)
         self.assertNotEqual(self.player.state, ENCHANT)
 
     def test_unequip_active_rune_clears_sword(self):
         self.player.enchant.active = "fire"
-        self.player.inventory.move((RUNE, 0), (BAG, (8, 0)))
+        self.player.inventory.move((RUNE, 0), (BAG, (8, 4)))
         self.player.sync_runes()
         self.assertIsNone(self.player.enchant.active)
-        self.assertIsNone(self.player.enchant.selected)  # 고른 칸(1)이 비었음
+        self.assertEqual(self.player.enchant.selected, "dark")
+
+    def test_unequip_part_clears_mixed_magic(self):
+        self.player.enchant.active = "dark_flame"
+        self.player.inventory.move((RUNE, 1), (BAG, (8, 4)))
+        self.player.sync_runes()
+        self.assertIsNone(self.player.enchant.active)
 
     def test_sword_changes_image_and_damage(self):
         self.assertEqual(self.player.weapon, "old_sword")
@@ -144,11 +163,10 @@ class StatRuneTest(unittest.TestCase):
         golem.on_parried(self.player.posture_damage_scale)
         self.assertAlmostEqual(golem.posture.value, config.POSTURE_PARRIED_GAIN * 1.5)
 
-    def test_stat_rune_slot_has_nothing_to_enchant(self):
-        self.equip("might", 0)
-        self.player.select_rune_slot(0)
-        self.assertIsNone(self.player.enchant.selected)
-        self.assertEqual(self.inv.equipped_elements(), ["lightning", "dark"])
+    def test_stat_rune_does_not_change_magic(self):
+        self.equip("might", 2)
+        self.assertEqual(self.player.enchant.selected, "dark_flame")
+        self.assertEqual(self.inv.equipped_elements(), ["fire", "dark"])
 
     def test_same_rune_does_not_stack(self):
         self.inv.runes = [Rune("might"), Rune("might"), None]
@@ -205,7 +223,7 @@ class PanelTest(unittest.TestCase):
         # 룬 칸에서 꺼내면 룬 가운데를 잡음 → 2×2 룬의 가운데를 (6,3)~(7,4) 가운데에 놓으면 기준 칸 (6,3)
         left, bottom, right, top = self.panel.item_rect((6, 3), (2, 2))
         self.drag(self.slot_center((RUNE, 1)), ((left + right) / 2, (bottom + top) / 2))
-        self.assertEqual(self.player.inventory.get((BAG, (6, 3))), Rune("lightning"))
+        self.assertEqual(self.player.inventory.get((BAG, (6, 3))), Rune("dark"))
         self.assertIsNone(self.player.inventory.get((RUNE, 1)))
 
     def test_drag_bag_item_keeps_grab_point(self):
@@ -233,16 +251,6 @@ class PanelTest(unittest.TestCase):
         loc = self.panel.location_at(inv, (left + right) / 2, (bottom + top) / 2)
         self.assertEqual(inv.item_at(loc[1]), (anchor, Rune("vitality")))
 
-    def test_click_rune_slot_selects(self):
-        self.panel.open = True
-        self.inp.move_mouse(*self.slot_center((RUNE, 2)))
-        self.inp.press_mouse()
-        self.step()
-        self.inp.release_mouse()
-        self.step()
-        self.assertEqual(self.player.rune_slot, 2)
-        self.assertEqual(self.player.enchant.selected, "dark")
-
     def test_text_images_exist_for_every_item(self):
         # 글자는 미리 찍은 그림 (build_inventory_text.py). 설명을 바꾸면 그 스크립트를 다시 돌려야 함
         from game.ui.inventory_panel import item_lines, text_key
@@ -257,6 +265,8 @@ class PanelTest(unittest.TestCase):
             for k in range(len(item_lines(item))):
                 self.assertTrue((d / f"desc_{key}_{k}.png").exists(), (key, k))
         self.assertTrue((d / "title.png").exists())
+        for magic in config.SWORD_ELEMENT_NAMES:
+            self.assertTrue((d / f"magic_{magic}.png").exists(), magic)
 
     def test_slots_inside_window(self):
         wl, wb, wr, wt = self.panel.window_rect()

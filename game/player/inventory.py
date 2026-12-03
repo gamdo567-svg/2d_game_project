@@ -6,7 +6,8 @@
 - 장비: 검 칸 하나(WEAPON)와 검의 룬 칸 3개(RUNE). 룬 칸에는 룬만, 검 칸에는 검만 들어간다.
   검 칸은 비울 수 없다 (검끼리 바꿔 끼우기만, 맨손 공격 그림이 없어서).
 - 장비 칸의 아이템을 가방의 아이템 하나 위에 놓으면 서로 바뀐다 (그 자리에 들어갈 수 있을 때). 가방 안끼리는 바꾸지 않는다.
-- 룬 칸에 끼운 마법 룬이 1·2·3 으로 고르고 E 로 검에 입힐 수 있는 속성이다 (Player.select_rune_slot).
+- 룬 칸에 끼운 마법 룬들이 E 로 검에 입힐 마법을 정한다 (magic): 하나면 그 속성, RUNE_COMBOS 짝이면 섞인 마법
+  (불 + 어둠 = 다크플레임). 짝이 없는 마법 룬끼리는 함께 끼울 수 없다 (2026-12-04 사용자 결정, move 가 막음).
 - 능력 룬(체력·공격·패링)은 룬 칸에 끼워 둔 동안 늘 효과 (stat_scale), 같은 룬 여러 개는 겹치지 않음 (2026-12-04).
 
 가방 칸 좌표는 (가로 칸, 세로 칸)이고 (0, 0)이 창의 왼쪽 위 칸이다 (UI 칸이라 맵 칸 좌표와 다르다).
@@ -161,6 +162,33 @@ class Inventory:
 
     # ----- 옮기기 -----
     def move(self, src: Location, dst: Location) -> bool:
+        """_move 를 하고, 룬 칸의 마법 룬이 섞을 수 없는 조합이 되면 되돌린다 (2026-12-04)."""
+        before = (dict(self.bag), list(self.runes), self.weapon)
+        if not self._move(src, dst):
+            return False
+        if not self.magic_allowed():
+            self.bag, self.runes, self.weapon = before
+            return False
+        return True
+
+    def magic_allowed(self) -> bool:
+        """룬 칸의 마법 룬 조합이 되는지: 없음·하나, 또는 RUNE_COMBOS 의 짝 (같은 마법 룬 두 개는 안 됨)."""
+        equipped = self.equipped_elements()
+        kinds = frozenset(equipped)
+        if len(equipped) != len(kinds):
+            return False
+        return len(kinds) <= 1 or kinds in config.RUNE_COMBOS
+
+    def magic(self) -> str | None:
+        """E 로 입힐 마법: 끼운 마법 룬 하나면 그 속성, 짝이면 섞인 마법, 없으면 None."""
+        kinds = frozenset(self.equipped_elements())
+        if not kinds:
+            return None
+        if len(kinds) == 1:
+            return next(iter(kinds))
+        return config.RUNE_COMBOS.get(kinds)
+
+    def _move(self, src: Location, dst: Location) -> bool:
         """src 의 아이템을 dst 로 옮긴다. 가방이면 dst 는 놓을 기준 칸. 옮겼으면 True.
 
         - 가방 빈자리: 그대로 놓음 (가방 안에서 옮길 때는 자기 자리와 겹쳐도 됨).

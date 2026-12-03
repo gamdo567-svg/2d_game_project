@@ -4,7 +4,7 @@
 - 왼쪽: 검 칸과 룬 칸 1·2·3. 오른쪽: 가방(10×6 칸). 아래: 마우스를 올린 아이템의 설명.
 - 아이템마다 차지하는 칸이 다르다 (같은 날 사용자 요청: 타르코프처럼). 룬 2×2, 검 1×4. 가방의 아이템은 차지한 칸을
   하나로 묶어 그린다. 끌면 잡은 자리 그대로 마우스를 따라가고, 가방 위에서는 놓일 칸이 초록(놓을 수 있음)·빨강(없음)으로 보인다.
-- 룬 칸을 클릭하면 그 칸을 고른다 (1·2·3 키와 같음).
+- 룬 칸 아래에 끼운 마법 룬들로 E 가 입힐 마법 이름 (2026-12-04 마법 섞기, 1·2·3 고르기는 없어짐).
 - 가방은 칸 사이 틈 없이 붙은 격자 (2026-12-04 사용자: 타르코프처럼). 안내 글·칸 이름·"Tab 닫기" 는 뺌 (같은 날 사용자: 쓸데없는 글).
 - 그림은 PixelLab 쇠·청동 틀 (assets/concepts/pixellab/inventory/build_inventory.py). 글자(제목·칸 번호·아이템 이름·설명)는
   미리 찍은 도트 글자 그림 (build_inventory_text.py, 같은 날 사용자: 글자도 게임 컨셉에 맞게 그림으로).
@@ -143,8 +143,6 @@ class InventoryPanel:
                 moved = inventory.move(self.drag, target)
                 if moved:
                     player.sync_runes()
-            if not moved and self.hover is not None and self.hover == self._press_at and self.hover[0] == RUNE:
-                player.select_rune_slot(self.hover[1])  # 룬 칸 클릭: 그 칸 고르기 (1·2·3 키와 같음)
             self.drag = self._press_at = None
 
     def _start_drag(self, inventory: Inventory) -> None:
@@ -180,6 +178,10 @@ class InventoryPanel:
         self._draw_weapon(renderer, player)
         for i in range(len(inventory.runes)):
             self._draw_socket(renderer, player, i)
+        magic = inventory.magic()
+        if magic is not None:  # 끼운 마법 룬들로 E 가 입힐 마법 (2026-12-04 마법 섞기)
+            x, y = lay["magic_label"]
+            renderer.draw_image_centered(str(_text(f"magic_{magic}")), wl + x, wt - y, scale=1 / config.RENDER_SCALE)
         self._draw_bag(renderer, inventory)
         self._draw_description(renderer, player)
         if self.drag is not None and inventory.get(self.drag) is not None:  # 끌고 있는 아이템은 잡은 자리 그대로 마우스를 따라감
@@ -200,13 +202,13 @@ class InventoryPanel:
             _draw_sword(renderer, sword, rect)
 
     def _draw_socket(self, renderer, player, i: int) -> None:
-        colors = config.INVENTORY_COLORS
         loc = (RUNE, i)
         rect = self.slot_rect(loc)
         left, bottom, right, top = rect
         _image(renderer, config.INVENTORY_IMAGE_DIR / "socket.png", rect)
         item = player.inventory.get(loc)
-        if player.enchant.active is not None and item is not None and item.kind == player.enchant.active:
+        active_parts = config.MAGIC_PARTS.get(player.enchant.active, (player.enchant.active,))
+        if player.enchant.active is not None and item is not None and item.kind in active_parts:
             renderer.fill_mist(left + 12, bottom + 12, right - 12, top - 12, 0.12)  # 검에 입힌 룬: 홈이 은은히 밝음
         if loc == self.hover and self.drag != loc:
             renderer.fill_mist(left + 6, bottom + 6, right - 6, top - 6, 0.08)
@@ -214,10 +216,6 @@ class InventoryPanel:
         if item is not None and loc != self.drag:
             cx, cy = (left + right) / 2, (bottom + top) / 2
             renderer.draw_image_centered(str(_rune_path(item, small=True)), cx, cy, scale=1 / config.RENDER_SCALE)
-        selected = i == player.rune_slot
-        renderer.draw_image_at(str(_text(f"key_{i + 1}")), left - 18, top - 2, scale=1 / config.RENDER_SCALE)
-        if selected:  # 고른 룬 칸: 네 모서리 금빛 꺾쇠
-            _corners(renderer, rect, colors["select"], 7, 2)
 
     def _draw_drop_slot(self, renderer, inventory: Inventory, loc: Location, rect: Rect) -> None:
         """장비 칸 위로 아이템을 끌고 있으면 놓을 수 있는지 색으로."""
@@ -334,14 +332,3 @@ def _outline(renderer, rect: Rect, color) -> None:
     renderer.fill_rect(left, top - 1, right, top, color)
     renderer.fill_rect(left, bottom, left + 1, top, color)
     renderer.fill_rect(right - 1, bottom, right, top, color)
-
-
-def _corners(renderer, rect: Rect, color, arm: int, thick: int) -> None:
-    left, bottom, right, top = rect
-    for x, y, dx, dy in ((left, top, 1, -1), (right, top, -1, -1), (left, bottom, 1, 1), (right, bottom, -1, 1)):
-        x0 = x if dx > 0 else x - arm
-        y0 = y - thick if dy < 0 else y
-        renderer.fill_rect(x0, y0, x0 + arm, y0 + thick, color)  # 가로
-        x1 = x if dx > 0 else x - thick
-        y1 = y - arm if dy < 0 else y
-        renderer.fill_rect(x1, y1, x1 + thick, y1 + arm, color)  # 세로

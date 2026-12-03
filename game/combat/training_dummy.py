@@ -139,10 +139,10 @@ class TrainingDummy:
             self._break()
         return True
 
-    def ignite(self) -> None:
+    def ignite(self, dark: bool = False) -> None:
         """불 속성 공격에 맞음 (take_hit 다음에 부름). 쓰러져 있으면 붙지 않는다."""
         if not self.is_down:
-            self.burn.ignite()
+            self.burn.ignite(dark)
 
     def add_charge(self) -> None:
         """전기 속성 공격에 맞음 (take_hit 다음에 부름). 쓰러져 있으면 차지 않는다."""
@@ -183,10 +183,10 @@ class TrainingDummy:
         burn_damage = self.burn.update(dt)
         if burn_damage and not self.is_down:  # 불 피해: 흔들림 없이 체력만 (숫자는 주황)
             self.hp = max(0, self.hp - burn_damage)
-            self.popups.append(DamagePopup(burn_damage, color=config.COLOR_BURN_TEXT))
+            self.popups.append(DamagePopup(burn_damage, color=self.burn.text_color))
             if self.hp == 0:
                 self._break()
-        self.flames.update(dt, self.burn.time_left)
+        self.flames.update(dt, self.burn.visual_time, self.burn.dark)
         self.burst_now = False
         damage = self.charge.update(dt)
         if self.charge.just_burst and not self.is_down:

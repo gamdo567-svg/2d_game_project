@@ -3,6 +3,8 @@
 - 한 대 맞을 때마다 BURN_SECONDS_PER_HIT 초씩 길어지고, 최대 BURN_MAX_SECONDS 초까지 쌓인다 (많이 때릴수록 오래 탐).
 - 타는 동안 BURN_DAMAGE_PER_SECOND 의 피해를 BURN_TICK 초마다 나눠 준다.
 - 회피(대쉬)할 수 있는 캐릭터는 회피하면 불이 꺼진다 (extinguish). 골렘처럼 회피가 없으면 다 탈 때까지 탄다.
+- 다크플레임 (2026-12-04 사용자 결정, 불 + 어둠): 따로 쌓인다. 처음 초당 DARK_FLAME_DPS_START (불의 절반) 에서 맞을 때마다
+  DARK_FLAME_DPS_PER_HIT 씩 세지고 타는 시간이 DARK_FLAME_SECONDS_PER_HIT 씩 늘어남 (둘 다 상한 없음). 회피로 꺼지지 않음.
 - BurnFlames: 타는 몸 위에서 피었다 사그라드는 불꽃들·불티·연기 (그림용, draw_burn 이 그린다).
 
 pico2d 를 쓰지 않는 순수 로직이다. 주인공·적이 함께 쓴다.
@@ -22,36 +24,80 @@ class Burn:
     def __init__(self) -> None:
         self.time_left = 0.0  # 남은 타는 시간 (초)
         self._tick = 0.0  # 다음 피해까지 쌓인 시간
+        self.dark_time = 0.0  # 다크플레임 남은 시간 (초)
+        self.dark_hits = 0  # 다크플레임으로 맞은 수 (피해가 세짐)
+        self._dark_tick = 0.0
+        self.last_dark = False  # 마지막으로 깎은 피해에 다크플레임이 섞였는지 (피해 숫자 색)
 
     @property
     def burning(self) -> bool:
-        return self.time_left > 0.0
+        return self.time_left > 0.0 or self.dark_time > 0.0
 
-    def ignite(self) -> None:
-        """불 속성 공격을 한 대 맞음: 타는 시간이 늘어난다 (최대치까지)."""
-        if not self.burning:
+    @property
+    def dark(self) -> bool:
+        """다크플레임으로 타는 중 (그림을 검은 불로)."""
+        return self.dark_time > 0.0
+
+    @property
+    def visual_time(self) -> float:
+        """불꽃 세기에 쓰는 남은 시간 (둘 중 긴 쪽)."""
+        return max(self.time_left, self.dark_time)
+
+    @property
+    def dark_dps(self) -> int:
+        return config.DARK_FLAME_DPS_START + config.DARK_FLAME_DPS_PER_HIT * max(0, self.dark_hits - 1)
+
+    @property
+    def text_color(self) -> tuple[int, int, int]:
+        return config.COLOR_DARK_FLAME_TEXT if self.last_dark else config.COLOR_BURN_TEXT
+
+    def ignite(self, dark: bool = False) -> None:
+        """불 속성 공격을 한 대 맞음: 타는 시간이 늘어난다 (최대치까지). dark 면 다크플레임 (상한 없이 쌓임)."""
+        if dark:
+            if self.dark_time <= 0.0:
+                self._dark_tick = 0.0
+            self.dark_hits += 1
+            self.dark_time += config.DARK_FLAME_SECONDS_PER_HIT
+            return
+        if self.time_left <= 0.0:
             self._tick = 0.0
         self.time_left = min(config.BURN_MAX_SECONDS, self.time_left + config.BURN_SECONDS_PER_HIT)
 
-    def extinguish(self) -> None:
-        """불이 꺼짐 (회피, 죽음 등)."""
+    def extinguish(self, dodge: bool = False) -> None:
+        """불이 꺼짐 (회피, 죽음 등). 회피(dodge)로는 다크플레임이 꺼지지 않는다."""
         self.time_left = 0.0
         self._tick = 0.0
+        if not dodge:
+            self.dark_time = 0.0
+            self.dark_hits = 0
+            self._dark_tick = 0.0
 
     def update(self, dt: float) -> int:
         """시간이 흐른다. 이번에 깎을 피해를 돌려준다 (BURN_TICK 초마다 한 번)."""
-        if not self.burning:
-            return 0
-        step = min(dt, self.time_left)
-        self.time_left = max(0.0, self.time_left - dt)
-        self._tick += step
         damage = 0
-        while self._tick >= config.BURN_TICK - 1e-9:
-            self._tick -= config.BURN_TICK
-            damage += round(config.BURN_DAMAGE_PER_SECOND * config.BURN_TICK)
-        if not self.burning:
-            self._tick = 0.0
-        return damage
+        if self.time_left > 0.0:
+            step = min(dt, self.time_left)
+            self.time_left = max(0.0, self.time_left - dt)
+            self._tick += step
+            while self._tick >= config.BURN_TICK - 1e-9:
+                self._tick -= config.BURN_TICK
+                damage += round(config.BURN_DAMAGE_PER_SECOND * config.BURN_TICK)
+            if self.time_left <= 0.0:
+                self._tick = 0.0
+        dark_damage = 0
+        if self.dark_time > 0.0:
+            step = min(dt, self.dark_time)
+            self.dark_time = max(0.0, self.dark_time - dt)
+            self._dark_tick += step
+            while self._dark_tick >= config.BURN_TICK - 1e-9:
+                self._dark_tick -= config.BURN_TICK
+                dark_damage += round(self.dark_dps * config.BURN_TICK)
+            if self.dark_time <= 0.0:
+                self._dark_tick = 0.0
+                self.dark_hits = 0
+        if damage or dark_damage:
+            self.last_dark = dark_damage > 0
+        return damage + dark_damage
 
 
 @dataclass
@@ -140,6 +186,7 @@ class BurnFlames:
         self._last_power = 0.0
         self._last_smolder = 0.0
         self._side_start = 1
+        self.dark = False  # 다크플레임: 검은 불 그림 (update 가 맞춤)
 
     @staticmethod
     def _grow(power: float) -> float:
@@ -158,7 +205,8 @@ class BurnFlames:
         rest = 1 - config.BURN_MIN_INTENSITY
         return config.BURN_MIN_INTENSITY + rest * min(1.0, time_left / config.BURN_FULL_SECONDS)
 
-    def update(self, dt: float, time_left: float) -> None:
+    def update(self, dt: float, time_left: float, dark: bool = False) -> None:
+        self.dark = dark
         for t in self.tongues:
             t.age += dt
         self.tongues = [t for t in self.tongues if t.age < t.life]
@@ -321,7 +369,7 @@ class BurnFlames:
 
     def spark_pixels(self) -> list[tuple[int, int, tuple[int, int, int]]]:
         """불티 (x, y, 색): 처음 노랗다가 주황 → 붉게 식는다."""
-        colours = config.BURN_SPARK_COLORS
+        colours = config.DARK_FLAME_SPARK_COLORS if self.dark else config.BURN_SPARK_COLORS
         return [(math.floor(p.x), math.floor(p.y), colours[min(len(colours) - 1, int(p.age / p.life * len(colours)))])
                 for p in self.sparks]
 
@@ -366,7 +414,8 @@ def draw_burn(renderer, flames: BurnFlames, cx: float, bottom: float, behind: bo
         # 늘리거나 줄이지 않고 가장 가까운 크기 단계의 그림을 그대로 (점 크기가 캐릭터와 같게)
         size = min(config.BURN_FLAME_SIZES, key=lambda k: abs(config.BURN_FLAME_SIZES[k][0] - scale))
         _, w, h, foot = config.BURN_FLAME_SIZES[size]
-        renderer.draw_sprite_frame(config.BURN_FLAME_SHEETS[(variant, size)], frame, w, h, cx + round(x) * s,
+        sheets = config.BURN_FLAME_SHEETS_DARK if flames.dark else config.BURN_FLAME_SHEETS
+        renderer.draw_sprite_frame(sheets[(variant, size)], frame, w, h, cx + round(x) * s,
                                    bottom + (round(y) - foot) * s, w * s, h * s, flip_horizontal=flip)
     if behind:
         return

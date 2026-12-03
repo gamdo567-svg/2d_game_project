@@ -25,9 +25,6 @@ class Action(Enum):
     ATTACK = auto()  # 검 공격 (현재 마우스 왼쪽 클릭)
     DODGE = auto()  # 회피 (현재 Q)
     ENCHANT = auto()  # 고른 속성을 검에 입힘 (현재 E, 2026-11-20)
-    ELEMENT_1 = auto()  # 룬 칸 1 고르기 (현재 1, 2026-12-03 인벤토리 룬 칸)
-    ELEMENT_2 = auto()  # 룬 칸 2 고르기 (현재 2)
-    ELEMENT_3 = auto()  # 룬 칸 3 고르기 (현재 3)
     INVENTORY = auto()  # 인벤토리 열기·닫기 (현재 Tab, 2026-12-03)
 
 

@@ -6,7 +6,7 @@ from game.combat.strike import Strike
 from game.input.input_state import Action, InputState
 from game.player.facing import Facing
 from game.player.shadow_clone import ShadowClones
-from tests.test_player import make_player
+from tests.test_player import equip_magic, make_player
 
 DT = 1 / 60
 
@@ -87,7 +87,7 @@ class PlayerShadowCloneTest(unittest.TestCase):
         return strikes
 
     def enchant_dark(self):
-        self.tap(Action.ELEMENT_3)
+        equip_magic(self.player, "dark")
         self.tap(Action.ENCHANT)
         self.run_for(config.PLAYER_ENCHANT_DURATION + 0.1)
         self.assertEqual(self.player.enchant.active, "dark")

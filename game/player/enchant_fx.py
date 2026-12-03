@@ -23,6 +23,13 @@ FIRE_HEAT = [  # 열 문턱 → 색 (높은 것부터)
     (0.4, (232, 74, 28)),
     (0.2, (150, 36, 28)),
 ]
+DARK_FLAME_HEAT = [  # 다크플레임 (2026-12-04): 가장 뜨거운 가운데가 새까맣고 바깥이 보라로 빛남
+    (2.0, (16, 6, 24)),
+    (1.25, (40, 12, 58)),
+    (0.7, (92, 28, 136)),
+    (0.4, (158, 68, 220)),
+    (0.2, (214, 152, 255)),
+]
 WHITE, CYAN, BLUE = (250, 254, 255), (140, 225, 255), (70, 150, 255)
 PALE, GREY = (176, 172, 184), (70, 66, 76)
 SHADE_STEPS = (0.3, 0.6, 0.9)
@@ -88,6 +95,23 @@ class EnchantFX:
                 a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(60, 130)
                 self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp, 0, rng.uniform(0.25, 0.5),
                                                "ember", gravity=50))
+        elif element == "dark_flame":
+            # 검은 불덩이가 사방으로 피어오르고, 둘레의 그림자가 다시 칼로 빨려 듦 (불 + 어둠)
+            for _ in range(40):
+                x, y = on_blade()
+                a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(55, 110)
+                self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp + 10, rng.uniform(1.6, 2.8),
+                                               rng.uniform(0.25, 0.45), "dfire", gravity=40))
+            for _ in range(24):
+                x, y = on_blade()
+                a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(60, 130)
+                self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp, 0, rng.uniform(0.25, 0.5),
+                                               "dember", gravity=50))
+            for _ in range(16):
+                x, y = on_blade()
+                a, sp = rng.uniform(0, 2 * math.pi), rng.uniform(40, 80)
+                self.particles.append(Particle(x, y, math.cos(a) * sp, math.sin(a) * sp, rng.uniform(2.0, 3.4),
+                                               rng.uniform(0.45, 0.6), "shadow", pull=(cx, cy)))
         elif element == "lightning":
             self._bolt_source = (cx, cy, 0.3)
             for _ in range(24):
@@ -120,6 +144,9 @@ class EnchantFX:
             if element == "fire":
                 self.particles.append(Particle(x, y, vx, vy, rng.choice((0, 0, 1.6)), rng.uniform(0.25, 0.5),
                                                "ember", gravity=-140))
+            elif element == "dark_flame":
+                self.particles.append(Particle(x, y, vx, vy, rng.choice((0, 0, 1.6)), rng.uniform(0.25, 0.5),
+                                               "dember", gravity=-140))
             elif element == "lightning":
                 self.particles.append(Particle(x, y, vx * 1.3, vy * 1.3, 0, rng.uniform(0.12, 0.28), "spark"))
             elif element == "dark":
@@ -158,8 +185,8 @@ class EnchantFX:
                 p.vx *= 0.86
                 p.vy *= 0.86
             else:
-                p.vx *= 0.9 if p.kind in ("fire", "shadow") else 0.96
-                p.vy *= 0.9 if p.kind in ("fire", "shadow") else 0.96
+                p.vx *= 0.9 if p.kind in ("fire", "dfire", "shadow") else 0.96
+                p.vy *= 0.9 if p.kind in ("fire", "dfire", "shadow") else 0.96
             p.vy += p.gravity * dt  # y 위로: 양수면 떠오름(불), 음수면 떨어짐(털어낸 불똥·검은 방울)
             p.x += p.vx * dt
             p.y += p.vy * dt
@@ -187,6 +214,7 @@ class EnchantFX:
         """(x, y, 색) 불투명 점, (x, y, None, 짙기) 반투명 그림자. 그리는 순서대로."""
         out: list[tuple] = []
         heat: dict[tuple[int, int], float] = {}
+        dark_heat: dict[tuple[int, int], float] = {}
         shade: dict[tuple[int, int], float] = {}
 
         def disc(cx: float, cy: float, r: float, s: float, into: dict, mode: str) -> None:
@@ -202,17 +230,19 @@ class EnchantFX:
 
         for p in self.particles:
             life = p.age / p.life
-            if p.kind == "fire":
-                disc(p.x, p.y, p.radius * (1 + 0.5 * life), 1.15 * (1 - life) ** 0.8, heat, "sum")
+            if p.kind in ("fire", "dfire"):
+                disc(p.x, p.y, p.radius * (1 + 0.5 * life), 1.15 * (1 - life) ** 0.8,
+                     heat if p.kind == "fire" else dark_heat, "sum")
             elif p.kind == "shadow":
                 disc(p.x, p.y, p.radius * (1 - 0.4 * life), 0.95 * (1 - life ** 2), shade, "over")
             elif p.kind == "drop" and p.radius:
                 disc(p.x, p.y, p.radius, 0.9 * (1 - life), shade, "over")
-        for (x, y), h in heat.items():
-            for limit, colour in FIRE_HEAT:
-                if h >= limit:
-                    out.append((x, y, colour))
-                    break
+        for table, palette in ((heat, FIRE_HEAT), (dark_heat, DARK_FLAME_HEAT)):
+            for (x, y), h in table.items():
+                for limit, colour in palette:
+                    if h >= limit:
+                        out.append((x, y, colour))
+                        break
         for (x, y), a in shade.items():
             level = max((s for s in SHADE_STEPS if s <= a), default=None)
             if level is not None:
@@ -229,13 +259,17 @@ class EnchantFX:
             out += [(x, y, WHITE) for x, y in line]
         for p in self.particles:  # 점: 꼬리 + 머리
             life = p.age / p.life
-            if p.kind == "ember":
-                head = (255, 230, 140) if life < 0.4 else (255, 150, 40) if life < 0.75 else (190, 60, 30)
+            if p.kind in ("ember", "dember"):
+                if p.kind == "ember":
+                    head = (255, 230, 140) if life < 0.4 else (255, 150, 40) if life < 0.75 else (190, 60, 30)
+                else:  # 다크플레임 불똥: 연보라 → 보라 → 검보라
+                    head = (232, 206, 255) if life < 0.4 else (170, 90, 240) if life < 0.75 else (70, 24, 104)
                 if p.radius:
                     disc_pts = [(math.floor(p.x + ox), math.floor(p.y + oy)) for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1))]
                     out += [(x, y, head) for x, y in disc_pts]
                 else:
-                    out.append((math.floor(p.px), math.floor(p.py), (200, 80, 30)))
+                    tail = (200, 80, 30) if p.kind == "ember" else (96, 34, 140)
+                    out.append((math.floor(p.px), math.floor(p.py), tail))
                     out.append((math.floor(p.x), math.floor(p.y), head))
             elif p.kind == "spark":
                 for x, y in _line((math.floor(p.px), math.floor(p.py)), (math.floor(p.x), math.floor(p.y)))[:-1]:

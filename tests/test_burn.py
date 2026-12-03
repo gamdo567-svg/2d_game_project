@@ -10,7 +10,7 @@ from game.input.input_state import Action, InputState
 from game.scenes.field_scene import FieldScene
 from game.world.grid import Grid
 from game.world.tile_map import TileMap
-from tests.test_player import make_player
+from tests.test_player import equip_magic, make_player
 
 DT = 1 / 60
 
@@ -194,7 +194,7 @@ class FireStrikeTest(unittest.TestCase):
 
     def test_fire_sword_ignites(self):
         self.walk_next_to_dummy()
-        self.tap(Action.ELEMENT_1)
+        equip_magic(self.scene.player, "fire")
         self.tap(Action.ENCHANT)
         self.run_for(config.PLAYER_ENCHANT_DURATION + 0.1)
         self.assertEqual(self.scene.player.enchant.active, "fire")

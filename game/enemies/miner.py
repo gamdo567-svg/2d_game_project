@@ -180,9 +180,9 @@ class Miner:
         if self.hp == 0:
             self._die()
 
-    def ignite(self) -> None:
+    def ignite(self, dark: bool = False) -> None:
         if self.alive:
-            self.burn.ignite()
+            self.burn.ignite(dark)
 
     def add_charge(self) -> None:
         if self.alive:
@@ -248,8 +248,8 @@ class Miner:
         self.popups = [p for p in self.popups if p.age < config.DAMAGE_POPUP_TIME]
         burn_damage = self.burn.update(dt)
         if burn_damage and self.alive:
-            self._lose_hp(burn_damage, DamagePopup(burn_damage, color=config.COLOR_BURN_TEXT))
-        self.flames.update(dt, self.burn.time_left)
+            self._lose_hp(burn_damage, DamagePopup(burn_damage, color=self.burn.text_color))
+        self.flames.update(dt, self.burn.visual_time, self.burn.dark)
         self.burst_now = False
         damage = self.charge.update(dt)
         if self.charge.just_burst and self.alive:

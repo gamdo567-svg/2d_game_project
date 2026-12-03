@@ -19,20 +19,15 @@ class SwordEnchant(TimedAction):
 
     def __init__(self) -> None:
         super().__init__(config.PLAYER_ENCHANT_DURATION, 1)
-        self.selected: str | None = config.SWORD_ELEMENTS[0]  # 고른 룬 칸의 속성 (칸이 비면 None)
+        self.selected: str | None = config.SWORD_ELEMENTS[0]  # E 로 입힐 마법 (룬 칸의 마법 룬들로 정해짐, 없으면 None)
         self.active: str | None = None
         self.pending: str | None = None
         self.just_applied = False  # 이번 update 에서 막 입혀짐 (폭발·화면 흔들림 신호)
         self.removed: str | None = None  # 방금 E 로 푼 속성 (전기면 방전, 2026-11-20)
 
-    def select(self, index: int) -> None:
-        """index 번째 속성(0 부터)을 고른다. 검은 그대로."""
-        if 0 <= index < len(config.SWORD_ELEMENTS):
-            self.selected = config.SWORD_ELEMENTS[index]
-
     def press(self) -> bool:
         """E: 고른 속성이 이미 입혀져 있으면 풀고 False, 아니면 입히는 동작을 시작하고 True."""
-        if self.selected is None:  # 고른 룬 칸이 비어 있음 (2026-12-03 인벤토리)
+        if self.selected is None:  # 끼운 마법 룬이 없음 (2026-12-04)
             self.removed = None
             return False
         if self.selected == self.active:

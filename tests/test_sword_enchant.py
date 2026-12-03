@@ -5,13 +5,13 @@ from game import config
 from game.input.input_state import Action, InputState
 from game.player.enchant import SwordEnchant
 from game.player.state_machine import ATTACK, ENCHANT, HURT, IDLE
-from tests.test_player import _RecordingRenderer, make_player
+from tests.test_player import _RecordingRenderer, equip_magic, make_player
 
 
 class SwordEnchantLogicTest(unittest.TestCase):
     def test_select_does_not_change_sword(self):
         e = SwordEnchant()
-        e.select(2)
+        e.selected = "dark"
         self.assertEqual(e.selected, "dark")
         self.assertIsNone(e.active)
 
@@ -37,7 +37,7 @@ class SwordEnchantLogicTest(unittest.TestCase):
         e = SwordEnchant()
         e.press()
         e.update(config.PLAYER_ENCHANT_DURATION)
-        e.select(1)
+        e.selected = "lightning"
         e.press()
         e.update(config.PLAYER_ENCHANT_DURATION * config.PLAYER_ENCHANT_RISE[0])
         e.interrupt()
@@ -63,7 +63,6 @@ class PlayerEnchantTest(unittest.TestCase):
             self.player.update(1 / 60, self.input)
 
     def test_e_enchants_and_stays_still(self):
-        self.tap(Action.ELEMENT_1)
         self.tap(Action.ENCHANT)
         self.assertEqual(self.player.state, ENCHANT)
         self.input.begin_frame()
@@ -78,8 +77,8 @@ class PlayerEnchantTest(unittest.TestCase):
         self.assertEqual(self.player.enchant.active, "fire")
         self.assertEqual(self.player.sword_effect, ("fire", 1.0))
 
-    def test_number_keys_pick_element(self):
-        self.tap(Action.ELEMENT_3)
+    def test_equipped_rune_decides_element(self):
+        equip_magic(self.player, "dark")
         self.tap(Action.ENCHANT)
         self.run_for(config.PLAYER_ENCHANT_DURATION + 0.1)
         self.assertEqual(self.player.enchant.active, "dark")

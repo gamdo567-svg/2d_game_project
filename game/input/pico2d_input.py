@@ -54,12 +54,6 @@ KEY_BINDINGS: dict[int, Action] = {
     SDLK_q: Action.DODGE,
     SDLK_e: Action.ENCHANT,
     SDLK_TAB: Action.INVENTORY,  # 인벤토리 열기·닫기 (2026-12-03)
-    SDLK_1: Action.ELEMENT_1,
-    SDLK_2: Action.ELEMENT_2,
-    SDLK_3: Action.ELEMENT_3,
-    SDLK_KP_1: Action.ELEMENT_1,  # 숫자 패드로 눌러도 고르게 (2026-11-20)
-    SDLK_KP_2: Action.ELEMENT_2,
-    SDLK_KP_3: Action.ELEMENT_3,
 }
 
 # 마우스 버튼 -> 행동. 마우스 배치 변경도 여기서만 한다.

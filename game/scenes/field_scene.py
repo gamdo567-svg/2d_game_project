@@ -236,8 +236,8 @@ class FieldScene:
             for dummy in self.dummies:
                 if (dummy.col, dummy.row) in tiles and dummy.take_hit(strike.damage, strike.direction):
                     self.sounds.emit("hit_straw" + hit_suffix, dummy.col, dummy.row)
-                    if strike.element == config.BURN_ELEMENT:
-                        dummy.ignite()  # 불 속성 칼: 불이 붙음
+                    if strike.element in (config.BURN_ELEMENT, config.DARK_FLAME_ELEMENT):
+                        dummy.ignite(strike.element == config.DARK_FLAME_ELEMENT)  # 불·다크플레임 칼: 불이 붙음
                     elif strike.element == config.CHARGE_ELEMENT:
                         dummy.add_charge()  # 전기 속성 칼: 파란 게이지가 참
             for monster in self.monsters:
@@ -252,8 +252,8 @@ class FieldScene:
                     hard = monster_kind(monster) in ("golem", "sentinel")  # 돌·쇠는 딱딱한 소리
                     self.sounds.emit(("hit_stone" if hard else "hit_flesh") + hit_suffix, *monster.center)
                     self._aggro_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
-                    if strike.element == config.BURN_ELEMENT:
-                        monster.ignite()
+                    if strike.element in (config.BURN_ELEMENT, config.DARK_FLAME_ELEMENT):
+                        monster.ignite(strike.element == config.DARK_FLAME_ELEMENT)
                     elif strike.element == config.CHARGE_ELEMENT:
                         monster.add_charge()
         for dummy in self.dummies:
@@ -474,10 +474,13 @@ class FieldScene:
                 self.sounds.emit("land")
         enchant = self.player.enchant
         active0, pending0 = enchant0
+        # 섞인 마법(다크플레임)은 재료 속성의 소리를 겹쳐 냄 (2026-12-04)
         if enchant.pending is not None and (enchant.pending != pending0 or state0 != "enchant"):
-            self.sounds.emit(f"enchant_{enchant.pending}")  # E: 손잡이에서 칼끝으로 차오르는 소리
+            for part in config.MAGIC_PARTS.get(enchant.pending, (enchant.pending,)):
+                self.sounds.emit(f"enchant_{part}")  # E: 손잡이에서 칼끝으로 차오르는 소리
         if enchant.active is not None and enchant.active != active0:
-            self.sounds.emit(f"enchant_burst_{enchant.active}")  # 다 차올라 속성이 터지는 순간
+            for part in config.MAGIC_PARTS.get(enchant.active, (enchant.active,)):
+                self.sounds.emit(f"enchant_burst_{part}")  # 다 차올라 속성이 터지는 순간
         if self.player.discharge_requested:
             self.sounds.emit("discharge")
 

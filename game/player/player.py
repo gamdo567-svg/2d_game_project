@@ -167,7 +167,6 @@ def weapon_view_art_path(weapon: str, view: str, hit_number: int) -> str:
 SHADOW_PATH = str(config.PLAYER_IMAGE_DIR / "shadow.png")
 # 입력을 기억해 두는 행동 (PLAYER_INPUT_BUFFER_TIME)
 BUFFERED_ACTIONS = (Action.ATTACK, Action.PARRY, Action.DODGE, Action.JUMP, Action.ENCHANT)
-ELEMENT_KEYS = (Action.ELEMENT_1, Action.ELEMENT_2, Action.ELEMENT_3)  # 룬 칸 1·2·3 고르기 (2026-12-03)
 # 전용 그림이 아직 없는 상태 -> 대신 쓸 그림 상태. 패링은 공격 모션과 함께 만들 때까지 서 있는 그림(첫 프레임).
 SPRITE_FALLBACK = {PARRY: IDLE, HURT: IDLE, ENCHANT: IDLE}  # 속성 입히기는 패링 막기 자세(그림이 없으면 서기)
 # 대신 쓰는 그림을 자기 애니메이션 프레임으로 재생하는 상태 (나머지는 첫 프레임에 멈춤)
@@ -200,7 +199,6 @@ class Player:
         self.hurt = TimedAction(config.PLAYER_HURT_TIME, 1)
         self.enchant = SwordEnchant()  # 검 속성 (1·2·3 으로 룬 칸 고르기, E 입히기)
         self.inventory = Inventory.starting()  # 가방 칸 + 검의 룬 칸 3 (2026-12-03)
-        self.rune_slot = 0  # 고른 룬 칸
         self.sync_runes()
         self.effect_clock = 0.0  # 검 이펙트 반복 재생 시간
         # 전기·어둠 이펙트는 시트 대신 게임이 도는 동안 계산해 만든다 (SWORD_PROCEDURAL_ELEMENTS)
@@ -268,12 +266,6 @@ class Player:
         return self.animations[self.state]
 
     # ----- 로직 -----
-    def select_rune_slot(self, index: int) -> None:
-        """룬 칸 고르기 (1·2·3 키, 인벤토리에서 룬 칸 클릭). 그 칸의 룬이 E 로 입힐 속성이 된다 (빈칸이면 없음)."""
-        if 0 <= index < len(self.inventory.runes):
-            self.rune_slot = index
-            self.sync_runes()
-
     @property
     def weapon(self) -> str:
         """지금 든 검 (config.SWORD_TYPES 이름). 인벤토리 검 칸에 끼운 검 (2026-12-03)."""
@@ -289,20 +281,23 @@ class Player:
         return self.inventory.stat_scale("guard")
 
     def sync_runes(self) -> None:
-        """룬 칸이 바뀐 뒤 (인벤토리에서 옮김): 고른 속성을 고른 칸의 룬으로 맞추고, 룬 칸에서 빠진 속성은 검에서도 풂."""
-        rune = self.inventory.runes[self.rune_slot]
-        # 능력 룬 칸을 고르면 E 로 입힐 것이 없음 (2026-12-04)
-        self.enchant.selected = rune.kind if rune is not None and rune.is_magic else None
+        """룬 칸이 바뀐 뒤 (인벤토리에서 옮김): E 로 입힐 마법을 끼운 마법 룬들로 맞추고 (2026-12-04 마법 섞기:
+        하나면 그 속성, 불 + 어둠이면 다크플레임), 재료 룬이 빠진 마법은 검에서도 풂. 체력의 룬으로 최대 체력도 맞춤."""
+        self.enchant.selected = self.inventory.magic()
+        equipped = set(self.inventory.equipped_elements())
+
+        def has_parts(magic: str | None) -> bool:
+            return magic is None or set(config.MAGIC_PARTS.get(magic, (magic,))) <= equipped
+
+        if not has_parts(self.enchant.active):
+            self.enchant.active = None  # 끼운 룬을 뺌: 검의 속성도 사라짐 (방전 없이)
+        if not has_parts(self.enchant.pending):
+            self.enchant.interrupt()  # 입히는 중에 그 룬을 뺌: 입히지 않음
         if hasattr(self, "max_hp"):  # 체력의 룬을 끼우거나 빼면 최대 체력이 바뀌고 체력은 비율을 유지
             new_max = self._rune_max_hp()
             if new_max != self.max_hp:
                 self.hp = max(1, min(new_max, round(self.hp * new_max / self.max_hp)))
                 self.max_hp = new_max
-        equipped = self.inventory.equipped_elements()
-        if self.enchant.active is not None and self.enchant.active not in equipped:
-            self.enchant.active = None  # 끼운 룬을 뺌: 검의 속성도 사라짐 (방전 없이)
-        if self.enchant.pending is not None and self.enchant.pending not in equipped:
-            self.enchant.interrupt()  # 입히는 중에 그 룬을 뺌: 입히지 않음
 
     def update(self, dt: float, input_state: InputState) -> None:
         self.strikes: list[Strike] = []  # 이번 프레임에 낸 공격 (장면이 판정한다)
@@ -327,12 +322,9 @@ class Player:
             self.hp -= burn_damage
             if self.hp <= 0:
                 self.hp = self.max_hp  # 사망은 기획 미정 (receive_attack 과 같음)
-        self.flames.update(dt, self.burn.time_left)
+        self.flames.update(dt, self.burn.visual_time, self.burn.dark)
         self.snare.update(dt)
         self.mover.speed = config.PLAYER_MOVE_SPEED * self.snare.speed_scale
-        for index, action in enumerate(ELEMENT_KEYS):
-            if input_state.was_pressed(action):
-                self.select_rune_slot(index)
         # 입력 기억: 이번 프레임에 누른 행동을 PLAYER_INPUT_BUFFER_TIME 동안 기억한다
         for action in BUFFERED_ACTIONS:
             if input_state.was_pressed(action):
@@ -572,7 +564,7 @@ class Player:
         self._since_dodge = 0.0
         self._perfect_this_dodge = False
         self._trail_clock = 0.0
-        self.burn.extinguish()  # 회피(대쉬)하면 불이 꺼진다 (2026-11-20 사용자 결정)
+        self.burn.extinguish(dodge=True)  # 회피(대쉬)하면 불이 꺼진다 (2026-11-20). 다크플레임은 안 꺼짐 (2026-12-04)
         self.snare.clear()  # 회피하면 거미줄 묶임이 풀린다 (2026-11-21)
         self.fsm.trigger("dodge")
         return True

@@ -331,8 +331,13 @@ PLAYER_WEAPON = "old_sword"  # 시작 장비: 낡은 검 (2026-12-03 부터 인�
 # 1·2·3 으로 속성을 고르고 E 로 입힌다. 두 손으로 검을 세우면 이펙트가 검날 아래에서 위로 차오르고, 다 차면 검에 남는다.
 # 같은 속성으로 다시 E 를 누르면 풀린다. 지금은 그림만 (피해·추가 효과는 마법석 기획이 정해지면).
 SWORD_ELEMENTS = ("fire", "lightning", "dark")
-SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠"}
-SWORD_ELEMENT_COLORS = {"fire": (255, 140, 50), "lightning": (120, 200, 255), "dark": (170, 110, 220)}
+SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠", "dark_flame": "다크플레임"}
+SWORD_ELEMENT_COLORS = {"fire": (255, 140, 50), "lightning": (120, 200, 255), "dark": (170, 110, 220),
+                        "dark_flame": (190, 120, 255)}
+# 마법 섞기 (2026-12-04 사용자 결정): 1·2·3 으로 고르지 않고, 룬 칸에 끼운 마법 룬들로 E 가 입히는 마법이 정해진다.
+# 마법 룬 하나면 그 속성, 아래 짝이면 섞인 마법. 짝이 정해지지 않은 마법 룬끼리는 함께 끼울 수 없다 (사용자 결정).
+RUNE_COMBOS = {frozenset(("fire", "dark")): "dark_flame"}  # 불 + 어둠 = 다크플레임 (꺼지지 않는 검은 불)
+MAGIC_PARTS = {"dark_flame": ("fire", "dark")}  # 섞인 마법 → 재료 룬 (재료 룬을 빼면 검에서도 풀림)
 # 인벤토리 (2026-12-03 사용자 요청: Tab 으로 열고, 마법은 룬으로 검에 장착. 룬 칸 3, 열려 있어도 게임은 계속, 마우스로 옮김)
 # 칸 차지 (같은 날 사용자 요청: 타르코프처럼 아이템마다 차지하는 칸이 다름, 돌리기 없음): 가방은 10×6 칸,
 # 룬은 2×2, 검은 1×4 (가로 × 세로). 아이템은 붙은 칸을 모두 차지하고, 다른 아이템과 겹치게 놓을 수 없다.
@@ -340,9 +345,9 @@ INVENTORY_BAG_COLS = 10
 INVENTORY_BAG_ROWS = 6
 INVENTORY_RUNE_SLOTS = 3
 INVENTORY_ITEM_SIZE = {"rune": (2, 2), "sword": (1, 4)}  # (가로 칸, 세로 칸)
-INVENTORY_START_RUNES = ("fire", "lightning", "dark")  # 처음에 룬 칸 1·2·3 에 끼워 둠
+INVENTORY_START_RUNES = ("fire", "dark")  # 처음에 룬 칸 1·2 에 끼워 둠 (불 + 어둠 = 다크플레임, 2026-12-04)
 INVENTORY_START_SWORDS = ("steel_sword", "rift_sword")  # 처음에 가방에 넣어 둠 (장착은 PLAYER_WEAPON)
-INVENTORY_START_BAG_RUNES = ("vitality", "might", "guard")  # 능력 룬 (2026-12-04), 처음에 가방에
+INVENTORY_START_BAG_RUNES = ("lightning", "vitality", "might", "guard")  # 처음에 가방에 (능력 룬 2026-12-04)
 INVENTORY_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "inventory"
 INVENTORY_WINDOW_SIZE = (760, 500)  # 화면 픽셀 (window.png 크기, 틀을 9 조각으로 늘려 만듦)
 INVENTORY_WINDOW_TOP = 70  # 화면 위에서 창 위까지 (왼쪽 위 HUD 를 가리지 않게)
@@ -350,7 +355,7 @@ INVENTORY_WINDOW_TOP = 70  # 화면 위에서 창 위까지 (왼쪽 위 HUD 를 
 INVENTORY_LAYOUT = {
     "title_y": 30,
     "weapon": (62, 80), "weapon_size": (68, 188),
-    "sockets": (158, 80), "socket_size": 61, "socket_pitch": 66,
+    "sockets": (158, 80), "socket_size": 61, "socket_pitch": 66, "magic_label": (140, 296),
     # 가방: 칸 사이 틈 없이 붙은 격자 (2026-12-04 사용자: 타르코프처럼). bag 은 첫 칸 안쪽 왼쪽 위,
     # 칸 하나 = 줄 1 + 안 slot_size, 둘레 청동 테 grid_border (bag_grid.png 는 bag 에서 줄 1 + 테만큼 바깥에 놓임)
     "bag": (242, 80), "slot_size": 45, "slot_pitch": 46, "grid_border": 3,
@@ -485,6 +490,17 @@ BURN_BODY_GOLEM = (30, 74)
 BURN_BODY_DUMMY = (16, 48)
 BURN_BODY_PLAYER = (16, 38)
 COLOR_BURN_TEXT = (255, 150, 60)  # 불 피해 숫자
+# 다크플레임 (2026-12-04 사용자 결정, 수치는 임시값): 불보다 훨씬 약하게(초당 4 의 절반) 시작하지만 맞을 때마다
+# 피해가 세지고 타는 시간이 늘어남 (상한 없음, 사용자 결정). 회피로 꺼지지 않음. 그림은 불 그림의 색을 뒤집은 검은 불.
+DARK_FLAME_ELEMENT = "dark_flame"
+DARK_FLAME_DPS_START = 2  # 처음 초당 피해
+DARK_FLAME_DPS_PER_HIT = 1  # 한 대 더 맞을 때마다 초당 피해 +
+DARK_FLAME_SECONDS_PER_HIT = 2.0  # 한 대 맞을 때마다 늘어나는 타는 시간
+COLOR_DARK_FLAME_TEXT = (196, 132, 255)  # 다크플레임 피해 숫자
+DARK_FLAME_SPARK_COLORS = ((232, 206, 255), (182, 112, 250), (120, 50, 190), (56, 18, 84))
+BURN_FLAME_SHEETS_DARK = {
+    (name, size): str(PROJECT_ROOT / "assets" / "images" / "effects" / "burn" / f"dark_flame_{name}_{size}.png")
+    for name in ("tall", "wide", "lick") for size in BURN_FLAME_SIZES}
 # 전기 능력 (2026-11-20 사용자 결정, game/combat/charge.py): 전기를 입힌 검으로 때리면 상대에게 파란 게이지가 차고,
 # E 로 검의 번개를 끄면(속성이 풀림) 쌓인 게이지만큼 감전 (피해 + 그동안 멈춤, 하던 공격 예고도 끊김). 수치는 [임시값].
 CHARGE_ELEMENT = "lightning"

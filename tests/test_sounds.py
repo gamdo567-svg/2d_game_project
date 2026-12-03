@@ -71,13 +71,11 @@ class EnchantSoundTest(unittest.TestCase):
     def test_rise_then_burst_for_each_element(self):
         """E 를 누르면 차오르는 소리, 다 차오르는 순간 터지는 소리 (2026-12-01 사용자: E 로 입힐 때 소리가 없음 —
         입혀지는 신호를 주인공이 같은 update 안에서 지워 장면이 못 보던 문제)."""
-        for key, element in zip((Action.ELEMENT_1, Action.ELEMENT_2, Action.ELEMENT_3), config.SWORD_ELEMENTS):
+        from tests.test_player import equip_magic
+        for element in config.SWORD_ELEMENTS:
             scene = scene_of(["#####", "#P..#", "#####"])
+            equip_magic(scene.player, element)
             inp = InputState()
-            inp.press(key)
-            scene.update(DT, inp)
-            inp.begin_frame()
-            inp.release(key)
             inp.press(Action.ENCHANT)
             names = []
             for _ in range(int(1.0 / DT)):
