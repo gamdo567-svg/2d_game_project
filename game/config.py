@@ -342,6 +342,7 @@ INVENTORY_RUNE_SLOTS = 3
 INVENTORY_ITEM_SIZE = {"rune": (2, 2), "sword": (1, 4)}  # (가로 칸, 세로 칸)
 INVENTORY_START_RUNES = ("fire", "lightning", "dark")  # 처음에 룬 칸 1·2·3 에 끼워 둠
 INVENTORY_START_SWORDS = ("steel_sword", "rift_sword")  # 처음에 가방에 넣어 둠 (장착은 PLAYER_WEAPON)
+INVENTORY_START_BAG_RUNES = ("vitality", "might", "guard")  # 능력 룬 (2026-12-04), 처음에 가방에
 INVENTORY_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "inventory"
 INVENTORY_WINDOW_SIZE = (760, 500)  # 화면 픽셀 (window.png 크기, 틀을 9 조각으로 늘려 만듦)
 INVENTORY_WINDOW_TOP = 70  # 화면 위에서 창 위까지 (왼쪽 위 HUD 를 가리지 않게)
@@ -372,7 +373,19 @@ RUNE_DESCRIPTIONS = {  # 룬에 마우스를 올리면 보이는 설명
     "fire": ("검에 불을 입힌다.", "맞은 적에 불이 붙어 서서히 타들어 간다. 많이 때릴수록 오래 탄다."),
     "lightning": ("검에 번개를 입힌다.", "때릴수록 적에게 전기가 쌓이고, E 로 번개를 끄면 쌓인 만큼 감전된다."),
     "dark": ("검에 어둠을 입힌다.", "3타까지 다 때리면 그림자 분신이 남아 평타를 함께 친다."),
+    "vitality": ("새긴 쇠판. 끼워 두는 동안 몸이 단단해진다.", "최대 체력 50% 증가."),
+    "might": ("새긴 쇠판. 끼워 두는 동안 칼끝에 힘이 실린다.", "평타 피해 1.5 배."),
+    "guard": ("새긴 쇠판. 끼워 두는 동안 받아치는 손이 무거워진다.", "패링·퍼펙트 회피로 몬스터에게 쌓는 패링 게이지 1.5 배."),
 }
+# 능력 룬 (2026-12-04 사용자 결정): 마법 룬과 같은 룬 칸 3개에 끼우고, 끼워 둔 동안 늘 효과 (E 로 입히지 않음).
+# 같은 룬을 여러 개 끼워도 겹치지 않음 (사용자 결정). 그림은 마법 룬(빛나는 돌판)과 달리 빛나지 않는 새긴 쇠판.
+STAT_RUNES = {
+    "vitality": {"name": "체력의 룬", "scale": 1.5},  # 최대 체력 × (체력은 비율 유지)
+    "might": {"name": "공격의 룬", "scale": 1.5},  # 평타 피해 ×
+    "guard": {"name": "패링의 룬", "scale": 1.5},  # 패링·퍼펙트 회피로 몬스터에게 쌓는 패링 게이지 ×
+}
+RUNE_KINDS = SWORD_ELEMENTS + tuple(STAT_RUNES)
+STAT_RUNE_COLOR = (214, 196, 160)  # 능력 룬 이름 글자 (쇠·양피지 색)
 # 더 역동적으로 (2026-11-20 사용자: 원소 부여가 심심함, 마지막에 칼을 한번 촥 휘두르게):
 # 칼을 세움 → 이펙트가 빠르게 차오름 → 다 차는 순간 속성 폭발(game/player/enchant_fx.py) + 화면 흔들림 → 잠깐 멈춤
 # → ~~1타 베기 동작으로 휘두름~~ 칼을 한번 털어 내림 (같은 날 사용자: 1타 재탕은 베는 느낌, 털어내는 느낌을 원함),

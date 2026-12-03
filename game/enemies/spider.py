@@ -278,12 +278,12 @@ class Spider:
     def on_attack_result(self, attack: EnemyAttack, result: str, perfect_dodged: bool) -> None:
         """골렘과 같은 자리에서 장면이 부른다 (거미는 쌓는 것이 없음)."""
 
-    def on_perfect_dodged(self) -> None:
-        self._add_posture(config.POSTURE_PERFECT_DODGE_GAIN)
+    def on_perfect_dodged(self, scale: float = 1.0) -> None:
+        self._add_posture(config.POSTURE_PERFECT_DODGE_GAIN * scale)  # scale: 패링의 룬 (2026-12-04)
 
-    def on_parried(self) -> None:
+    def on_parried(self, scale: float = 1.0) -> None:
         """앞발 한 대가 패링당했다: 게이지 25% (한 대마다 따로, 사용자 승인). 경직 없음, 가득 차면 기절."""
-        self._add_posture(config.POSTURE_PARRIED_GAIN)
+        self._add_posture(config.POSTURE_PARRIED_GAIN * scale)
 
     def _add_posture(self, amount: float) -> None:
         if self.posture.add(amount) and self.state != AIR:

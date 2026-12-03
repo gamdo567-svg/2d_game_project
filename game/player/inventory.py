@@ -6,7 +6,8 @@
 - 장비: 검 칸 하나(WEAPON)와 검의 룬 칸 3개(RUNE). 룬 칸에는 룬만, 검 칸에는 검만 들어간다.
   검 칸은 비울 수 없다 (검끼리 바꿔 끼우기만, 맨손 공격 그림이 없어서).
 - 장비 칸의 아이템을 가방의 아이템 하나 위에 놓으면 서로 바뀐다 (그 자리에 들어갈 수 있을 때). 가방 안끼리는 바꾸지 않는다.
-- 룬 칸에 끼운 룬이 1·2·3 으로 고르고 E 로 검에 입힐 수 있는 속성이다 (Player.select_rune_slot).
+- 룬 칸에 끼운 마법 룬이 1·2·3 으로 고르고 E 로 검에 입힐 수 있는 속성이다 (Player.select_rune_slot).
+- 능력 룬(체력·공격·패링)은 룬 칸에 끼워 둔 동안 늘 효과 (stat_scale), 같은 룬 여러 개는 겹치지 않음 (2026-12-04).
 
 가방 칸 좌표는 (가로 칸, 세로 칸)이고 (0, 0)이 창의 왼쪽 위 칸이다 (UI 칸이라 맵 칸 좌표와 다르다).
 pico2d 를 쓰지 않는 순수 로직이다.
@@ -27,13 +28,22 @@ Location = tuple  # (BAG, (가로, 세로)) 기준 칸 / (RUNE, 번호) / (WEAPO
 
 @dataclass(frozen=True)
 class Rune:
-    """검에 끼우는 룬. element 는 config.SWORD_ELEMENTS 중 하나."""
-    element: str
+    """검에 끼우는 룬. kind 는 config.RUNE_KINDS 중 하나.
+
+    마법 룬(config.SWORD_ELEMENTS: 불·전기·어둠)은 그 칸을 고르고 E 로 검에 입힌다.
+    능력 룬(config.STAT_RUNES: 체력·공격·패링, 2026-12-04)은 룬 칸에 끼워 둔 동안 늘 효과가 있다."""
+    kind: str
     category = "rune"
 
     @property
+    def is_magic(self) -> bool:
+        return self.kind in config.SWORD_ELEMENTS
+
+    @property
     def name(self) -> str:
-        return f"{config.SWORD_ELEMENT_NAMES[self.element]}의 룬"
+        if self.is_magic:
+            return f"{config.SWORD_ELEMENT_NAMES[self.kind]}의 룬"
+        return config.STAT_RUNES[self.kind]["name"]
 
     @property
     def size(self) -> tuple[int, int]:
@@ -79,6 +89,8 @@ class Inventory:
             inv.runes[i] = Rune(element)
         for weapon in config.INVENTORY_START_SWORDS:
             inv.add(Sword(weapon))
+        for kind in config.INVENTORY_START_BAG_RUNES:
+            inv.add(Rune(kind))
         return inv
 
     # ----- 칸 -----
@@ -208,4 +220,11 @@ class Inventory:
         return None
 
     def equipped_elements(self) -> list[str]:
-        return [r.element for r in self.runes if r is not None]
+        """룬 칸에 끼운 마법 룬의 속성."""
+        return [r.kind for r in self.runes if r is not None and r.is_magic]
+
+    def stat_scale(self, kind: str) -> float:
+        """능력 룬 배율: 룬 칸에 끼웠으면 STAT_RUNES 배율, 아니면 1 (여러 개 끼워도 겹치지 않음)."""
+        if any(r is not None and r.kind == kind for r in self.runes):
+            return config.STAT_RUNES[kind]["scale"]
+        return 1.0

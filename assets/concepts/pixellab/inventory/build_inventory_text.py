@@ -108,6 +108,8 @@ def main() -> None:
         images[f"key_{i + 1}"] = text_image(str(i + 1), 9, 2, GOLD)
     items = [(f"rune_{e}", f"{config.SWORD_ELEMENT_NAMES[e]}의 룬", config.SWORD_ELEMENT_COLORS[e],
               config.RUNE_DESCRIPTIONS[e]) for e in config.SWORD_ELEMENTS]
+    items += [(f"rune_{k}", v["name"], config.STAT_RUNE_COLOR, config.RUNE_DESCRIPTIONS[k])  # 능력 룬 (2026-12-04)
+              for k, v in config.STAT_RUNES.items()]
     items += [(f"sword_{k}", v["name"], SWORD_NAME, v["desc"]) for k, v in config.SWORD_TYPES.items()]
     for key, name, color, lines in items:
         images[f"name_{key}"] = text_image(name, 11, 2, color)

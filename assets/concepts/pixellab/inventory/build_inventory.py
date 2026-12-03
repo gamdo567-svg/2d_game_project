@@ -6,6 +6,9 @@ PixelLab 으로 만든 원본 (이 폴더):
 - rune_fire.png / rune_lightning.png: create_image_pixflux 룬 돌판 (같은 시드)
 - rune_dark.png: 전기 룬 돌판의 문양 자리만 inpaint 로 검은 소용돌이로 다시 그림 (새로 그리면 돌판 모양이 달라져서).
   테두리에 남은 푸른 빛은 여기서 회색으로 바꿈 (어둠은 검정·회색, 2026-11-20 사용자 결정).
+- rune_vitality.png / rune_might.png / rune_guard.png (2026-12-04 능력 룬): create_image_pixflux 같은 시드(4242)로 리벳 박힌
+  쇠판에 새긴 하트·칼·방패 (마법 룬의 빛나는 돌판과 달리 빛이 없는 쇠판). 칼은 창끝처럼 보여 문양 자리만 inpaint
+  (원본 rune_might_raw.png).
 
 창은 1.8 배(가장 가까운 픽셀)로 키운 뒤 9 조각(모서리 그대로, 변·가운데는 이어 붙임)으로 INVENTORY_WINDOW_SIZE 에 맞추고
 (2026-12-03 가방 10×6 으로 창이 넓어짐), 칸 조각은 LANCZOS 로 맞춰 assets/images/inventory/ 에 둔다.
@@ -75,7 +78,7 @@ def main() -> None:
     slots = Image.open(os.path.join(HERE, "slots.png")).convert("RGBA")
     for name, ((x, y, w, h), size) in PIECES.items():
         slots.crop((x, y, x + w, y + h)).resize(size, Image.LANCZOS).save(os.path.join(OUT, f"{name}.png"))
-    for element in ("fire", "lightning", "dark"):
+    for element in ("fire", "lightning", "dark", "vitality", "might", "guard"):
         rune = Image.open(os.path.join(HERE, f"rune_{element}.png")).convert("RGBA")
         if element == "dark":
             rune = _grey_out_blue(rune)
@@ -83,7 +86,7 @@ def main() -> None:
             rune.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, f"rune_{element}{suffix}.png"))
     for name, color in DROP_COLORS.items():
         Image.new("RGBA", (1, 1), color).save(os.path.join(OUT, f"{name}.png"))
-    for name in sorted(os.listdir(OUT)):
+    for name in sorted(n for n in os.listdir(OUT) if n.endswith(".png")):
         print(name, Image.open(os.path.join(OUT, name)).size)
 
 

@@ -19,7 +19,9 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(inv.equipped_elements(), list(config.INVENTORY_START_RUNES))
         self.assertEqual(inv.weapon, Sword(config.PLAYER_WEAPON))
         self.assertEqual((inv.cols, inv.rows), (10, 6))
-        self.assertEqual(sorted(i.weapon for i in inv.bag.values()), sorted(config.INVENTORY_START_SWORDS))
+        bag = list(inv.bag.values())
+        self.assertEqual(sorted(i.weapon for i in bag if isinstance(i, Sword)), sorted(config.INVENTORY_START_SWORDS))
+        self.assertEqual(sorted(i.kind for i in bag if isinstance(i, Rune)), sorted(config.INVENTORY_START_BAG_RUNES))
 
     def test_item_sizes(self):
         self.assertEqual(Rune("fire").size, (2, 2))
@@ -47,8 +49,7 @@ class InventoryTest(unittest.TestCase):
 
     def test_rune_slot_swaps_with_bag_rune(self):
         inv = Inventory.starting()
-        inv.add(Rune("dark"))
-        anchor = next(a for a, i in inv.bag.items() if isinstance(i, Rune))
+        anchor = inv.add(Rune("dark"))[1]
         self.assertTrue(inv.move((RUNE, 0), (BAG, anchor)))  # 장비 칸 → 가방 룬 위: 서로 바뀜
         self.assertEqual(inv.runes[0], Rune("dark"))
         self.assertEqual(inv.bag[anchor], Rune("fire"))
@@ -108,6 +109,52 @@ class PlayerInventoryTest(unittest.TestCase):
         self.assertEqual(self.player._strike_damage(2), round(base * config.SWORD_TYPES["rift_sword"]["damage"]))
 
 
+class StatRuneTest(unittest.TestCase):
+    """능력 룬 (2026-12-04 사용자 결정): 룬 칸에 끼운 동안 늘 효과, 겹치지 않음, E 로 입히지 않음."""
+
+    def setUp(self):
+        self.player = Player(Grid(10, 10, 64), 5, 5)
+        self.inv = self.player.inventory
+
+    def equip(self, kind, slot):
+        anchor = next(a for a, i in self.inv.bag.items() if i == Rune(kind))
+        self.assertTrue(self.inv.move((BAG, anchor), (RUNE, slot)))
+        self.player.sync_runes()
+
+    def test_vitality_raises_max_hp_keeping_ratio(self):
+        self.player.hp = 50
+        self.equip("vitality", 0)
+        self.assertEqual(self.player.max_hp, 150)
+        self.assertEqual(self.player.hp, 75)
+        self.assertTrue(self.inv.move((RUNE, 0), (BAG, (8, 4))))
+        self.player.sync_runes()
+        self.assertEqual((self.player.hp, self.player.max_hp), (50, 100))
+
+    def test_might_scales_strike_damage(self):
+        base = self.player._strike_damage(0)
+        self.equip("might", 1)
+        self.assertEqual(self.player._strike_damage(0), round(base * 1.5))
+
+    def test_guard_scales_posture_given(self):
+        self.assertEqual(self.player.posture_damage_scale, 1.0)
+        self.equip("guard", 2)
+        self.assertEqual(self.player.posture_damage_scale, 1.5)
+        from game.enemies.golem import Golem
+        golem = Golem(0, 0, lambda c, r: False)
+        golem.on_parried(self.player.posture_damage_scale)
+        self.assertAlmostEqual(golem.posture.value, config.POSTURE_PARRIED_GAIN * 1.5)
+
+    def test_stat_rune_slot_has_nothing_to_enchant(self):
+        self.equip("might", 0)
+        self.player.select_rune_slot(0)
+        self.assertIsNone(self.player.enchant.selected)
+        self.assertEqual(self.inv.equipped_elements(), ["lightning", "dark"])
+
+    def test_same_rune_does_not_stack(self):
+        self.inv.runes = [Rune("might"), Rune("might"), None]
+        self.assertEqual(self.inv.stat_scale("might"), 1.5)
+
+
 class PanelTest(unittest.TestCase):
     def setUp(self):
         self.player = Player(Grid(10, 10, 64), 5, 5)
@@ -165,10 +212,10 @@ class PanelTest(unittest.TestCase):
         self.panel.open = True
         inv = self.player.inventory
         anchor = next(a for a, i in inv.bag.items() if i == Sword("steel_sword"))
-        # 검의 세 번째 칸을 잡고 2칸 오른쪽으로
+        # 검의 세 번째 칸을 잡고 아래 빈 줄로 (가방 위쪽은 처음 아이템들이 차지)
         grab = (anchor[0], anchor[1] + 2)
-        self.drag(self.cell_center(grab), self.cell_center((grab[0] + 2, grab[1])))
-        self.assertEqual(inv.get((BAG, (anchor[0] + 2, anchor[1]))), Sword("steel_sword"))
+        self.drag(self.cell_center(grab), self.cell_center((grab[0] + 3, grab[1] + 2)))
+        self.assertEqual(inv.get((BAG, (anchor[0] + 3, anchor[1] + 2))), Sword("steel_sword"))
 
     def test_drag_sword_onto_weapon_slot_swaps(self):
         self.panel.open = True
@@ -177,6 +224,14 @@ class PanelTest(unittest.TestCase):
         self.drag(self.cell_center(anchor), self.slot_center((WEAPON, 0)))
         self.assertEqual(self.player.weapon, "rift_sword")
         self.assertEqual(inv.get((BAG, anchor)), Sword("old_sword"))
+
+    def test_grid_line_counts_as_cell(self):
+        # 2×2 룬의 가운데는 칸 줄 위: 그래도 그 룬을 가리켜야 함
+        inv = self.player.inventory
+        anchor = next(a for a, i in inv.bag.items() if i == Rune("vitality"))
+        left, bottom, right, top = self.panel.item_rect(anchor, (2, 2))
+        loc = self.panel.location_at(inv, (left + right) / 2, (bottom + top) / 2)
+        self.assertEqual(inv.item_at(loc[1]), (anchor, Rune("vitality")))
 
     def test_click_rune_slot_selects(self):
         self.panel.open = True
@@ -192,7 +247,10 @@ class PanelTest(unittest.TestCase):
         # 글자는 미리 찍은 그림 (build_inventory_text.py). 설명을 바꾸면 그 스크립트를 다시 돌려야 함
         from game.ui.inventory_panel import item_lines, text_key
         d = config.INVENTORY_IMAGE_DIR / "text"
-        items = [Rune(e) for e in config.SWORD_ELEMENTS] + [Sword(w) for w in config.SWORD_TYPES]
+        items = [Rune(k) for k in config.RUNE_KINDS] + [Sword(w) for w in config.SWORD_TYPES]
+        for k in config.RUNE_KINDS:
+            self.assertTrue((config.INVENTORY_IMAGE_DIR / f"rune_{k}.png").exists(), k)
+            self.assertTrue((config.INVENTORY_IMAGE_DIR / f"rune_{k}_small.png").exists(), k)
         for item in items:
             key = text_key(item)
             self.assertTrue((d / f"name_{key}.png").exists(), key)

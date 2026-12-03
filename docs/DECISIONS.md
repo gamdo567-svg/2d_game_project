@@ -1646,6 +1646,16 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-073 능력 룬 (2026-12-04)
+
+- 사용자 결정: 체력·공격·패링의 룬, 마법 룬과 같은 룬 칸 3개, 겹치지 않음. 배율은 `STAT_RUNES` (모두 1.5).
+- `Rune.element` → `Rune.kind` (`config.RUNE_KINDS` = 마법 속성 + 능력 룬), `Rune.is_magic`. `Inventory.stat_scale(kind)` 는
+  룬 칸에 그 룬이 있으면 배율, 없으면 1. `equipped_elements` 는 마법 룬만.
+- 체력: `Player.max_hp` 를 `sync_runes` 가 다시 맞추고 체력은 비율 유지 (끼웠다 뺐다로 체력을 채우지 못하게).
+  공격: `_strike_damage` 에 곱함 (그림자 분신은 원본의 50% 라 함께 늘어남, 불·감전 피해는 그대로).
+  패링: 몬스터 `on_parried(scale)`·`on_perfect_dodged(scale)` 에 `Player.posture_damage_scale` 을 넘김.
+- 가방 칸 판정은 칸 줄까지 칸으로 침 (2×2 룬 가운데가 칸 줄 위라 가리켜지지 않던 문제).
+
 ## D-071 인벤토리와 룬 칸 (2026-12-03)
 
 - 사용자 결정: Tab 으로 여는 인벤토리, 마법은 룬으로 검에 장착. 룬 장착 = 고르기, 룬 칸 3, 열려 있어도 게임 계속, 룬 + 빈 가방 칸·마우스.

@@ -217,7 +217,7 @@ class Player:
         self.discharge_requested = False  # 검의 번개를 끈 프레임 (전기 방전, 장면이 처리)
         self.clones = ShadowClones()  # 어둠 능력: 그림자 분신들
         self._clone_key: tuple | None = None  # 분신에게 알린 주인공의 마지막 타
-        self.max_hp = config.PLAYER_MAX_HP
+        self.max_hp = self._rune_max_hp()  # 체력의 룬이면 늘어남 (sync_runes 가 맞춤)
         self.hp = self.max_hp
         self.posture = PostureGauge()
         self.hit_flash_left = 0.0
@@ -280,10 +280,24 @@ class Player:
         sword = self.inventory.weapon
         return sword.weapon if sword is not None else config.PLAYER_WEAPON
 
+    def _rune_max_hp(self) -> int:
+        return round(config.PLAYER_MAX_HP * self.inventory.stat_scale("vitality"))
+
+    @property
+    def posture_damage_scale(self) -> float:
+        """패링·퍼펙트 회피로 몬스터에게 쌓는 패링 게이지 배율 (패링의 룬, 2026-12-04)."""
+        return self.inventory.stat_scale("guard")
+
     def sync_runes(self) -> None:
         """룬 칸이 바뀐 뒤 (인벤토리에서 옮김): 고른 속성을 고른 칸의 룬으로 맞추고, 룬 칸에서 빠진 속성은 검에서도 풂."""
         rune = self.inventory.runes[self.rune_slot]
-        self.enchant.selected = rune.element if rune is not None else None
+        # 능력 룬 칸을 고르면 E 로 입힐 것이 없음 (2026-12-04)
+        self.enchant.selected = rune.kind if rune is not None and rune.is_magic else None
+        if hasattr(self, "max_hp"):  # 체력의 룬을 끼우거나 빼면 최대 체력이 바뀌고 체력은 비율을 유지
+            new_max = self._rune_max_hp()
+            if new_max != self.max_hp:
+                self.hp = max(1, min(new_max, round(self.hp * new_max / self.max_hp)))
+                self.max_hp = new_max
         equipped = self.inventory.equipped_elements()
         if self.enchant.active is not None and self.enchant.active not in equipped:
             self.enchant.active = None  # 끼운 룬을 뺌: 검의 속성도 사라짐 (방전 없이)
@@ -593,8 +607,9 @@ class Player:
         self.clones.update(dt, (self.col, self.row), dark)
 
     def _strike_damage(self, hit: int) -> int:
-        """이번 타의 피해: 든 검의 피해 배율(2026-12-03 검 종류), 전기를 입힌 검은 평타가 절반 (대신 감전이 세다, 2026-11-20 사용자)."""
+        """이번 타의 피해: 든 검의 피해 배율(2026-12-03 검 종류), 공격의 룬, 전기를 입힌 검은 평타가 절반 (대신 감전이 세다, 2026-11-20 사용자)."""
         damage = config.PLAYER_ATTACK_DAMAGE[hit] * config.SWORD_TYPES[self.weapon]["damage"]
+        damage *= self.inventory.stat_scale("might")  # 공격의 룬 (2026-12-04)
         if self.enchant.active == config.CHARGE_ELEMENT:
             damage *= config.CHARGE_STRIKE_DAMAGE_SCALE
         return max(1, round(damage))

@@ -209,10 +209,10 @@ class Miner:
     def on_attack_result(self, attack: EnemyAttack, result: str, perfect_dodged: bool) -> None:
         """골렘과 같은 자리에서 장면이 부른다 (쌓는 것이 없음)."""
 
-    def on_perfect_dodged(self) -> None:
-        self._add_posture(config.POSTURE_PERFECT_DODGE_GAIN)
+    def on_perfect_dodged(self, scale: float = 1.0) -> None:
+        self._add_posture(config.POSTURE_PERFECT_DODGE_GAIN * scale)  # scale: 패링의 룬 (2026-12-04)
 
-    def on_parried(self) -> None:
+    def on_parried(self, scale: float = 1.0) -> None:
         """달려 찍기·휘두르기가 패링당했다: 공격이 끊기고 경직 (박히지 않음), 게이지 25%, 가득 차면 기절."""
         if not self.alive:
             return
@@ -222,7 +222,7 @@ class Miner:
             self.pattern = None
             self.target_tiles = frozenset()
             self.stuck_left = 0.0
-        self._add_posture(config.POSTURE_PARRIED_GAIN)
+        self._add_posture(config.POSTURE_PARRIED_GAIN * scale)
 
     def _add_posture(self, amount: float) -> None:
         if self.posture.add(amount) and self.alive:

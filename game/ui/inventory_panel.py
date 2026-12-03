@@ -71,10 +71,16 @@ class InventoryPanel:
         return [(WEAPON, 0)] + [(RUNE, i) for i in range(len(inventory.runes))] + bag
 
     def location_at(self, inventory: Inventory, x: float, y: float) -> Location | None:
-        for loc in self.locations(inventory):
+        for loc in [(WEAPON, 0)] + [(RUNE, i) for i in range(len(inventory.runes))]:
             left, bottom, right, top = self.slot_rect(loc)
             if left <= x < right and bottom <= y < top:
                 return loc
+        if self._in_bag(inventory, x, y):
+            # 가방은 칸 줄까지 칸으로 친다 (2×2 룬의 가운데가 칸 줄 위라 비어 보이던 문제, 2026-12-04)
+            left, _, _, top = self.item_rect((0, 0), (1, 1))
+            pitch = config.INVENTORY_LAYOUT["slot_pitch"]
+            col, row = int((x - left) // pitch), int((top - y) // pitch)
+            return BAG, (min(col, inventory.cols - 1), min(row, inventory.rows - 1))
         return None
 
     def _cell_near(self, inventory: Inventory, x: float, y: float) -> Cell:
@@ -85,8 +91,8 @@ class InventoryPanel:
 
     def _in_bag(self, inventory: Inventory, x: float, y: float) -> bool:
         left, _, _, top = self.item_rect((0, 0), (1, 1))
-        _, bottom, right, _ = self.item_rect((inventory.cols - 1, inventory.rows - 1), (1, 1))
-        return left <= x < right and bottom <= y < top
+        pitch = config.INVENTORY_LAYOUT["slot_pitch"]
+        return left <= x < left + inventory.cols * pitch and top - inventory.rows * pitch < y <= top
 
     @staticmethod
     def item_size_px(item: Item) -> tuple[float, float]:
@@ -200,7 +206,7 @@ class InventoryPanel:
         left, bottom, right, top = rect
         _image(renderer, config.INVENTORY_IMAGE_DIR / "socket.png", rect)
         item = player.inventory.get(loc)
-        if player.enchant.active is not None and item is not None and item.element == player.enchant.active:
+        if player.enchant.active is not None and item is not None and item.kind == player.enchant.active:
             renderer.fill_mist(left + 12, bottom + 12, right - 12, top - 12, 0.12)  # 검에 입힌 룬: 홈이 은은히 밝음
         if loc == self.hover and self.drag != loc:
             renderer.fill_mist(left + 6, bottom + 6, right - 6, top - 6, 0.08)
@@ -278,11 +284,11 @@ class InventoryPanel:
 
 def text_key(item: Item) -> str:
     """글자 그림 이름에 쓰는 아이템 열쇠 (build_inventory_text.py 와 같음)."""
-    return f"rune_{item.element}" if isinstance(item, Rune) else f"sword_{item.weapon}"
+    return f"rune_{item.kind}" if isinstance(item, Rune) else f"sword_{item.weapon}"
 
 
 def item_lines(item: Item) -> tuple[str, ...]:
-    return config.RUNE_DESCRIPTIONS[item.element] if isinstance(item, Rune) else config.SWORD_TYPES[item.weapon]["desc"]
+    return config.RUNE_DESCRIPTIONS[item.kind] if isinstance(item, Rune) else config.SWORD_TYPES[item.weapon]["desc"]
 
 
 def _text(name: str):
@@ -290,7 +296,7 @@ def _text(name: str):
 
 
 def _rune_path(item: Rune, small: bool = False):
-    return config.INVENTORY_IMAGE_DIR / f"rune_{item.element}{'_small' if small else ''}.png"
+    return config.INVENTORY_IMAGE_DIR / f"rune_{item.kind}{'_small' if small else ''}.png"
 
 
 def _draw_item(renderer, item: Item, rect: Rect) -> None:
