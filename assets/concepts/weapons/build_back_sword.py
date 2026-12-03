@@ -16,7 +16,7 @@
    - back:  등 위(몸 앞에 그림). 오른쪽 어깨(화면 오른쪽) 위로 손잡이, 칼집은 등을 가로질러 왼쪽 아래.
    - side:  오른쪽을 볼 때, 몸 뒤. 칼집은 등에 붙어 거의 망토 뒤에 가려지고 끝만 살짝. 왼쪽은 게임이 뒤집는다.
 출력: assets/images/player/weapons/<무기>_back_<view>.png (64×64), back_sword_preview.png (서 있는 그림 위에 얹은 8배)
-실행: python build_back_sword.py
+실행: python build_back_sword.py [무기 이름 ...]  (없으면 old_sword)
 """
 from __future__ import annotations
 
@@ -163,7 +163,7 @@ BARE = True
 BARE_PLACES = {"front": ((7, 15), -55), "back": ((23, 18), -125), "side": ((10, 16), -100)}
 
 
-def main() -> None:
+def main(WEAPON: str = WEAPON) -> None:
     sword = Image.open(WEAPONS / f"{WEAPON}.png").convert("RGBA")
     item = sheathed(sword)
     preview = Image.new("RGBA", (CANVAS * 3, CANVAS), (40, 44, 52, 255))
@@ -182,13 +182,17 @@ def main() -> None:
             cell.alpha_composite(body, BODY)
             cell.alpha_composite(art)
         preview.alpha_composite(cell, (k * CANVAS, 0))
-    preview.resize((preview.width * 8, preview.height * 8), Image.NEAREST).save(HERE / "back_sword_preview.png")
-    item.resize((item.width * 8, item.height * 8), Image.NEAREST).save(HERE / "sheathed_sword_x8.png")
+    preview.resize((preview.width * 8, preview.height * 8), Image.NEAREST).save(
+        HERE / ("back_sword_preview.png" if WEAPON == "old_sword" else f"back_sword_preview_{WEAPON}.png"))
+    if WEAPON == "old_sword":
+        item.resize((item.width * 8, item.height * 8), Image.NEAREST).save(HERE / "sheathed_sword_x8.png")
     print("saved", [f"{WEAPON}_back_{v}.png" for v in PLACES])
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    for name in sys.argv[1:] or [WEAPON]:  # 무기 이름들 (2026-12-03 새 검: steel_sword rift_sword)
+        main(name)
 
 
 def head_anchor(sheet: Image.Image, frame: int, w: int, h: int) -> tuple[int, int]:

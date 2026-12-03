@@ -1,5 +1,6 @@
-"""인벤토리 확인용 화면 캡처: 1-0 에서 Tab 으로 창을 열고, 룬 하나를 가방으로 옮기고, 불을 입힌 상태에서 마우스를 룬 위에 둔다.
-실행: python assets/concepts/pixellab/inventory/capture_inventory.py <저장할 png> [끄는 중이면 drag]"""
+"""인벤토리 확인용 화면 캡처: 1-0 에서 Tab 으로 창을 열고, 어둠 룬을 가방으로 옮기고, 불을 입힌 상태에서 마우스를 룬 칸 위에 둔다.
+실행: python assets/concepts/pixellab/inventory/capture_inventory.py <저장할 png> [drag | bad]
+(drag: 전기 룬을 끌어 가방 빈자리 위로, bad: 강철 장검을 룬과 겹치는 자리 위로 - 빨강 표시)"""
 import ctypes
 import sys
 
@@ -24,7 +25,7 @@ for _ in range(200):
     inp.begin_frame()
 room = stage.room
 player = room.player
-player.inventory.move((RUNE, 2), (BAG, 7))  # 어둠 룬은 가방에
+player.inventory.move((RUNE, 2), (BAG, (3, 0)))  # 어둠 룬은 가방에
 player.sync_runes()
 player.enchant.active = "fire"
 panel = room.inventory_panel
@@ -34,11 +35,14 @@ room.update(1 / 60, inp)
 inp.begin_frame()
 inp.release(Action.INVENTORY)
 inp.move_mouse(*cx((RUNE, 1)))
+if len(sys.argv) > 2 and sys.argv[2] == "bad":  # 강철 장검(가방 (0,0))을 잡음
+    inp.move_mouse(*cx((BAG, (0, 1))))
 if len(sys.argv) > 2:  # 전기 룬을 끌고 가방 위로
     inp.press_mouse()
     room.update(1 / 60, inp)
     inp.begin_frame()
-    inp.move_mouse(*cx((BAG, 2)))
+    left, bottom, right, top = panel.item_rect((6, 2) if sys.argv[2] == "drag" else (3, 1), (2, 2))
+    inp.move_mouse((left + right) / 2, (bottom + top) / 2)
 room.update(1 / 60, inp)
 pico2d.clear_canvas()
 stage.draw(r)

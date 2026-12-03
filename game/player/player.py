@@ -274,6 +274,12 @@ class Player:
             self.rune_slot = index
             self.sync_runes()
 
+    @property
+    def weapon(self) -> str:
+        """지금 든 검 (config.SWORD_TYPES 이름). 인벤토리 검 칸에 끼운 검 (2026-12-03)."""
+        sword = self.inventory.weapon
+        return sword.weapon if sword is not None else config.PLAYER_WEAPON
+
     def sync_runes(self) -> None:
         """룬 칸이 바뀐 뒤 (인벤토리에서 옮김): 고른 속성을 고른 칸의 룬으로 맞추고, 룬 칸에서 빠진 속성은 검에서도 풂."""
         rune = self.inventory.runes[self.rune_slot]
@@ -587,11 +593,11 @@ class Player:
         self.clones.update(dt, (self.col, self.row), dark)
 
     def _strike_damage(self, hit: int) -> int:
-        """이번 타의 피해: 전기를 입힌 검은 평타가 절반 (대신 감전이 세다, 2026-11-20 사용자)."""
-        damage = config.PLAYER_ATTACK_DAMAGE[hit]
+        """이번 타의 피해: 든 검의 피해 배율(2026-12-03 검 종류), 전기를 입힌 검은 평타가 절반 (대신 감전이 세다, 2026-11-20 사용자)."""
+        damage = config.PLAYER_ATTACK_DAMAGE[hit] * config.SWORD_TYPES[self.weapon]["damage"]
         if self.enchant.active == config.CHARGE_ELEMENT:
-            damage = max(1, round(damage * config.CHARGE_STRIKE_DAMAGE_SCALE))
-        return damage
+            damage *= config.CHARGE_STRIKE_DAMAGE_SCALE
+        return max(1, round(damage))
 
     def _on_state_changed(self, state: str) -> None:
         if self._prev_state == PARRY and state != PARRY:
@@ -763,7 +769,7 @@ class Player:
             sword_x = center_x + (-dx if flip else dx) * scale  # 등 칼 그림의 아래 가운데
             sword_bottom = bottom + dy * scale
             renderer.draw_sprite_frame(
-                weapon_back_path(config.PLAYER_WEAPON, view), 0, size, size,
+                weapon_back_path(self.weapon, view), 0, size, size,
                 sword_x, sword_bottom, size * scale, size * scale, flip_horizontal=flip)
             # 검 속성 이펙트: 등에 멘 맨 칼에도 같은 자리·각도로 (2026-11-20 사용자 요청)
             hx, hy, angle = config.PLAYER_BACK_SWORD_HAND[view]
@@ -799,7 +805,7 @@ class Player:
             frame = self.combo.frame_index
             shift_x, shift_y = config.PLAYER_ATTACK_FRAME_SHIFTS[self.combo.index][frame]
         # 찌르기용 칼 그림이 있는 프레임이면 옆모습 칼을 돌리는 대신 그 그림을 몸 위에 겹친다 (없는 무기는 옆모습 칼)
-        art_path = weapon_view_art_path(config.PLAYER_WEAPON, view, self.combo.hit_number)
+        art_path = weapon_view_art_path(self.weapon, view, self.combo.hit_number)
         use_art = (frame in config.PLAYER_WEAPON_VIEW_ART.get((view, self.combo.hit_number), ())
                    and os.path.exists(art_path))
         art_effect = config.PLAYER_WEAPON_VIEW_ART_EFFECT.get((view, self.combo.hit_number), {}).get(frame)
@@ -1016,7 +1022,7 @@ class Player:
         canvas_top = canvas_bottom + height * scale
         x = width - hand_x - 0.5 if flip else hand_x + 0.5  # 손 픽셀의 가운데
         renderer.draw_image_rotated(
-            weapon_sheet_path(config.PLAYER_WEAPON),
+            weapon_sheet_path(self.weapon),
             canvas_left + x * scale,
             canvas_top - (hand_y + 0.5) * scale,
             round(config.PLAYER_SWORD_SPRITE_WIDTH * length) * scale,

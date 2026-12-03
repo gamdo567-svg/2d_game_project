@@ -4,6 +4,7 @@ from pathlib import Path
 from game import config
 from game.input.input_state import Action, InputState
 from game.player.facing import Facing
+from game.player.inventory import Sword
 from game.player.player import (LEFT_SHEET_STATES, SHADOW_PATH, Player, attack_hand_sheet_path, attack_sheet_path,
                                attack_view,
                                sprite_sheet_path, weapon_sheet_path, weapon_view_art_path)
@@ -682,14 +683,11 @@ class PlayerAttackTest(unittest.TestCase):
         self.assertNotIn("draw_image_rotated", [call[0] for call in calls])
 
     def test_front_thrust_without_view_art_uses_rotated_sword(self):
-        # 찌르기용 칼 그림이 없는 무기는 옆모습 칼을 짧게 돌려 그린다 (칼 바꿔 끼우기)
-        original = config.PLAYER_WEAPON
-        config.PLAYER_WEAPON = "no_view_art_sword"
-        try:
-            calls = self._draw_front_thrust()
-        finally:
-            config.PLAYER_WEAPON = original
+        # 찌르기용 칼 그림이 없는 무기는 옆모습 칼을 짧게 돌려 그린다 (칼 바꿔 끼우기, 2026-12-03 부터 인벤토리 검 칸)
+        self.player.inventory.weapon = Sword("steel_sword")
+        calls = self._draw_front_thrust()
         self.assertIn("draw_image_rotated", [call[0] for call in calls])
+        self.assertIn(weapon_sheet_path("steel_sword"), [call[1][0] for call in calls if call[0] == "draw_image_rotated"])
 
     def test_attack_facing_down_uses_front_sheets(self):
         # 아래를 보면 정면 몸·칼 앞 레이어 시트와 정면 칼 위치표를 쓴다. 반전 없음.

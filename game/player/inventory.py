@@ -1,81 +1,210 @@
 """인벤토리 (2026-12-03 사용자 요청: Tab 으로 여는 인벤토리, 마법은 룬으로 검에 장착).
 
-- 가방 칸(INVENTORY_BAG_COLS × INVENTORY_BAG_ROWS)과 검의 룬 칸(INVENTORY_RUNE_SLOTS = 3)이 있다.
-- 지금 아이템은 룬뿐이다 (불·전기·어둠). 가방 칸은 나중에 다른 아이템도 담는다.
-- 룬 칸에는 룬만 들어간다. 두 칸 사이를 옮기면 서로 바뀐다 (빈칸이면 그냥 옮김).
+- 가방은 INVENTORY_BAG_COLS × INVENTORY_BAG_ROWS 칸이고, **아이템마다 차지하는 칸이 다르다** (같은 날 사용자 요청:
+  타르코프처럼). 룬은 2×2, 검은 1×4 (INVENTORY_ITEM_SIZE). 아이템은 왼쪽 위 칸(기준 칸)으로 놓이고 붙은 칸을 모두
+  차지하며, 다른 아이템과 겹치거나 가방 밖으로 나가게 놓을 수 없다. 돌리기는 없다 (사용자 결정).
+- 장비: 검 칸 하나(WEAPON)와 검의 룬 칸 3개(RUNE). 룬 칸에는 룬만, 검 칸에는 검만 들어간다.
+  검 칸은 비울 수 없다 (검끼리 바꿔 끼우기만, 맨손 공격 그림이 없어서).
+- 장비 칸의 아이템을 가방의 아이템 하나 위에 놓으면 서로 바뀐다 (그 자리에 들어갈 수 있을 때). 가방 안끼리는 바꾸지 않는다.
 - 룬 칸에 끼운 룬이 1·2·3 으로 고르고 E 로 검에 입힐 수 있는 속성이다 (Player.select_rune_slot).
 
+가방 칸 좌표는 (가로 칸, 세로 칸)이고 (0, 0)이 창의 왼쪽 위 칸이다 (UI 칸이라 맵 칸 좌표와 다르다).
 pico2d 를 쓰지 않는 순수 로직이다.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Union
 
 from game import config
 
 BAG = "bag"
 RUNE = "rune"
-Location = tuple[str, int]  # (BAG 또는 RUNE, 칸 번호)
+WEAPON = "weapon"
+Cell = tuple[int, int]  # 가방 칸 (가로, 세로), (0, 0) = 왼쪽 위
+Location = tuple  # (BAG, (가로, 세로)) 기준 칸 / (RUNE, 번호) / (WEAPON, 0)
 
 
 @dataclass(frozen=True)
 class Rune:
     """검에 끼우는 룬. element 는 config.SWORD_ELEMENTS 중 하나."""
     element: str
+    category = "rune"
 
     @property
     def name(self) -> str:
         return f"{config.SWORD_ELEMENT_NAMES[self.element]}의 룬"
 
+    @property
+    def size(self) -> tuple[int, int]:
+        return config.INVENTORY_ITEM_SIZE[self.category]
+
+
+@dataclass(frozen=True)
+class Sword:
+    """검. weapon 은 config.SWORD_TYPES 의 이름 (그림 assets/images/player/weapons/<weapon>.png)."""
+    weapon: str
+    category = "sword"
+
+    @property
+    def name(self) -> str:
+        return config.SWORD_TYPES[self.weapon]["name"]
+
+    @property
+    def damage_scale(self) -> float:
+        return config.SWORD_TYPES[self.weapon]["damage"]
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return config.INVENTORY_ITEM_SIZE[self.category]
+
+
+Item = Union[Rune, Sword]
+
 
 class Inventory:
-    def __init__(self, bag_size: int = config.INVENTORY_BAG_COLS * config.INVENTORY_BAG_ROWS,
+    def __init__(self, cols: int = config.INVENTORY_BAG_COLS, rows: int = config.INVENTORY_BAG_ROWS,
                  rune_slots: int = config.INVENTORY_RUNE_SLOTS) -> None:
-        self.bag: list[Rune | None] = [None] * bag_size
+        self.cols, self.rows = cols, rows
+        self.bag: dict[Cell, Item] = {}  # 기준 칸(왼쪽 위) -> 아이템
         self.runes: list[Rune | None] = [None] * rune_slots
+        self.weapon: Sword | None = None
 
     @classmethod
     def starting(cls) -> Inventory:
-        """처음 가진 것: 불·전기·어둠 룬을 룬 칸 1·2·3 에 끼운 채 (예전 1·2·3 고르기와 같게)."""
+        """처음 가진 것: 낡은 검을 들고, 불·전기·어둠 룬을 룬 칸 1·2·3 에 끼우고, 다른 검들은 가방에."""
         inv = cls()
+        inv.weapon = Sword(config.PLAYER_WEAPON)
         for i, element in enumerate(config.INVENTORY_START_RUNES[:len(inv.runes)]):
             inv.runes[i] = Rune(element)
+        for weapon in config.INVENTORY_START_SWORDS:
+            inv.add(Sword(weapon))
         return inv
 
-    def _list(self, kind: str) -> list:
-        return self.bag if kind == BAG else self.runes
+    # ----- 칸 -----
+    @staticmethod
+    def cells(anchor: Cell, item: Item) -> list[Cell]:
+        """기준 칸에 놓인 아이템이 차지하는 칸들."""
+        (c, r), (w, h) = anchor, item.size
+        return [(c + dx, r + dy) for dy in range(h) for dx in range(w)]
 
+    def item_at(self, cell: Cell) -> tuple[Cell, Item] | None:
+        """그 칸을 차지한 아이템 (기준 칸, 아이템). 비었으면 None."""
+        for anchor, item in self.bag.items():
+            if cell in self.cells(anchor, item):
+                return anchor, item
+        return None
+
+    def _blocking(self, item: Item, anchor: Cell, ignore: Cell | None = None) -> list[Cell] | None:
+        """그 자리에 놓으면 겹치는 아이템들의 기준 칸. 가방 밖으로 나가면 None."""
+        c, r = anchor
+        w, h = item.size
+        if c < 0 or r < 0 or c + w > self.cols or r + h > self.rows:
+            return None
+        area = set(self.cells(anchor, item))
+        return [a for a, other in self.bag.items() if a != ignore and area & set(self.cells(a, other))]
+
+    def fits(self, item: Item, anchor: Cell, ignore: Cell | None = None) -> bool:
+        """그 기준 칸에 놓을 수 있는지 (가방 안, 다른 아이템과 겹치지 않음). ignore 칸의 아이템은 없다고 본다."""
+        return self._blocking(item, anchor, ignore) == []
+
+    # ----- 칸 이름(Location) -----
     def valid(self, loc: Location) -> bool:
         kind, index = loc
-        return kind in (BAG, RUNE) and 0 <= index < len(self._list(kind))
+        if kind == BAG:
+            return index in self.bag
+        if kind == RUNE:
+            return isinstance(index, int) and 0 <= index < len(self.runes)
+        return kind == WEAPON and index == 0
 
-    def get(self, loc: Location) -> Rune | None:
-        return self._list(loc[0])[loc[1]] if self.valid(loc) else None
+    def get(self, loc: Location) -> Item | None:
+        kind, index = loc
+        if kind == BAG:
+            return self.bag.get(index)
+        if kind == RUNE:
+            return self.runes[index] if self.valid(loc) else None
+        return self.weapon if kind == WEAPON else None
 
-    def accepts(self, loc: Location, item: Rune | None) -> bool:
-        """그 칸에 item 을 둘 수 있는지 (빈칸으로 만드는 것은 언제나 됨). 룬 칸은 룬만."""
-        if not self.valid(loc):
-            return False
-        return item is None or loc[0] == BAG or isinstance(item, Rune)
+    @staticmethod
+    def accepts(loc: Location, item: Item | None) -> bool:
+        """그 장비 칸에 item 을 둘 수 있는지 (None = 비우기). 룬 칸은 룬만, 검 칸은 검만이고 비울 수 없다."""
+        kind = loc[0]
+        if kind == RUNE:
+            return item is None or isinstance(item, Rune)
+        if kind == WEAPON:
+            return isinstance(item, Sword)
+        return kind == BAG
 
+    def _set(self, loc: Location, item: Item | None) -> None:
+        kind, index = loc
+        if kind == BAG:
+            if item is None:
+                self.bag.pop(index, None)
+            else:
+                self.bag[index] = item
+        elif kind == RUNE:
+            self.runes[index] = item
+        else:
+            self.weapon = item
+
+    # ----- 옮기기 -----
     def move(self, src: Location, dst: Location) -> bool:
-        """src 의 아이템을 dst 로 옮긴다. dst 에 아이템이 있으면 서로 바뀐다. 옮겼으면 True."""
+        """src 의 아이템을 dst 로 옮긴다. 가방이면 dst 는 놓을 기준 칸. 옮겼으면 True.
+
+        - 가방 빈자리: 그대로 놓음 (가방 안에서 옮길 때는 자기 자리와 겹쳐도 됨).
+        - 장비 칸 → 가방의 아이템 하나 위: 그 아이템이 장비 칸에 맞고, 빼낸 자리에 이 아이템이 들어가면 서로 바뀜.
+        - 장비 칸: 비었으면 넣고, 차 있으면 서로 바뀜 (가방에서 왔으면 빼낸 자리에 들어갈 때만).
+        """
         item = self.get(src)
         if item is None or src == dst:
             return False
-        other = self.get(dst)
-        if not (self.accepts(dst, item) and self.accepts(src, other)):
+        if dst[0] == BAG:
+            return self._move_to_bag(src, item, dst[1])
+        if not self.accepts(dst, item):
             return False
-        self._list(dst[0])[dst[1]] = item
-        self._list(src[0])[src[1]] = other
+        other = self.get(dst)
+        if not self.accepts(src, other):
+            return False
+        if src[0] == BAG and other is not None:
+            del self.bag[src[1]]
+            if not self.fits(other, src[1]):
+                self.bag[src[1]] = item
+                return False
+        self._set(src, other)
+        self._set(dst, item)
         return True
 
-    def add(self, item: Rune) -> Location | None:
-        """가방의 첫 빈칸에 넣는다. 자리가 없으면 None."""
-        for i, slot in enumerate(self.bag):
-            if slot is None:
-                self.bag[i] = item
-                return BAG, i
+    def _move_to_bag(self, src: Location, item: Item, anchor: Cell) -> bool:
+        blocking = self._blocking(item, anchor, ignore=src[1] if src[0] == BAG else None)
+        if blocking is None:
+            return False
+        if not blocking:
+            if not self.accepts(src, None):
+                return False  # 검 칸은 비울 수 없음
+            self._set(src, None)
+            self.bag[anchor] = item
+            return True
+        if src[0] == BAG or len(blocking) != 1:
+            return False  # 가방 안끼리는 바꾸지 않음
+        other_anchor = blocking[0]
+        other = self.bag[other_anchor]
+        if not self.accepts(src, other):
+            return False
+        del self.bag[other_anchor]
+        if not self.fits(item, anchor):
+            self.bag[other_anchor] = other
+            return False
+        self.bag[anchor] = item
+        self._set(src, other)
+        return True
+
+    def add(self, item: Item) -> Location | None:
+        """가방에서 들어갈 첫 자리(위 줄부터, 왼쪽부터)에 넣는다. 자리가 없으면 None."""
+        for r in range(self.rows):
+            for c in range(self.cols):
+                if self.fits(item, (c, r)):
+                    self.bag[(c, r)] = item
+                    return BAG, (c, r)
         return None
 
     def equipped_elements(self) -> list[str]:
