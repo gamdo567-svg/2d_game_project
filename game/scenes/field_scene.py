@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import random
 
 from game import config
 from game.input.input_state import InputState
@@ -130,6 +131,9 @@ class FieldScene:
         self.player = Player(grid, *start, can_enter=self.can_enter)
         self.camera = Camera(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, grid.width_px, grid.height_px)
         self.effects: list[SpriteEffect] = []  # 재생 중인 이펙트 (그리기 전용)
+        self.drain_motes: list[list[float]] = []  # 검은 번개로 흡수한 생명 [시작 col, row, 나이, 굽음] (2026-12-04)
+        self.heal_popups: list[list[float]] = []  # 회복 숫자 [양, 나이]
+        self.rng_fx = random.Random()  # 그림용 무작위 (흡수 알갱이)
         self.sounds = SoundQueue()  # 이번 프레임에 난 효과음 (재생은 game/render/sound_player.py, 2026-12-01)
         self.shake = ScreenShake()
         self._follow_player()
@@ -238,8 +242,8 @@ class FieldScene:
                     self.sounds.emit("hit_straw" + hit_suffix, dummy.col, dummy.row)
                     if strike.element in (config.BURN_ELEMENT, config.DARK_FLAME_ELEMENT):
                         dummy.ignite(strike.element == config.DARK_FLAME_ELEMENT)  # 불·다크플레임 칼: 불이 붙음
-                    elif strike.element == config.CHARGE_ELEMENT:
-                        dummy.add_charge()  # 전기 속성 칼: 파란 게이지가 참
+                    elif strike.element in config.CHARGE_ELEMENTS:
+                        dummy.add_charge(strike.element == config.DRAIN_ELEMENT)  # 전기·검은 번개 칼: 게이지가 참
             for monster in self.monsters:
                 if not monster.tiles.intersection(tiles):
                     continue
@@ -254,8 +258,8 @@ class FieldScene:
                     self._aggro_hit(monster)  # 휴면 중에 맞으면 (끈 몬스터가 없을 때) 깨어나 끌림
                     if strike.element in (config.BURN_ELEMENT, config.DARK_FLAME_ELEMENT):
                         monster.ignite(strike.element == config.DARK_FLAME_ELEMENT)
-                    elif strike.element == config.CHARGE_ELEMENT:
-                        monster.add_charge()
+                    elif strike.element in config.CHARGE_ELEMENTS:
+                        monster.add_charge(strike.element == config.DRAIN_ELEMENT)
         for dummy in self.dummies:
             dummy.update(dt)
         player_tile = (self.player.col, self.player.row)
@@ -296,6 +300,7 @@ class FieldScene:
                     point = parry_spark_point(self.player.col, self.player.row, self.player.facing)
                     self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, *point)])
             self._start_effects(golem.effects)
+        self._update_drain(dt)
         self._update_traps(dt)
         if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
                             not self.player.is_invincible):
@@ -620,6 +625,7 @@ class FieldScene:
         for effect in self.effects:  # 인물 위에 그리는 이펙트 (패링 불꽃)
             if effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
+        self._draw_drain(renderer)  # 검은 번개로 흡수한 생명 (2026-12-04)
 
         self._draw_hud(renderer)
         self.inventory_panel.draw(renderer, self.player)
@@ -791,6 +797,50 @@ class FieldScene:
         renderer.fill_rect(x0, y0, x, y0 + max(1, (y1 - y0) // 3), shade)
         if light:
             renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
+
+    def _update_drain(self, dt: float) -> None:
+        """검은 번개 (2026-12-04): 감전 중인 상대가 흡수당한 체력을 주인공에게 — 상대 몸에서 주인공에게 흘러가는 생명 알갱이와 회복 숫자."""
+        for target in [*self.dummies, *self.monsters]:
+            amount = target.charge.take_drain()
+            if amount <= 0:
+                continue
+            healed = self.player.heal(amount)
+            if healed and self.heal_popups and self.heal_popups[-1][1] < config.DRAIN_POPUP_MERGE:
+                self.heal_popups[-1][0] += healed  # 잇달아 들어오는 회복은 한 숫자로 (겹쳐 읽히지 않게)
+            elif healed:
+                self.heal_popups.append([healed, 0.0])
+            col, row = target.center if hasattr(target, "center") else (target.col + 0.5, target.row + 0.7)
+            for _ in range(3):
+                self.drain_motes.append([col + self.rng_fx.uniform(-0.3, 0.3), row + self.rng_fx.uniform(-0.2, 0.4), 0.0,
+                                         self.rng_fx.uniform(-1.0, 1.0)])
+        for mote in self.drain_motes:
+            mote[2] += dt
+        self.drain_motes = [m for m in self.drain_motes if m[2] < config.DRAIN_MOTE_TIME]
+        for popup in self.heal_popups:
+            popup[1] += dt
+        self.heal_popups = [p for p in self.heal_popups if p[1] < config.DAMAGE_POPUP_TIME]
+
+    def _draw_drain(self, renderer) -> None:
+        """흡수한 생명 알갱이 (상대 → 주인공, 휘어 날아가며 빨려 듦)와 주인공 머리 위 회복 숫자."""
+        grid = self.grid
+        s = config.RENDER_SCALE
+        pcol, prow = self.player.mover.visual_position
+        target = (pcol + 0.5, prow + 0.9)  # 주인공 가슴 (연속 칸 좌표)
+        head, mid, tail = config.DRAIN_MOTE_COLORS
+        for col, row, age, bend in self.drain_motes:
+            for k, (lag, colour, size) in enumerate(((0.0, head, 2), (0.06, mid, 2), (0.12, tail, 1))):
+                t = max(0.0, age - lag) / config.DRAIN_MOTE_TIME
+                e = t * t * (3 - 2 * t)  # 천천히 떠나 빨려 듦
+                dx, dy = target[0] - col, target[1] - row
+                side = math.sin(math.pi * e) * bend * 0.8  # 옆으로 휘어 날아감
+                x = col + dx * e - dy * side * 0.3
+                y = row + dy * e + dx * side * 0.3 + math.sin(math.pi * e) * 0.6
+                px, py = grid.tile_to_pixel(x - 0.5, y - 0.5)
+                renderer.fill_rect(px, py, px + size * s, py + size * s, colour)
+        x, y = grid.tile_to_pixel(pcol, prow)
+        for amount, age in self.heal_popups:
+            rise = age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * grid.tile_size
+            renderer.draw_text(x - 8 * s, y + 30 * s + rise, f"+{amount}", config.COLOR_HEAL_TEXT)
 
     def _draw_hud(self, renderer) -> None:
         """왼쪽 위 HUD: 쇠·청동 틀(PixelLab) — 둥근 초상, 체력 막대(맞으면 잃은 만큼 밝은 잔상, 안에 체력 숫자), 그 아래 패링 게이지.

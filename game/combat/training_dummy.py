@@ -144,10 +144,10 @@ class TrainingDummy:
         if not self.is_down:
             self.burn.ignite(dark)
 
-    def add_charge(self) -> None:
+    def add_charge(self, dark: bool = False) -> None:
         """전기 속성 공격에 맞음 (take_hit 다음에 부름). 쓰러져 있으면 차지 않는다."""
         if not self.is_down:
-            self.charge.add()
+            self.charge.add(dark)
 
     def discharge(self) -> bool:
         """주인공이 검의 번개를 껐다: 쌓인 전기가 모이기 시작한다 (모임이 끝나면 update 에서 터지며 피해·감전). 게이지가 있었으면 True."""
@@ -161,7 +161,7 @@ class TrainingDummy:
     def _shock_damage(self, damage: int) -> None:
         """감전 동안 빠르게 나눠 깎이는 피해 (하늘색 숫자가 연달아 튐)."""
         self.hp = max(0, self.hp - damage)
-        self.popups.append(DamagePopup(damage, color=config.COLOR_SHOCK_TEXT))
+        self.popups.append(DamagePopup(damage, color=self.charge.text_color))
         if self.hp == 0:
             self._break()
 
@@ -245,13 +245,13 @@ class TrainingDummy:
                       WHITE: [config.DUMMY_STAGE_WHITE[self.stage], f"{stage}_bones_dark.png"]}.get(
                 look, [config.DUMMY_STAGE_IMAGES[self.stage]])
             if self.charge.shock_rim:
-                layers.insert(0, f"{stage}_rim.png")
+                layers.insert(0, f"{stage}_rim{'_dark' if self.charge.draining else ''}.png")  # 검은 번개는 보라 테두리
             jx, jy = self.charge.shock_jitter
             cx, cy = cx + jx * s, cy + jy * s
             for image in layers:
                 renderer.draw_image_rotated(image, cx, cy, w * s, h * s * sq, angle)
             if self.charge.glow > 0.0:  # 전기가 모이며 파랗게 달아오름 → 터진 뒤 식음
-                renderer.draw_image_rotated(f"{stage}_charge.png", cx, cy, w * s, h * s * sq, angle,
+                renderer.draw_image_rotated(f"{stage}_charge{'_dark' if self.charge.draining else ''}.png", cx, cy, w * s, h * s * sq, angle,
                                             opacity=self.charge.glow)
             if self.flash_left > 0.0:
                 renderer.draw_image_rotated(config.DUMMY_STAGE_WHITE[self.stage], cx, cy, w * s, h * s * sq, angle,
@@ -261,9 +261,9 @@ class TrainingDummy:
             renderer.fill_rect(px - 10 * s, top, px + 10 * s, top + 2 * s, config.COLOR_DUMMY_SHADOW)
             renderer.fill_rect(px - 10 * s, top, px - 10 * s + 20 * s * self.hp / self.max_hp, top + 2 * s,
                                config.COLOR_DUMMY_HP)
-            draw_charge_bar(renderer, self.charge.bar_value, px, top + 3 * s, 10 * s)  # 파란 전기 게이지 (찼을 때만)
+            draw_charge_bar(renderer, self.charge.bar_value, px, top + 3 * s, 10 * s, dark=self.charge.dark_look)  # 파란 전기 게이지 (찼을 때만)
         draw_burn(renderer, self.flames, px, py, behind=False)  # 타는 불꽃·불티·연기
-        draw_static(renderer, self.static, px, py)  # 정전기·감전 번개
+        draw_static(renderer, self.static, px, py, self.charge.dark_look)  # 정전기·감전 번개
         for bit in self.bits:
             bx, by = px + bit.x * s, py + bit.y * s
             renderer.fill_rect(bx, by, bx + 2 * s, by + 1 * s, bit.color)

@@ -26,6 +26,8 @@ WHITE = (250, 254, 255)
 CYAN = (140, 225, 255)
 BLUE = (70, 150, 255)
 DEEP = (45, 85, 220)
+# 검은 번개 (2026-12-04 전기 + 어둠): 같은 번개 모양에 색만 — 흰 심은 검게, 둘레 파랑은 보라로 빛나게
+DARK_PALETTE = {WHITE: (22, 8, 34), CYAN: (70, 26, 108), BLUE: (176, 100, 255), DEEP: (120, 50, 190)}
 
 
 @dataclass
@@ -71,6 +73,7 @@ class LightningField:
     glow_seed: int = 0
     _arc_timer: float = 0.0
     _discharge_timer: float = 0.3
+    palette: dict | None = None  # 색 바꾸기 (검은 번개: DARK_PALETTE)
 
     def update(self, dt: float, reach: float = 1.0) -> None:
         """dt 초 진행. reach = 전기가 번진 정도 (입히는 중이면 0~1, 그 밖에는 1)."""
@@ -216,6 +219,8 @@ class LightningField:
             out.append((math.floor(tx), math.floor(ty), BLUE if hot else DEEP))
             x, y = place(s.along, s.off)
             out.append((math.floor(x), math.floor(y), WHITE if hot else CYAN))
+        if self.palette:
+            out = [(x, y, self.palette.get(c, c)) for x, y, c in out]
         return out
 
 

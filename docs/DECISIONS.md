@@ -1646,6 +1646,15 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-075 검은 번개 (2026-12-04)
+
+- 사용자 결정: 전기 + 어둠, 방전 피해는 전기의 절반, 준 피해의 절반만큼 회복. `RUNE_COMBOS`·`MAGIC_PARTS` 에 추가,
+  게이지·방전은 전기와 같은 `Charge` (`CHARGE_ELEMENTS`). `Charge.add(dark)` → 마지막으로 채운 마법으로 방전(`draining`),
+  감전 피해를 줄 때 `_drain` 에 쌓고 장면이 `take_drain` 으로 꺼내 `Player.heal` (흡수 알갱이·회복 숫자는 장면 그림, 0.25초 안 회복은 합침).
+- 그림은 전기 것을 그대로 쓰고 색만: 검 `LightningField(palette=DARK_PALETTE)`, 상대 `draw_static(dark)` 는 검은 심 + 보라 번짐
+  (`Renderer.fill_void`, `effects/void_pixel.png`), 폭발 `EnchantFX.dark_bolts`, 감전 테두리·달아오름은 `*_rim_dark.png`·`*_charge_dark.png`
+  (`assets/concepts/pixellab/dark_lightning/build_dark_shock.py`).
+
 ## D-074 마법 섞기와 다크플레임 (2026-12-04)
 
 - 사용자 결정: E 로 입힐 마법은 룬 칸의 마법 룬들로 정해짐 (`Inventory.magic`, `RUNE_COMBOS`), 1·2·3 고르기·`Action.ELEMENT_*`·

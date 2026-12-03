@@ -307,10 +307,10 @@ class Golem:
         if self.alive:
             self.burn.ignite(dark)
 
-    def add_charge(self) -> None:
+    def add_charge(self, dark: bool = False) -> None:
         """전기 속성 공격에 맞음 (take_hit 다음에 부름): 파란 게이지가 찬다. 죽었으면 차지 않는다."""
         if self.alive:
-            self.charge.add()
+            self.charge.add(dark)
 
     def discharge(self) -> bool:
         """주인공이 검의 번개를 껐다: 쌓인 전기가 모이기 시작한다 (굳음, 하던 공격 예고는 끊김).
@@ -330,7 +330,7 @@ class Golem:
     def _shock_damage(self, damage: int) -> None:
         """감전 동안 빠르게 나눠 깎이는 피해 (하늘색 숫자가 연달아 튐)."""
         self.hp = max(0, self.hp - damage)
-        self.popups.append(DamagePopup(damage, color=config.COLOR_SHOCK_TEXT))
+        self.popups.append(DamagePopup(damage, color=self.charge.text_color))
         if self.hp == 0:
             self._die()
 
@@ -665,7 +665,7 @@ class Golem:
             core_y = self._draw_shapes(renderer, cx, bottom)
             bar_top = bottom + 66 * s
         draw_burn(renderer, self.flames, cx, bottom, behind=False)  # 타는 불꽃·불티·연기
-        draw_static(renderer, self.static, cx, bottom)  # 정전기·감전 번개
+        draw_static(renderer, self.static, cx, bottom, self.charge.dark_look)  # 정전기·감전 번개
         if self._draw_laser(renderer, grid, cx, bottom):
             pass
         elif self.state == WINDUP and self.pattern == LASER:
@@ -694,7 +694,7 @@ class Golem:
         renderer.fill_rect(cx - 26 * s, bar_top - 3 * s, cx + 26 * s, bar_top - 1 * s, config.COLOR_BAR_BACK)
         renderer.fill_rect(cx - 26 * s, bar_top - 3 * s, cx - 26 * s + 52 * s * self.posture.value, bar_top - 1 * s,
                            config.COLOR_POSTURE)
-        draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 26 * s)  # 파란 전기 게이지 (찼을 때만)
+        draw_charge_bar(renderer, self.charge.bar_value, cx, bar_top - 6 * s, 26 * s, dark=self.charge.dark_look)  # 파란 전기 게이지 (찼을 때만)
         for popup in self.popups:
             rise = popup.age / config.DAMAGE_POPUP_TIME * config.DAMAGE_POPUP_RISE * tile
             renderer.draw_text(cx - 6 * s, bar_top + 18 * s + rise, str(popup.amount), popup.color)
@@ -717,13 +717,14 @@ class Golem:
             layers = {BLACK: [base + "_black.png", base + "_bones_light.png"],
                       WHITE: [base + "_white.png", base + "_bones_dark.png"]}.get(look, [self.sprite_path()])
             if self.charge.shock_rim:
-                layers.insert(0, base + "_rim.png")
+                layers.insert(0, base + ("_rim_dark.png" if self.charge.draining else "_rim.png"))  # 검은 번개는 보라
             jx, jy = self.charge.shock_jitter
             foot = bottom - config.GOLEM_SPRITE_FOOT_MARGIN[self.view] * s + jy * s
             drawn = False
             for path in layers:
                 drawn = bool(renderer.draw_sprite_frame(path, 0, size, size, cx + jx * s, foot, size * s, size * s)) or drawn
-            draw_charge_glow(renderer, self.charge, base + "_charge.png", 0, (size, size), cx + jx * s, foot)
+            glow = base + ("_charge_dark.png" if self.charge.draining else "_charge.png")
+            draw_charge_glow(renderer, self.charge, glow, 0, (size, size), cx + jx * s, foot)
             return drawn
         if self.flash_left > 0.0 and int(self.flash_left / 0.03) % 2 == 0:
             return True  # 맞은 직후 깜빡임: 이 순간은 그리지 않음 (그림이 있다고 보고 임시 도형도 그리지 않음)

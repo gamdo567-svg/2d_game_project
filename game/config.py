@@ -331,13 +331,15 @@ PLAYER_WEAPON = "old_sword"  # 시작 장비: 낡은 검 (2026-12-03 부터 인�
 # 1·2·3 으로 속성을 고르고 E 로 입힌다. 두 손으로 검을 세우면 이펙트가 검날 아래에서 위로 차오르고, 다 차면 검에 남는다.
 # 같은 속성으로 다시 E 를 누르면 풀린다. 지금은 그림만 (피해·추가 효과는 마법석 기획이 정해지면).
 SWORD_ELEMENTS = ("fire", "lightning", "dark")
-SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠", "dark_flame": "다크플레임"}
+SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠", "dark_flame": "다크플레임",
+                       "dark_lightning": "검은 번개"}
 SWORD_ELEMENT_COLORS = {"fire": (255, 140, 50), "lightning": (120, 200, 255), "dark": (170, 110, 220),
-                        "dark_flame": (190, 120, 255)}
+                        "dark_flame": (190, 120, 255), "dark_lightning": (176, 120, 255)}
 # 마법 섞기 (2026-12-04 사용자 결정): 1·2·3 으로 고르지 않고, 룬 칸에 끼운 마법 룬들로 E 가 입히는 마법이 정해진다.
 # 마법 룬 하나면 그 속성, 아래 짝이면 섞인 마법. 짝이 정해지지 않은 마법 룬끼리는 함께 끼울 수 없다 (사용자 결정).
-RUNE_COMBOS = {frozenset(("fire", "dark")): "dark_flame"}  # 불 + 어둠 = 다크플레임 (꺼지지 않는 검은 불)
-MAGIC_PARTS = {"dark_flame": ("fire", "dark")}  # 섞인 마법 → 재료 룬 (재료 룬을 빼면 검에서도 풀림)
+RUNE_COMBOS = {frozenset(("fire", "dark")): "dark_flame",  # 불 + 어둠 = 다크플레임 (꺼지지 않는 검은 불)
+               frozenset(("lightning", "dark")): "dark_lightning"}  # 전기 + 어둠 = 검은 번개 (체력 흡수, 2026-12-04)
+MAGIC_PARTS = {"dark_flame": ("fire", "dark"), "dark_lightning": ("lightning", "dark")}  # 섞인 마법 → 재료 룬 (재료 룬을 빼면 검에서도 풀림)
 # 인벤토리 (2026-12-03 사용자 요청: Tab 으로 열고, 마법은 룬으로 검에 장착. 룬 칸 3, 열려 있어도 게임은 계속, 마우스로 옮김)
 # 칸 차지 (같은 날 사용자 요청: 타르코프처럼 아이템마다 차지하는 칸이 다름, 돌리기 없음): 가방은 10×6 칸,
 # 룬은 2×2, 검은 1×4 (가로 × 세로). 아이템은 붙은 칸을 모두 차지하고, 다른 아이템과 겹치게 놓을 수 없다.
@@ -441,7 +443,7 @@ SWORD_EFFECT_FPS = 12
 # (2026-11-20 사용자: 잘라 보여 주던 방식은 레이저처럼 올라가 불타오르는 느낌이 없었음)
 SWORD_EFFECT_IGNITE_FRAMES = 12
 # 시트 대신 게임이 도는 동안 계산해 만드는 속성 (game/player/sword_lightning.py). 2026-11-20 사용자: 미리 그린 번개는 일정해 보임.
-SWORD_PROCEDURAL_ELEMENTS = ("lightning", "dark")  # 어둠: 블랙홀처럼 빨아들임 (sword_dark.py)
+SWORD_PROCEDURAL_ELEMENTS = ("lightning", "dark", "dark_lightning")  # 어둠: 블랙홀처럼 빨아들임 (sword_dark.py)
 # 불 능력 (2026-11-20 사용자 결정, game/combat/burn.py): 불 속성 칼로 맞으면 불이 붙어 체력이 서서히 깎인다.
 # 많이 때릴수록 오래 타고, 회피(대쉬)할 수 있는 캐릭터는 회피하면 꺼진다. 수치는 [임시값].
 BURN_ELEMENT = "fire"
@@ -504,6 +506,20 @@ BURN_FLAME_SHEETS_DARK = {
 # 전기 능력 (2026-11-20 사용자 결정, game/combat/charge.py): 전기를 입힌 검으로 때리면 상대에게 파란 게이지가 차고,
 # E 로 검의 번개를 끄면(속성이 풀림) 쌓인 게이지만큼 감전 (피해 + 그동안 멈춤, 하던 공격 예고도 끊김). 수치는 [임시값].
 CHARGE_ELEMENT = "lightning"
+# 검은 번개 (2026-12-04 사용자 결정: 전기 + 어둠, 상대 체력 흡수. 수치는 임시값): 전기처럼 때릴수록 게이지가 차고 E 로 끄면 방전하지만
+# 방전 피해는 전기의 절반, 대신 그 피해의 절반만큼 주인공 체력이 회복됨. 이펙트는 검은 번개 (검은 심 + 보라 번짐).
+DRAIN_ELEMENT = "dark_lightning"
+CHARGE_ELEMENTS = (CHARGE_ELEMENT, DRAIN_ELEMENT)  # 게이지를 채우고 E 로 끄면 방전하는 마법 (평타 절반도 같음)
+DRAIN_SHOCK_SCALE = 0.5  # 방전 피해 배율 (전기 대비)
+DRAIN_HEAL_RATIO = 0.5  # 준 방전 피해 중 회복하는 몫
+DARK_SHOCK_CORE = (22, 8, 34)  # 검은 번개 심
+DARK_SHOCK_COOL = (96, 44, 150)  # 끝무렵 식은 심
+COLOR_DRAIN_SHOCK_TEXT = (180, 120, 250)  # 검은 번개 감전 피해 숫자
+COLOR_DRAIN_BAR = (150, 80, 235)  # 검은 번개 게이지 막대
+COLOR_HEAL_TEXT = (120, 236, 140)  # 회복 숫자
+DRAIN_POPUP_MERGE = 0.25  # 이 시간 안에 잇달아 들어온 회복은 한 숫자로 합침 (초)
+DRAIN_MOTE_TIME = 0.6  # 흡수한 생명이 상대에게서 주인공에게 흘러가는 시간 (초)
+DRAIN_MOTE_COLORS = ((236, 214, 255), (170, 96, 250), (90, 30, 140))  # 머리 → 꼬리
 CHARGE_PER_HIT = 0.1  # 한 대에 차는 게이지 (10대면 가득). 방전할 때까지 줄지 않음
 SHOCK_DAMAGE_FULL = 162  # 게이지가 가득일 때 방전 피해 (게이지에 비례). 60 → 180 (같은 날 사용자: 평타 절반, 감전 3배) → 162 (2026-11-21 사용자: 번개 딜 10% 줄임)
 CHARGE_STRIKE_DAMAGE_SCALE = 0.5  # 전기를 입힌 검의 평타 피해 배율 (모았다 터뜨리는 맛, 같은 날 사용자)

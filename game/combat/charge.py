@@ -6,6 +6,8 @@ E 로 검의 번개를 끄면(방전) 쌓인 게이지만큼 상대가 감전된
 - 감전 그림: 만화처럼 검은 그림자 → 흰 그림 → 원래 그림을 빠르게 번갈아(shock_look), 몸이 파르르 떨리고(shock_jitter),
   몸 위로 번개가 찌릿찌릿 튄다.
 - 정전기: 게이지가 찰수록 몸 둘레에서 작은 번개가 더 자주·더 길게 튄다.
+- 검은 번개 (2026-12-04, 전기 + 어둠): add(dark=True) 로 찬 게이지는 방전 피해가 DRAIN_SHOCK_SCALE 배이고, 감전 동안 준 피해의
+  DRAIN_HEAL_RATIO 만큼 흡수(take_drain → 장면이 주인공 체력으로). 번개는 검은 심 + 보라 번짐 (dark_look).
 
 StaticField 의 좌표는 대상 발 밑 가운데 기준 원본 픽셀 (위쪽 +). pico2d 를 쓰지 않는 순수 로직이다.
 """
@@ -38,6 +40,26 @@ class Charge:
         self.just_burst = False  # 이번 update 에서 모인 전기가 터졌는지 (연출·화면 흔들림 신호)
         self._pending: list[int] = []  # 감전 동안 SHOCK_TICK 마다 나눠 줄 남은 피해
         self._tick = 0.0
+        self.dark = False  # 검은 번개로 찬 게이지 (마지막으로 채운 마법)
+        self.draining = False  # 이번 방전이 검은 번개 (흡수)
+        self._drain = 0.0  # 흡수해 아직 주인공에게 넘기지 않은 체력
+
+    @property
+    def dark_look(self) -> bool:
+        """검은 번개로 그림 (게이지·모임·감전)."""
+        if self.gathering or self.shocked:
+            return self.draining
+        return self.dark and self.value > 0.0
+
+    @property
+    def text_color(self) -> tuple[int, int, int]:
+        return config.COLOR_DRAIN_SHOCK_TEXT if self.draining else config.COLOR_SHOCK_TEXT
+
+    def take_drain(self) -> int:
+        """흡수한 체력 (정수만 넘기고 나머지는 남김)."""
+        amount = int(self._drain)
+        self._drain -= amount
+        return amount
 
     @property
     def shocked(self) -> bool:
@@ -80,10 +102,11 @@ class Charge:
             return max(0.0, 1.0 - self.shock_age / 0.25) * 0.8
         return 0.0
 
-    def add(self) -> None:
-        """전기 속성 공격을 한 대 맞음."""
+    def add(self, dark: bool = False) -> None:
+        """전기 속성 공격을 한 대 맞음. dark 면 검은 번개 (마지막으로 채운 마법으로 방전)."""
         if not self.frozen:
             self.value = min(1.0, self.value + config.CHARGE_PER_HIT)
+            self.dark = dark
 
     def discharge(self) -> bool:
         """방전 시작: 쌓인 게이지가 모이기 시작한다 (피해는 모임이 끝나 터질 때 update 가 돌려줌). 게이지가 없으면 False."""
@@ -92,6 +115,8 @@ class Charge:
             return False
         self.value = 0.0
         self.shock_power = power
+        self.draining = self.dark
+        self.dark = False
         self.gather_left = config.SHOCK_GATHER_TIME
         return True
 
@@ -101,6 +126,8 @@ class Charge:
         self.gather_left = 0.0
         self.shock_left = 0.0
         self._pending = []
+        self.dark = self.draining = False
+        self._drain = 0.0
 
     def update(self, dt: float) -> int:
         """시간이 흐른다. 이번에 깎을 감전 피해를 돌려준다.
@@ -125,10 +152,13 @@ class Charge:
                 self.just_burst = True
                 self.shock_time = config.SHOCK_TIME_FULL * self.shock_power
                 self.shock_left = self.shock_time
-                total = max(1, round(config.SHOCK_DAMAGE_FULL * self.shock_power))
+                scale = config.DRAIN_SHOCK_SCALE if self.draining else 1.0
+                total = max(1, round(config.SHOCK_DAMAGE_FULL * self.shock_power * scale))
                 n = max(1, round(self.shock_time / config.SHOCK_TICK))
                 self._pending = [total // n + (1 if k < total % n else 0) for k in range(n)]
                 self._tick = 0.0
+        if damage and self.draining:
+            self._drain += damage * config.DRAIN_HEAL_RATIO  # 검은 번개: 준 피해의 일부를 흡수
         return damage
 
     @property
@@ -395,14 +425,20 @@ class StaticField:
         return out
 
 
-def draw_static(renderer, static: StaticField, cx: float, bottom: float) -> None:
-    """정전기·감전 번개를 화면에 그린다 (cx, bottom = 대상 발 밑 가운데 화면 좌표): 푸른 번짐 먼저, 흰 심은 위에."""
+def draw_static(renderer, static: StaticField, cx: float, bottom: float, dark: bool = False) -> None:
+    """정전기·감전 번개를 화면에 그린다 (cx, bottom = 대상 발 밑 가운데 화면 좌표): 푸른 번짐 먼저, 흰 심은 위에.
+    dark 면 검은 번개 (2026-12-04): 보라 번짐 위에 검은 심."""
     s = config.RENDER_SCALE
     for x, y, colour, alpha in static.pixels():
         left, bottom_y = cx + x * s, bottom + y * s
         if colour is None:
-            renderer.fill_glow(left, bottom_y, left + s, bottom_y + s, alpha)
+            if dark:
+                renderer.fill_void(left, bottom_y, left + s, bottom_y + s, alpha)
+            else:
+                renderer.fill_glow(left, bottom_y, left + s, bottom_y + s, alpha)
         else:
+            if dark:
+                colour = config.DARK_SHOCK_CORE if colour == config.SHOCK_CORE_COLOR else config.DARK_SHOCK_COOL
             renderer.fill_rect(left, bottom_y, left + s, bottom_y + s, colour)
 
 
@@ -418,11 +454,11 @@ def draw_charge_glow(renderer, charge: Charge, path: str, frame: int, size: tupl
     renderer.draw_sprite_frame(path, frame, w, h, cx, bottom, w * s, round(h * s * scale_y), opacity=glow * flicker)
 
 
-def draw_charge_bar(renderer, value: float, cx: float, top: float, half_width: float) -> None:
+def draw_charge_bar(renderer, value: float, cx: float, top: float, half_width: float, dark: bool = False) -> None:
     """파란 전기 게이지 막대 (게이지가 있을 때만). top = 막대 아래쪽 화면 y."""
     if value <= 0.0:
         return
     s = config.RENDER_SCALE
     renderer.fill_rect(cx - half_width, top, cx + half_width, top + 2 * s, config.COLOR_BAR_BACK)
     renderer.fill_rect(cx - half_width, top, cx - half_width + 2 * half_width * value, top + 2 * s,
-                       config.COLOR_CHARGE_BAR)
+                       config.COLOR_DRAIN_BAR if dark else config.COLOR_CHARGE_BAR)

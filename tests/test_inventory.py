@@ -90,12 +90,15 @@ class PlayerInventoryTest(unittest.TestCase):
     def test_uncombinable_magic_runes_blocked(self):
         inv = self.player.inventory
         lightning = next(a for a, i in inv.bag.items() if i == Rune("lightning"))
-        self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불·어둠이 있는데 전기는 못 끼움
-        self.assertFalse(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꿔도 전기 + 어둠은 짝이 없음
+        self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불·어둠·전기 셋은 짝이 없음
+        dark = inv.runes[1]
         inv.move((RUNE, 1), (BAG, (8, 4)))
-        self.assertTrue(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꾸면 전기 하나
+        self.assertFalse(inv.move((BAG, lightning), (RUNE, 2)))  # 불 + 전기도 아직 짝이 없음
+        inv.move((BAG, (8, 4)), (RUNE, 1))
+        self.assertEqual(inv.runes[1], dark)
+        self.assertTrue(inv.move((BAG, lightning), (RUNE, 0)))  # 불과 바꾸면 전기 + 어둠 = 검은 번개
         self.player.sync_runes()
-        self.assertEqual(self.player.enchant.selected, "lightning")
+        self.assertEqual(self.player.enchant.selected, "dark_lightning")
 
     def test_no_magic_rune_cannot_enchant(self):
         inv = self.player.inventory

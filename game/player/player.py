@@ -35,7 +35,7 @@ from game.combat.web import Snare
 from game.player.shadow_clone import ShadowClones
 from game.player.enchant_fx import EnchantFX
 from game.player.sword_dark import DarkField
-from game.player.sword_lightning import SWORD_SHAPE, BladeShape, LightningField
+from game.player.sword_lightning import DARK_PALETTE, SWORD_SHAPE, BladeShape, LightningField
 from game.player.state_machine import (ATTACK, DODGE, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
                                        PlayerStateMachine)
 from game.world.grid import Grid
@@ -202,7 +202,8 @@ class Player:
         self.sync_runes()
         self.effect_clock = 0.0  # 검 이펙트 반복 재생 시간
         # 전기·어둠 이펙트는 시트 대신 게임이 도는 동안 계산해 만든다 (SWORD_PROCEDURAL_ELEMENTS)
-        self.procedural = {"lightning": LightningField(), "dark": DarkField()}
+        self.procedural = {"lightning": LightningField(), "dark": DarkField(),
+                           "dark_lightning": LightningField(palette=DARK_PALETTE)}  # 검은 번개 (2026-12-04)
         self.fx = EnchantFX()  # 입히기 폭발·털어내기 입자
         # 불 붙음 (적과 같은 규칙, game/combat/burn.py). 주인공은 회피하면 꺼진다. 지금은 불을 쓰는 적이 없다.
         self.burn = Burn()
@@ -271,6 +272,12 @@ class Player:
         """지금 든 검 (config.SWORD_TYPES 이름). 인벤토리 검 칸에 끼운 검 (2026-12-03)."""
         sword = self.inventory.weapon
         return sword.weapon if sword is not None else config.PLAYER_WEAPON
+
+    def heal(self, amount: int) -> int:
+        """체력 회복 (검은 번개 흡수, 2026-12-04). 실제로 찬 양을 돌려준다."""
+        before = self.hp
+        self.hp = min(self.max_hp, self.hp + max(0, amount))
+        return self.hp - before
 
     def _rune_max_hp(self) -> int:
         return round(config.PLAYER_MAX_HP * self.inventory.stat_scale("vitality"))
@@ -363,7 +370,7 @@ class Player:
                 if self.enchant.press():
                     self.combo.cancel_window()
                     self.fsm.trigger("enchant")
-                elif self.enchant.removed == config.CHARGE_ELEMENT:
+                elif self.enchant.removed in config.CHARGE_ELEMENTS:
                     self.discharge_requested = True  # 검의 번개를 끔: 장면이 게이지가 찬 상대를 모두 감전시킨다
             elif self._buffered(Action.JUMP):
                 # 걷던 중이면 그 한 칸은 공중에서 마저 간다 (2026-11-17 사용자 결정: 바로 점프)
@@ -602,7 +609,7 @@ class Player:
         """이번 타의 피해: 든 검의 피해 배율(2026-12-03 검 종류), 공격의 룬, 전기를 입힌 검은 평타가 절반 (대신 감전이 세다, 2026-11-20 사용자)."""
         damage = config.PLAYER_ATTACK_DAMAGE[hit] * config.SWORD_TYPES[self.weapon]["damage"]
         damage *= self.inventory.stat_scale("might")  # 공격의 룬 (2026-12-04)
-        if self.enchant.active == config.CHARGE_ELEMENT:
+        if self.enchant.active in config.CHARGE_ELEMENTS:  # 검은 번개도 평타 절반 (2026-12-04)
             damage *= config.CHARGE_STRIKE_DAMAGE_SCALE
         return max(1, round(damage))
 
