@@ -49,6 +49,7 @@ class Charge:
         self.plasma = False  # 플라즈마로 찬 게이지
         self.plasma_shock = False  # 지금 감전이 큰 번개에 맞은 것
         self.just_struck = False  # 이번 update 에서 큰 번개 피해가 들어감
+        self.just_zapped = False  # 이번 update 에서 찌릿찌릿 도트 피해가 들어감 (소리)
         self._strike_pending = 0
         self._last_plasma = False  # 마지막 피해가 플라즈마 (숫자 색)
 
@@ -196,6 +197,7 @@ class Charge:
         SHOCK_TICK 초마다 고르게 나눠 빠르게 깎는다 (가득이면 1.5초 동안 0.1초마다 4 씩 = 60)."""
         self.just_burst = False
         self.just_struck = False
+        self.just_zapped = False
         damage = 0
         if self._strike_pending:  # 큰 번개: 한 번에
             damage += self._strike_pending
@@ -210,6 +212,7 @@ class Charge:
                 self._plasma_tick -= config.BURN_TICK
                 damage += round(config.PLASMA_DPS * config.BURN_TICK)
                 self._last_plasma = True
+                self.just_zapped = True
                 if not self.gathering:
                     self.value = min(1.0, self.value + config.PLASMA_CHARGE_PER_TICK)
                     self.plasma = True

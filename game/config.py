@@ -46,7 +46,8 @@ SOUND_CHANNELS = 32  # 동시에 울릴 수 있는 소리 수
 SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_warn": 0.5, "spike_up": 0.6,
               "axe_swing": 0.7, "arrow_fire": 0.8, "golem_laser_charge": 0.7, "land": 0.6, "jump": 0.6,
               "sword_swing1": 0.75, "sword_swing2": 0.75, "sword_thrust": 0.75, "miner_pull": 0.8,
-              "burning_loop": 0.5, "enchant_fire": 0.8, "enchant_lightning": 0.8, "enchant_dark": 0.8}
+              "burning_loop": 0.5, "enchant_fire": 0.8, "enchant_lightning": 0.8, "enchant_dark": 0.8,
+              "plasma_zap": 0.45}  # 찌릿찌릿은 1초마다 상대마다 나서 작게 (2026-12-04)
 # 배경음 (2026-12-01 사용자 요청: 지하 미궁 앰비언트). PixelLab 음악을 반복 구간만 잘라 계속 반복 (assets/sounds/build_bgm.py)
 BGM_PATH = PROJECT_ROOT / "assets" / "sounds" / "bgm" / "labyrinth.wav"
 BGM_VOLUME = 0.35  # [임시값] 0~1. 효과음 밑에 깔리게
@@ -533,8 +534,9 @@ PLASMA_CORE = (255, 252, 246)  # 번개 심
 PLASMA_COOL = (255, 168, 222)  # 식은 심
 COLOR_PLASMA_TEXT = (255, 140, 214)  # 플라즈마 피해 숫자
 COLOR_PLASMA_BAR = (255, 90, 190)  # 플라즈마 게이지 막대
-PLASMA_BOLT_TIME = 0.45  # 큰 번개가 보이는 시간 (초)
-PLASMA_BOLT_SHAKE = {"amplitude": 7, "duration": 0.3, "frequency": 34}  # 큰 번개 화면 흔들림
+PLASMA_BOLT_TIME = 0.55  # 큰 번개가 보이는 시간 (초). 0.45 → 0.55 (같은 날 사용자: 더 임팩트 있게, 세 번 내리침)
+PLASMA_BOLT_SHAKE = {"amplitude": 11, "duration": 0.45, "frequency": 30}  # 큰 번개 화면 흔들림 (7 → 11)
+PLASMA_SCORCH_TIME = 1.6  # 꽂힌 바닥의 그을린 자국이 남는 시간 (초)
 DRAIN_POPUP_MERGE = 0.25  # 이 시간 안에 잇달아 들어온 회복은 한 숫자로 합침 (초)
 DRAIN_MOTE_TIME = 0.6  # 흡수한 생명이 상대에게서 주인공에게 흘러가는 시간 (초)
 DRAIN_MOTE_COLORS = ((236, 214, 255), (170, 96, 250), (90, 30, 140))  # 머리 → 꼬리

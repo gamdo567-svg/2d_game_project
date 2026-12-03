@@ -57,6 +57,19 @@ class PlasmaChargeTest(unittest.TestCase):
         self.assertFalse(charge.plasma_strike())
 
 
+class PlasmaZapSoundTest(unittest.TestCase):
+    def test_each_dot_tick_zaps(self):
+        scene = scene_of(["#####", "#PD.#", "#####"])
+        scene.dummies[0].charge.ignite_plasma()
+        names = []
+        inp = InputState()
+        for _ in range(round(2.05 / DT)):
+            scene.update(DT, inp)
+            inp.begin_frame()
+            names += [e.name for e in scene.sounds.take()]
+        self.assertEqual(names.count("plasma_zap"), 2)  # 1초마다 한 번
+
+
 class PlasmaPlayerTest(unittest.TestCase):
     def test_fire_and_lightning_make_plasma_and_sheathing_requests_strike(self):
         player = equip_magic(make_player(), "fire", "lightning")
@@ -89,6 +102,7 @@ class PlasmaSceneTest(unittest.TestCase):
         inp.release(Action.ENCHANT)
         scene.update(DT, inp)
         self.assertEqual(len(scene.plasma_bolts), 1)
+        self.assertTrue(scene.plasma_sparks and scene.plasma_scorches)  # 불티·그을린 바닥 (같은 날: 더 임팩트 있게)
         self.assertEqual(before - dummy.hp, round(config.PLASMA_STRIKE_FULL * gauge))
         self.assertEqual(dummy.charge.plasma_time, 0.0)
 

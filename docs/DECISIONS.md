@@ -1655,6 +1655,8 @@
 - 그림: 검은 `LightningField(palette=PLASMA_PALETTE)`, 상대는 `draw_static(plasma)` + `Renderer.fill_plasma`, 테두리·달아오름은
   `*_rim_plasma.png`·`*_charge_plasma.png` (`build_dark_shock.py` 에 분홍 단계 추가, 이름 끝은 `Charge.rim_suffix`).
   큰 번개는 장면이 그림 (`FieldScene._draw_plasma_bolts`, 0.04초마다 다시 꺾임). 큰 피해 숫자는 `DamagePopup.size`.
+- (같은 날 사용자: 임팩트) 세 번 내리침(`PLASMA_STROKES`), 화면 어둠 → 번쩍, 불티 `plasma_sparks`·그을린 바닥 `plasma_scorches`,
+  소리 `plasma_strike`·`plasma_zap` (`assets/sounds/build_plasma_sfx.py`, 원본 `raw_plasma/`, `Charge.just_zapped` 마다).
 
 ## D-075 검은 번개 (2026-12-04)
 

@@ -135,6 +135,8 @@ class FieldScene:
         self.heal_popups: list[list[float]] = []  # 회복 숫자 [양, 나이]
         self.rng_fx = random.Random()  # 그림용 무작위 (흡수 알갱이)
         self.plasma_bolts: list[list[float]] = []  # 플라즈마 큰 번개 [col, row, 나이, 모양 씨앗] (2026-12-04)
+        self.plasma_sparks: list[list[float]] = []  # 큰 번개 불티 [col, row, vx, vy, 나이, 수명] (칸/초)
+        self.plasma_scorches: list[list[float]] = []  # 큰 번개가 그을린 바닥 [col, row, 나이, 씨앗]
         self.sounds = SoundQueue()  # 이번 프레임에 난 효과음 (재생은 game/render/sound_player.py, 2026-12-01)
         self.shake = ScreenShake()
         self._follow_player()
@@ -235,8 +237,14 @@ class FieldScene:
             for target in [*self.dummies, *self.monsters]:
                 if _target_alive(target) and target.charge.plasma_strike():
                     col, row = _target_center(target)
-                    self.plasma_bolts.append([col, row, 0.0, self.rng_fx.randrange(1 << 20)])
-                    self.sounds.emit("shock", col, row)
+                    seed = self.rng_fx.randrange(1 << 20)
+                    self.plasma_bolts.append([col, row, 0.0, seed])
+                    self.plasma_scorches.append([col, row - 0.2, 0.0, seed])
+                    for _ in range(36):  # 꽂힌 자리에서 사방으로 튀는 불티
+                        a, v = self.rng_fx.uniform(0, 2 * math.pi), self.rng_fx.uniform(3.0, 9.0)
+                        self.plasma_sparks.append([col, row - 0.2, math.cos(a) * v, math.sin(a) * v * 0.6 + 2.0, 0.0,
+                                                   self.rng_fx.uniform(0.25, 0.55)])
+                    self.sounds.emit("plasma_strike", col, row)  # 우르릉 쾅 (같은 날 사용자: 임팩트 있게)
                     struck = True
             if struck:
                 self.shake.start(**config.PLASMA_BOLT_SHAKE)
@@ -316,6 +324,7 @@ class FieldScene:
                     self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, *point)])
             self._start_effects(golem.effects)
         self._update_drain(dt)
+        self._plasma_zap_sounds()
         self._update_traps(dt)
         if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
                             not self.player.is_invincible):
@@ -616,6 +625,7 @@ class FieldScene:
         draw_trap_walls(renderer, grid, self)  # 벽에 박힌 함정 그림·바위 굴
         for monster in self.monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
+        self._draw_plasma_scorch(renderer)  # 큰 번개가 그을린 바닥 (2026-12-04)
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저
             if not effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
@@ -814,6 +824,12 @@ class FieldScene:
         if light:
             renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
 
+    def _plasma_zap_sounds(self) -> None:
+        """찌릿찌릿 도트 피해가 들어간 상대마다 '지직' (2026-12-04 사용자: 도트를 입을 때도 찌릿찌릿 소리)."""
+        for target in [*self.dummies, *self.monsters]:
+            if target.charge.just_zapped:
+                self.sounds.emit("plasma_zap", *_target_center(target))
+
     def _update_drain(self, dt: float) -> None:
         """검은 번개 (2026-12-04): 감전 중인 상대가 흡수당한 체력을 주인공에게 — 상대 몸에서 주인공에게 흘러가는 생명 알갱이와 회복 숫자."""
         for target in [*self.dummies, *self.monsters]:
@@ -832,6 +848,16 @@ class FieldScene:
         for bolt in self.plasma_bolts:
             bolt[2] += dt
         self.plasma_bolts = [b for b in self.plasma_bolts if b[2] < config.PLASMA_BOLT_TIME]
+        for p in self.plasma_sparks:
+            p[0] += p[2] * dt
+            p[1] += p[3] * dt
+            p[2] *= 0.9 ** (dt * 60)
+            p[3] = p[3] * 0.9 ** (dt * 60) - 9.0 * dt  # 떨어짐
+            p[4] += dt
+        self.plasma_sparks = [p for p in self.plasma_sparks if p[4] < p[5]]
+        for scorch in self.plasma_scorches:
+            scorch[2] += dt
+        self.plasma_scorches = [c for c in self.plasma_scorches if c[2] < config.PLASMA_SCORCH_TIME]
         for mote in self.drain_motes:
             mote[2] += dt
         self.drain_motes = [m for m in self.drain_motes if m[2] < config.DRAIN_MOTE_TIME]
@@ -840,40 +866,85 @@ class FieldScene:
         self.heal_popups = [p for p in self.heal_popups if p[1] < config.DAMAGE_POPUP_TIME]
 
     def _draw_plasma_bolts(self, renderer) -> None:
-        """플라즈마 큰 번개 (2026-12-04): 화면 위에서 상대에게 굵게 꺾이며 내리꽂힘 — 분홍 번짐 + 흰 심 + 갈래, 꽂힌 자리에 빛 고리.
-        0.04초마다 모양이 다시 꺾여 지직거리고, 처음 0.25초만 심이 보인 뒤 번짐이 사그라듦."""
+        """플라즈마 큰 번개 (2026-12-04, 같은 날 사용자: 더 임팩트 있게): 화면이 한순간 어두워졌다 하얗게 번쩍이고,
+        굵은 번개가 세 번 다시 내리치며(칠 때마다 모양이 바뀜) 갈래가 뻗고, 꽂힌 자리에서 충격파 고리 두 겹·불티가 터진다."""
         s = config.RENDER_SCALE
+        w, h = renderer.screen_width, renderer.screen_height
+        if self.plasma_bolts:  # 화면: 어두워짐 → 흰 번쩍 → 분홍 잔광
+            age = min(b[2] for b in self.plasma_bolts)
+            if age < 0.03:
+                renderer.fill_shade(0, 0, w, h, 0.55)
+            elif age < 0.1:
+                renderer.fill_mist(0, 0, w, h, 0.6 * (1 - (age - 0.03) / 0.07))
+            if age < 0.35:
+                renderer.fill_plasma(0, 0, w, h, 0.14 * (1 - age / 0.35))
         for col, row, age, seed in self.plasma_bolts:
             t = age / config.PLASMA_BOLT_TIME
+            fade = 1.0 - t
             x0, y0 = self.grid.tile_to_pixel(col - 0.5, row - 0.5)
-            rng = random.Random(int(seed) + int(age / 0.04))
+            stroke = next((k for k, (a0, a1) in enumerate(PLASMA_STROKES) if a0 <= age < a1), None)
+            rng = random.Random(int(seed) * 7 + (stroke if stroke is not None else int(age / 0.05)))
             points = [(x0, y0)]
             y = y0
-            top = renderer.screen_height + 40
+            top = h + 40
             while y < top:
-                y = min(top, y + rng.uniform(18, 34) * s / 2)
+                y = min(top, y + rng.uniform(16, 30) * s / 2)
                 spread = (y - y0) / max(1.0, top - y0)
-                points.append((x0 + rng.uniform(-14, 14) * s * (0.4 + spread), y))
+                points.append((x0 + rng.uniform(-16, 16) * s * (0.4 + spread), y))
             branches = []
-            for _ in range(3):
+            for _ in range(5):
                 k = rng.randrange(1, max(2, len(points) - 1))
                 bx, by = points[k]
                 side = rng.choice((-1, 1))
-                branches.append([(bx, by), (bx + side * rng.uniform(16, 34) * s, by - rng.uniform(10, 28) * s)])
-            fade = 1.0 - t
-            for line, width, glow in ((points, 9 * s, 0.4), *((b, 4 * s, 0.3) for b in branches)):
+                mid = (bx + side * rng.uniform(14, 30) * s, by - rng.uniform(8, 22) * s)
+                end = (mid[0] + side * rng.uniform(8, 22) * s, mid[1] - rng.uniform(6, 18) * s)
+                branches.append([(bx, by), mid, end])
+            for line, width, glow in ((points, 18 * s, 0.22), (points, 10 * s, 0.4), *((b, 5 * s, 0.3) for b in branches)):
                 _thick_line(renderer, line, width, lambda l, b, r, tp, a=glow * fade: renderer.fill_plasma(l, b, r, tp, a))
-            if age < 0.25 and int(age / 0.04) % 3 != 2:  # 흰 심이 번쩍번쩍
+            if stroke is not None:  # 내리치는 순간: 굵은 흰 심 + 갈래
+                _thick_line(renderer, points, 4 * s, lambda l, b, r, tp: renderer.fill_rect(l, b, r, tp, config.PLASMA_COOL))
                 _thick_line(renderer, points, 2 * s, lambda l, b, r, tp: renderer.fill_rect(l, b, r, tp, config.PLASMA_CORE))
                 for b in branches:
-                    _thick_line(renderer, b, s, lambda l, bt, r, tp: renderer.fill_rect(l, bt, r, tp, config.PLASMA_COOL))
-            radius = (10 + 34 * t) * s  # 꽂힌 자리 빛 고리
-            for k in range(24):
-                a = k / 24 * 2 * math.pi
-                px, py = x0 + math.cos(a) * radius, y0 + math.sin(a) * radius * 0.45 - 20 * s
-                renderer.fill_plasma(px - s, py - s, px + s, py + s, 0.9 * fade)
-            if age < 0.08:  # 화면이 번쩍
-                renderer.fill_mist(0, 0, renderer.screen_width, renderer.screen_height, 0.25 * (1 - age / 0.08))
+                    _thick_line(renderer, b, s, lambda l, bt, r, tp: renderer.fill_rect(l, bt, r, tp, config.PLASMA_CORE))
+                for r, a in ((26, 0.18), (17, 0.25), (9, 0.45)):  # 꽂힌 자리 둥근 섬광 (겹쳐 가운데가 밝게)
+                    _disc(renderer, x0, y0 - 6 * s, r * s, s, lambda l, b, rt, tp, a=a: renderer.fill_mist(l, b, rt, tp, a))
+            for delay, grow, thick in ((0.0, 56, 2), (0.08, 36, 1)):  # 충격파 고리 두 겹 (바닥에 납작하게)
+                rt = (age - delay) / (config.PLASMA_BOLT_TIME - delay)
+                if 0.0 <= rt < 1.0:
+                    radius = (8 + grow * rt ** 0.6) * s
+                    n = 40
+                    for k in range(n):
+                        a = k / n * 2 * math.pi
+                        px, py = x0 + math.cos(a) * radius, y0 - 20 * s + math.sin(a) * radius * 0.42
+                        size = thick * s
+                        renderer.fill_plasma(px - size, py - size, px + size, py + size, 0.95 * (1 - rt))
+        for x, y, vx, vy, age, life in self.plasma_sparks:  # 사방으로 튀는 불티 (짧은 꼬리)
+            px, py = self.grid.tile_to_pixel(x - 0.5, y - 0.5)
+            tail = 0.03
+            qx, qy = self.grid.tile_to_pixel(x - vx * tail - 0.5, y - vy * tail - 0.5)
+            colour = config.PLASMA_CORE if age < life * 0.4 else config.PLASMA_COOL
+            _thick_line(renderer, [(qx, qy), (px, py)], s, lambda l, b, r, tp, c=colour: renderer.fill_rect(l, b, r, tp, c))
+
+    def _draw_plasma_scorch(self, renderer) -> None:
+        """큰 번개가 꽂힌 바닥: 그을린 자국과 갈라진 분홍 금이 잠시 남았다가 옅어짐 (인물보다 먼저, 바닥에)."""
+        s = config.RENDER_SCALE
+        for col, row, age, seed in self.plasma_scorches:
+            fade = 1.0 - age / config.PLASMA_SCORCH_TIME
+            x0, y0 = self.grid.tile_to_pixel(col - 0.5, row - 0.5)
+            cy = y0 - 20 * s
+            for k in range(3):  # 겹친 타원으로 가운데가 짙게
+                rx, ry = (22 - 6 * k) * s, (9 - 2.5 * k) * s
+                renderer.fill_shade(x0 - rx, cy - ry, x0 + rx, cy + ry, 0.18 * fade)
+            rng = random.Random(int(seed))
+            glow = max(0.0, 1.0 - age / (config.PLASMA_SCORCH_TIME * 0.6))
+            for _ in range(6):  # 갈라진 금 (식으며 사라짐)
+                a = rng.uniform(0, 2 * math.pi)
+                pts = [(x0, cy)]
+                for step in range(4):
+                    a += rng.uniform(-0.6, 0.6)
+                    px, py = pts[-1]
+                    pts.append((px + math.cos(a) * 6 * s, py + math.sin(a) * 2.6 * s))
+                _thick_line(renderer, pts, s, lambda l, b, r, tp, g=glow: renderer.fill_plasma(l, b, r, tp, 0.85 * g))
 
     def _draw_drain(self, renderer) -> None:
         """흡수한 생명 알갱이 (상대 → 주인공, 휘어 날아가며 빨려 듦)와 주인공 머리 위 회복 숫자."""
@@ -925,6 +996,9 @@ class FieldScene:
         # 고른 검 속성 글자는 지움 (2026-12-01 사용자 요청)
 
 
+PLASMA_STROKES = ((0.0, 0.08), (0.12, 0.18), (0.24, 0.29))  # 큰 번개가 다시 내리치는 순간 (초, 칠 때마다 모양이 바뀜)
+
+
 def _target_alive(target) -> bool:
     """맞힐 수 있는 상대인지 (허수아비는 쓰러져 있지 않음, 몬스터는 살아 있음)."""
     return getattr(target, "alive", True) and not getattr(target, "is_down", False)
@@ -933,6 +1007,15 @@ def _target_alive(target) -> bool:
 def _target_center(target) -> tuple[float, float]:
     """상대 몸 가운데 (연속 칸 좌표). 허수아비는 칸 가운데 조금 위."""
     return target.center if hasattr(target, "center") else (target.col + 0.5, target.row + 0.7)
+
+
+def _disc(renderer, cx: float, cy: float, radius: float, step: float, fill) -> None:
+    """둥근 판을 가로 띠로 채운다 (step 높이씩). fill(left, bottom, right, top)."""
+    y = -radius
+    while y < radius:
+        half = math.sqrt(max(0.0, radius * radius - (y + step / 2) ** 2))
+        fill(cx - half, cy + y, cx + half, cy + y + step)
+        y += step
 
 
 def _thick_line(renderer, points, width: float, fill) -> None:
