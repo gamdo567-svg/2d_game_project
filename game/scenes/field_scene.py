@@ -36,6 +36,7 @@ from game.enemies.miner import Miner
 from game.enemies.sentinel import Sentinel
 from game.enemies.spider import Spider
 from game.physics.collision import can_enter
+from game.ui.inventory_panel import InventoryPanel
 from game.scenes.door_draw import draw_doors
 from game.scenes.trap_draw import draw_trap_floor, draw_trap_projectiles, draw_trap_walls, trap_actors
 from game.player.player import Player, parry_spark_point
@@ -91,6 +92,7 @@ class FieldScene:
         self.map_walltop = config.map_walltop_path(map_path) if tile_map is None else None
         self.torches = load_torches(config.map_torches_path(map_path)) if tile_map is None else None
         self.time = 0.0  # 장면이 흐른 시간 (횃불 불꽃·빛 깜빡임)
+        self.inventory_panel = InventoryPanel()  # Tab 인벤토리 (스테이지는 방마다 같은 창을 넘겨 줌)
         self.hp_lag: float | None = None  # HUD: 방금 잃은 체력 잔상 (맞은 뒤 잠깐 머물다 줄어듦)
         self.hp_lag_hold = 0.0
         self.tile_map = tile_map or TileMap.load(map_path)
@@ -213,6 +215,7 @@ class FieldScene:
         state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
         enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
+        self.inventory_panel.update(input_state, self.player)  # 열린 동안 왼쪽 클릭은 창 조작 (공격 아님)
         self.player.update(dt, input_state)
         self._player_sounds(state0, enchant0)
         # 몬스터 소리: 이번 프레임 전 상태 (어그로가 깨우거나 맞아서 바뀌는 것까지 비교)
@@ -616,6 +619,7 @@ class FieldScene:
                 self._draw_effect(renderer, effect)
 
         self._draw_hud(renderer)
+        self.inventory_panel.draw(renderer, self.player)
 
     def _draw_spike(self, renderer, spike, base_only: bool = False) -> None:
         """가시 함정: 칸 바닥 가운데에 그 단계 그림 (base_only 면 들어간 판만, 바닥 층)."""

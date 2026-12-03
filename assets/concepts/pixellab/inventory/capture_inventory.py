@@ -1,0 +1,50 @@
+"""인벤토리 확인용 화면 캡처: 1-0 에서 Tab 으로 창을 열고, 룬 하나를 가방으로 옮기고, 불을 입힌 상태에서 마우스를 룬 위에 둔다.
+실행: python assets/concepts/pixellab/inventory/capture_inventory.py <저장할 png> [끄는 중이면 drag]"""
+import ctypes
+import sys
+
+sys.path.insert(0, r"C:\Users\gamdo\2d_game_project")
+import pico2d  # noqa: E402
+import pico2d.pico2d as P  # noqa: E402
+import sdl2  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from game import config  # noqa: E402
+from game.input.input_state import Action, InputState  # noqa: E402
+from game.player.inventory import BAG, RUNE  # noqa: E402
+from game.render.renderer import Renderer  # noqa: E402
+from game.scenes.stage import Stage  # noqa: E402
+
+pico2d.open_canvas(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, sync=False)
+r = Renderer(config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
+stage = Stage(config.STAGE1_MAPS, config.STAGE1_NAMES)
+inp = InputState()
+for _ in range(200):
+    stage.update(1 / 60, inp)
+    inp.begin_frame()
+room = stage.room
+player = room.player
+player.inventory.move((RUNE, 2), (BAG, 7))  # 어둠 룬은 가방에
+player.sync_runes()
+player.enchant.active = "fire"
+panel = room.inventory_panel
+inp.press(Action.INVENTORY)
+cx = lambda loc: ((panel.slot_rect(loc)[0] + panel.slot_rect(loc)[2]) / 2, (panel.slot_rect(loc)[1] + panel.slot_rect(loc)[3]) / 2)
+room.update(1 / 60, inp)
+inp.begin_frame()
+inp.release(Action.INVENTORY)
+inp.move_mouse(*cx((RUNE, 1)))
+if len(sys.argv) > 2:  # 전기 룬을 끌고 가방 위로
+    inp.press_mouse()
+    room.update(1 / 60, inp)
+    inp.begin_frame()
+    inp.move_mouse(*cx((BAG, 2)))
+room.update(1 / 60, inp)
+pico2d.clear_canvas()
+stage.draw(r)
+w, h = config.SCREEN_WIDTH, config.SCREEN_HEIGHT
+buf = ctypes.create_string_buffer(w * h * 4)
+sdl2.SDL_RenderReadPixels(P.renderer, None, sdl2.SDL_PIXELFORMAT_ABGR8888, buf, w * 4)
+Image.frombuffer("RGBA", (w, h), buf, "raw", "RGBA", 0, 1).convert("RGB").save(sys.argv[1])
+pico2d.close_canvas()
+print("ok")

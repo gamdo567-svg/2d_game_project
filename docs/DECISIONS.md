@@ -1626,3 +1626,18 @@
   원본 `assets/concepts/pixellab/stage_banner/banner_sheet.png`). `Stage._draw_banner` 가 위에서 내려와(0.3초) 머물다 올라감.
 - 배경음을 방마다: 장면의 `bgm_path`(Stage 는 `STAGE1_SILENT_ROOMS` 방이면 None) 를 App 이 매 프레임 `BgmPlayer.set` 에 넘기고,
   바뀌면 `Mix_FadeOutMusic` / `Mix_FadeInMusic` 으로 0.8초에 걸쳐 끄고 켬. `play_bgm` 은 `BgmPlayer` 로 바뀜.
+
+## D-071 인벤토리와 룬 칸 (2026-12-03)
+
+- 사용자 결정: Tab 으로 여는 인벤토리, 마법은 룬으로 검에 장착. 룬 장착 = 고르기, 룬 칸 3, 열려 있어도 게임 계속, 룬 + 빈 가방 칸·마우스.
+- 로직 `game/player/inventory.py`(pico2d 없음): `Inventory`(가방 `bag`·룬 칸 `runes`, `move` 는 옮기거나 서로 바꿈, 룬 칸은 `Rune` 만),
+  `Rune(element)`. `Player.inventory`·`rune_slot`, `select_rune_slot`(1·2·3 키·창 클릭), `sync_runes`(고른 칸의 룬 → `enchant.selected`,
+  룬 칸에서 빠진 속성은 `enchant.active`/`pending` 도 풂). `SwordEnchant.selected` 가 None 이면 E 는 아무것도 안 함.
+- 입력: `Action.INVENTORY`(Tab). 마우스 위치·왼쪽 버튼을 `InputState.mouse_*` 로 ATTACK 과 따로 받음 (SDL 좌표를 화면 좌표로 뒤집음).
+  창이 열린 동안 `InputState.block(ATTACK)` 으로 그 프레임 게임 로직에서 클릭을 가림 (창은 `mouse_*` 를 봄).
+- 창 `game/ui/inventory_panel.py`: 배치는 `INVENTORY_LAYOUT`(창 왼쪽 위 기준 픽셀), update 는 입력만, draw 는 renderer 로만.
+  `FieldScene` 이 장면 update 앞에서 창을 갱신하고 HUD 다음에 그림. 스테이지는 모든 방에 같은 창을 넘겨 줌.
+- 그림: PixelLab `create_ui_asset` 창(1.8 배)·칸 조각(0.8 배), `create_image_pixflux` 룬 아이콘(불·전기), 어둠은 전기 돌판의 문양만 `inpaint_image`
+  (새로 그리면 돌판 모양이 달라져서) — `assets/concepts/pixellab/inventory/build_inventory.py` → `assets/images/inventory/`.
+- 테스트 `tests/test_inventory.py`.
+

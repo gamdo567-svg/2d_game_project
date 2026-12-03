@@ -333,6 +333,34 @@ PLAYER_WEAPON = "old_sword"  # 시작 장비: 낡은 검
 SWORD_ELEMENTS = ("fire", "lightning", "dark")
 SWORD_ELEMENT_NAMES = {"fire": "불", "lightning": "전기", "dark": "어둠"}
 SWORD_ELEMENT_COLORS = {"fire": (255, 140, 50), "lightning": (120, 200, 255), "dark": (170, 110, 220)}
+# 인벤토리 (2026-12-03 사용자 요청: Tab 으로 열고, 마법은 룬으로 검에 장착. 룬 칸 3, 열려 있어도 게임은 계속, 마우스로 옮김)
+INVENTORY_BAG_COLS = 6
+INVENTORY_BAG_ROWS = 4
+INVENTORY_RUNE_SLOTS = 3
+INVENTORY_START_RUNES = ("fire", "lightning", "dark")  # 처음에 룬 칸 1·2·3 에 끼워 둠
+INVENTORY_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "inventory"
+INVENTORY_WINDOW_SIZE = (641, 472)  # 화면 픽셀 (window.png 크기)
+INVENTORY_WINDOW_TOP = 78  # 화면 위에서 창 위까지 (왼쪽 위 HUD 를 가리지 않게)
+# 창 안 배치: 창 왼쪽 위를 원점으로 (오른쪽, 아래로) 픽셀. 칸 크기는 그림 크기와 같음
+INVENTORY_LAYOUT = {
+    "title_y": 30, "hint": (505, 336),
+    "equip_label": (71, 70), "bag_label": (238, 70),
+    "weapon": (71, 86), "weapon_size": (68, 188),
+    "sockets": (162, 86), "socket_size": 61, "socket_pitch": 66,
+    "bag": (238, 86), "slot_size": 54, "slot_pitch": 56,
+    "desc": (71, 326),
+}
+INVENTORY_RUNE_DRAW = 40  # 칸 안 룬 그림 크기 (rune_*.png)
+INVENTORY_SWORD_SCALE = 4  # 무기 칸에 세워 그리는 칼 배율
+INVENTORY_SWORD_IMAGE = (56, 10, 7)  # 칼 그림 너비·높이, 그림 가운데에서 칼 가운데까지 (칼은 18~52)
+INVENTORY_COLORS = {"title": (236, 206, 150), "label": (196, 168, 120), "text": (214, 206, 192), "dim": (130, 124, 116),
+                    "key_on": (246, 214, 120), "select": (240, 200, 96), "line": (96, 74, 50), "shadow": (16, 12, 10)}
+INVENTORY_HINT = ("룬을 끌어 검의 룬 칸에 끼우거나 가방으로 옮기세요.", "1·2·3 으로 룬 칸을 고르고 E 로 검에 입힙니다.")
+RUNE_DESCRIPTIONS = {  # 룬에 마우스를 올리면 보이는 설명
+    "fire": ("검에 불을 입힌다.", "맞은 적에 불이 붙어 서서히 타들어 간다. 많이 때릴수록 오래 탄다."),
+    "lightning": ("검에 번개를 입힌다.", "때릴수록 적에게 전기가 쌓이고, E 로 번개를 끄면 쌓인 만큼 감전된다."),
+    "dark": ("검에 어둠을 입힌다.", "3타까지 다 때리면 그림자 분신이 남아 평타를 함께 친다."),
+}
 # 더 역동적으로 (2026-11-20 사용자: 원소 부여가 심심함, 마지막에 칼을 한번 촥 휘두르게):
 # 칼을 세움 → 이펙트가 빠르게 차오름 → 다 차는 순간 속성 폭발(game/player/enchant_fx.py) + 화면 흔들림 → 잠깐 멈춤
 # → ~~1타 베기 동작으로 휘두름~~ 칼을 한번 털어 내림 (같은 날 사용자: 1타 재탕은 베는 느낌, 털어내는 느낌을 원함),

@@ -10,12 +10,14 @@ from pico2d import (
     SDL_KEYUP,
     SDL_MOUSEBUTTONDOWN,
     SDL_MOUSEBUTTONUP,
+    SDL_MOUSEMOTION,
     SDL_QUIT,
     SDLK_DOWN,
     SDLK_ESCAPE,
     SDLK_LEFT,
     SDLK_RIGHT,
     SDLK_SPACE,
+    SDLK_TAB,
     SDLK_UP,
     SDLK_1,
     SDLK_2,
@@ -33,6 +35,7 @@ from pico2d import (
     get_events,
 )
 
+from game import config
 from game.input.input_state import Action, InputState
 
 # 키 코드 -> 행동. 키 배치 변경은 여기서만 한다.
@@ -50,6 +53,7 @@ KEY_BINDINGS: dict[int, Action] = {
     SDLK_f: Action.PARRY,
     SDLK_q: Action.DODGE,
     SDLK_e: Action.ENCHANT,
+    SDLK_TAB: Action.INVENTORY,  # 인벤토리 열기·닫기 (2026-12-03)
     SDLK_1: Action.ELEMENT_1,
     SDLK_2: Action.ELEMENT_2,
     SDLK_3: Action.ELEMENT_3,
@@ -85,11 +89,24 @@ def poll_input(state: InputState) -> None:
                 _held_keys.discard(event.key)
                 if not any(KEY_BINDINGS[key] is action for key in _held_keys):
                     state.release(action)
+        elif event.type == SDL_MOUSEMOTION:
+            state.move_mouse(*_screen_xy(event))
         elif event.type == SDL_MOUSEBUTTONDOWN:
+            state.move_mouse(*_screen_xy(event))
+            if event.button == SDL_BUTTON_LEFT:
+                state.press_mouse()
             action = MOUSE_BINDINGS.get(event.button)
             if action is not None:
                 state.press(action)
         elif event.type == SDL_MOUSEBUTTONUP:
+            state.move_mouse(*_screen_xy(event))
+            if event.button == SDL_BUTTON_LEFT:
+                state.release_mouse()
             action = MOUSE_BINDINGS.get(event.button)
             if action is not None:
                 state.release(action)
+
+
+def _screen_xy(event) -> tuple[float, float]:
+    """SDL 마우스 좌표(왼쪽 위 원점, y 아래로) → 게임 화면 좌표(왼쪽 아래 원점, y 위로)."""
+    return float(event.x), float(config.SCREEN_HEIGHT - 1 - event.y)

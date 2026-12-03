@@ -36,6 +36,7 @@
 | ~~`images/player/sword_attack/{side,front}_{1,2,3}.png`, `*_hand.png`~~ (2026-11-17 모두 아래 PixelLab 그림으로 교체) | 위 참고 시트를 Claude Code가 변환 (`concepts/build_attack_v3.py`, `build_attack_view.py`, 2026-11-17) | 사용자 소유 (파생물) | 96×64 × 5프레임. 몸(칼 없음)과 칼 앞 레이어. **임시 에셋**. D-022 |
 | `images/miner/*.png` | PixelLab 생성 (2026-11-30): 캐릭터 dfaa7044…(pro 80, 컨셉 시트) + 핵심 자세 6개 + v3 동작·템플릿(대기·걷기·죽음) → 128×128 동작 시트 (+ 감전용 _black/_white) | PixelLab 이용 약관 (구독) | `concepts/miner/build_miner_sheets.py`·`sheet_plan.json`, 원본 `concepts/miner/pixellab/`. D-063 |
 | `sounds/user/*.mp3` → `sounds/sfx/{golem_death,parry,burning_loop}.wav` | 사용자가 구해 온 소리 (2026-12-01) | 사용자 확인 필요 (출처 미기록) | `sounds/import_user_sfx.py`. D-066 |
+| `images/inventory/*.png` | PixelLab UI·이미지 생성 (2026-12-03): 인벤토리 창·칸 조각, 룬 아이콘 (어둠은 inpaint), 원본 `concepts/pixellab/inventory/` | PixelLab 이용 약관 (구독) | `concepts/pixellab/inventory/build_inventory.py`. D-071 |
 | `images/hud/*.png` | PixelLab UI 생성 (2026-12-01): 쇠·청동 HUD 틀, 원본 `concepts/pixellab/hud/hud_frame_full.png`, 초상에 주인공 그림 | PixelLab 이용 약관 (구독) | `concepts/pixellab/hud/build_hud.py`. D-070 |
 | `sounds/sfx/player_hurt.wav` | PixelLab 생성 (2026-12-01): 맞을 때 소리 (원본 후보 `sounds/raw_hurt/`) | PixelLab 이용 약관 (구독) | `sounds/build_hurt_sfx.py`. D-070 |
 | `sounds/bgm/labyrinth.wav` | PixelLab 음악 생성 (2026-12-01): 지하 미궁 앰비언트, 반복 구간만 잘라 모노 22 kHz | PixelLab 이용 약관 (구독) | `sounds/build_bgm.py`. D-069 |

@@ -29,6 +29,7 @@ from game.player.animation import LoopAnimation
 from game.player.facing import Facing, facing_for_direction, sprite_view
 from game.player.movement import CanEnter, GridMover
 from game.player.enchant import SwordEnchant
+from game.player.inventory import Inventory
 from game.combat.burn import Burn, BurnFlames, draw_burn
 from game.combat.web import Snare
 from game.player.shadow_clone import ShadowClones
@@ -166,7 +167,7 @@ def weapon_view_art_path(weapon: str, view: str, hit_number: int) -> str:
 SHADOW_PATH = str(config.PLAYER_IMAGE_DIR / "shadow.png")
 # 입력을 기억해 두는 행동 (PLAYER_INPUT_BUFFER_TIME)
 BUFFERED_ACTIONS = (Action.ATTACK, Action.PARRY, Action.DODGE, Action.JUMP, Action.ENCHANT)
-ELEMENT_KEYS = (Action.ELEMENT_1, Action.ELEMENT_2, Action.ELEMENT_3)  # 속성 고르기 (불·전기·어둠)
+ELEMENT_KEYS = (Action.ELEMENT_1, Action.ELEMENT_2, Action.ELEMENT_3)  # 룬 칸 1·2·3 고르기 (2026-12-03)
 # 전용 그림이 아직 없는 상태 -> 대신 쓸 그림 상태. 패링은 공격 모션과 함께 만들 때까지 서 있는 그림(첫 프레임).
 SPRITE_FALLBACK = {PARRY: IDLE, HURT: IDLE, ENCHANT: IDLE}  # 속성 입히기는 패링 막기 자세(그림이 없으면 서기)
 # 대신 쓰는 그림을 자기 애니메이션 프레임으로 재생하는 상태 (나머지는 첫 프레임에 멈춤)
@@ -197,7 +198,10 @@ class Player:
         self._trail_clock = 0.0
         self.afterimages: list[Afterimage] = []
         self.hurt = TimedAction(config.PLAYER_HURT_TIME, 1)
-        self.enchant = SwordEnchant()  # 검 속성 (1·2·3 고르기, E 입히기)
+        self.enchant = SwordEnchant()  # 검 속성 (1·2·3 으로 룬 칸 고르기, E 입히기)
+        self.inventory = Inventory.starting()  # 가방 칸 + 검의 룬 칸 3 (2026-12-03)
+        self.rune_slot = 0  # 고른 룬 칸
+        self.sync_runes()
         self.effect_clock = 0.0  # 검 이펙트 반복 재생 시간
         # 전기·어둠 이펙트는 시트 대신 게임이 도는 동안 계산해 만든다 (SWORD_PROCEDURAL_ELEMENTS)
         self.procedural = {"lightning": LightningField(), "dark": DarkField()}
@@ -264,6 +268,22 @@ class Player:
         return self.animations[self.state]
 
     # ----- 로직 -----
+    def select_rune_slot(self, index: int) -> None:
+        """룬 칸 고르기 (1·2·3 키, 인벤토리에서 룬 칸 클릭). 그 칸의 룬이 E 로 입힐 속성이 된다 (빈칸이면 없음)."""
+        if 0 <= index < len(self.inventory.runes):
+            self.rune_slot = index
+            self.sync_runes()
+
+    def sync_runes(self) -> None:
+        """룬 칸이 바뀐 뒤 (인벤토리에서 옮김): 고른 속성을 고른 칸의 룬으로 맞추고, 룬 칸에서 빠진 속성은 검에서도 풂."""
+        rune = self.inventory.runes[self.rune_slot]
+        self.enchant.selected = rune.element if rune is not None else None
+        equipped = self.inventory.equipped_elements()
+        if self.enchant.active is not None and self.enchant.active not in equipped:
+            self.enchant.active = None  # 끼운 룬을 뺌: 검의 속성도 사라짐 (방전 없이)
+        if self.enchant.pending is not None and self.enchant.pending not in equipped:
+            self.enchant.interrupt()  # 입히는 중에 그 룬을 뺌: 입히지 않음
+
     def update(self, dt: float, input_state: InputState) -> None:
         self.strikes: list[Strike] = []  # 이번 프레임에 낸 공격 (장면이 판정한다)
         self._input = input_state
@@ -292,7 +312,7 @@ class Player:
         self.mover.speed = config.PLAYER_MOVE_SPEED * self.snare.speed_scale
         for index, action in enumerate(ELEMENT_KEYS):
             if input_state.was_pressed(action):
-                self.enchant.select(index)
+                self.select_rune_slot(index)
         # 입력 기억: 이번 프레임에 누른 행동을 PLAYER_INPUT_BUFFER_TIME 동안 기억한다
         for action in BUFFERED_ACTIONS:
             if input_state.was_pressed(action):

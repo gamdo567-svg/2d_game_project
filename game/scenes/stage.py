@@ -61,6 +61,8 @@ class Stage:
         if index not in self.rooms:
             # 모든 방: 그 방 몬스터를 다 잡아야 다음 방 문이 열림 (같은 날 사용자 요청, 몬스터가 없는 방은 늘 열림)
             self.rooms[index] = FieldScene(map_path=self.map_paths[index], respawn=False, lock_exit=True)
+            if self.rooms:  # 인벤토리 창은 방을 옮겨도 같은 것 (열린 채 문을 지나도 그대로)
+                self.rooms[index].inventory_panel = next(iter(self.rooms.values())).inventory_panel
         return self.rooms[index]
 
     # ----- 로직 -----

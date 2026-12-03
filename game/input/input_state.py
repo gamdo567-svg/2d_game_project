@@ -25,9 +25,10 @@ class Action(Enum):
     ATTACK = auto()  # 검 공격 (현재 마우스 왼쪽 클릭)
     DODGE = auto()  # 회피 (현재 Q)
     ENCHANT = auto()  # 고른 속성을 검에 입힘 (현재 E, 2026-11-20)
-    ELEMENT_1 = auto()  # 속성 고르기: 불 (현재 1)
-    ELEMENT_2 = auto()  # 속성 고르기: 전기 (현재 2)
-    ELEMENT_3 = auto()  # 속성 고르기: 어둠 (현재 3)
+    ELEMENT_1 = auto()  # 룬 칸 1 고르기 (현재 1, 2026-12-03 인벤토리 룬 칸)
+    ELEMENT_2 = auto()  # 룬 칸 2 고르기 (현재 2)
+    ELEMENT_3 = auto()  # 룬 칸 3 고르기 (현재 3)
+    INVENTORY = auto()  # 인벤토리 열기·닫기 (현재 Tab, 2026-12-03)
 
 
 # 이동 행동 -> 칸 좌표 방향 (dx, dy). dy 는 위쪽이 +1.
@@ -48,11 +49,21 @@ class InputState:
         self._released: set[Action] = set()
         self._move_order: list[Action] = []  # 누르고 있는 이동 행동, 나중에 누른 것이 뒤
         self.quit_requested = False  # 창 닫기 버튼 등
+        # 마우스 (2026-12-03 인벤토리): 화면 픽셀 좌표(왼쪽 아래가 원점, y 위로)와 왼쪽 버튼. ATTACK 과 따로 둔다.
+        self.mouse_x = 0.0
+        self.mouse_y = 0.0
+        self.mouse_held = False
+        self.mouse_pressed = False
+        self.mouse_released = False
+        self._blocked: set[Action] = set()  # 이번 프레임에 게임 로직에서 가린 행동 (인벤토리가 마우스 클릭을 씀)
 
     def begin_frame(self) -> None:
         """새 프레임 시작. '이번 프레임에 눌림/떼어짐' 정보를 초기화한다."""
         self._pressed.clear()
         self._released.clear()
+        self.mouse_pressed = False
+        self.mouse_released = False
+        self._blocked.clear()
 
     def press(self, action: Action) -> None:
         if action not in self._held:
@@ -68,6 +79,23 @@ class InputState:
                 self._move_order.remove(action)
         self._held.discard(action)
 
+    def move_mouse(self, x: float, y: float) -> None:
+        self.mouse_x, self.mouse_y = x, y
+
+    def press_mouse(self) -> None:
+        if not self.mouse_held:
+            self.mouse_pressed = True
+        self.mouse_held = True
+
+    def release_mouse(self) -> None:
+        if self.mouse_held:
+            self.mouse_released = True
+        self.mouse_held = False
+
+    def block(self, action: Action) -> None:
+        """이번 프레임 동안 그 행동을 안 누른 것으로 보이게 한다 (인벤토리를 연 동안 왼쪽 클릭은 공격이 아님)."""
+        self._blocked.add(action)
+
     def request_quit(self) -> None:
         self.quit_requested = True
 
@@ -79,15 +107,15 @@ class InputState:
 
     def is_held(self, action: Action) -> bool:
         """현재 누르고 있는지."""
-        return action in self._held
+        return action in self._held and action not in self._blocked
 
     def was_pressed(self, action: Action) -> bool:
         """이번 프레임에 새로 눌렸는지."""
-        return action in self._pressed
+        return action in self._pressed and action not in self._blocked
 
     def was_released(self, action: Action) -> bool:
         """이번 프레임에 떼어졌는지."""
-        return action in self._released
+        return action in self._released and action not in self._blocked
 
     def move_direction(self) -> tuple[int, int]:
         """누르고 있는 이동 키의 방향 (dx, dy). 상하좌우 4방향 중 하나이거나 (0, 0).
