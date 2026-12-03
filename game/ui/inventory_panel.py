@@ -5,7 +5,9 @@
 - 아이템마다 차지하는 칸이 다르다 (같은 날 사용자 요청: 타르코프처럼). 룬 2×2, 검 1×4. 가방의 아이템은 차지한 칸을
   하나로 묶어 그린다. 끌면 잡은 자리 그대로 마우스를 따라가고, 가방 위에서는 놓일 칸이 초록(놓을 수 있음)·빨강(없음)으로 보인다.
 - 룬 칸을 클릭하면 그 칸을 고른다 (1·2·3 키와 같음).
-- 그림은 PixelLab 쇠·청동 틀 (assets/concepts/pixellab/inventory/build_inventory.py).
+- 가방은 칸 사이 틈 없이 붙은 격자 (2026-12-04 사용자: 타르코프처럼). 안내 글·칸 이름·"Tab 닫기" 는 뺌 (같은 날 사용자: 쓸데없는 글).
+- 그림은 PixelLab 쇠·청동 틀 (assets/concepts/pixellab/inventory/build_inventory.py). 글자(제목·칸 번호·아이템 이름·설명)는
+  미리 찍은 도트 글자 그림 (build_inventory_text.py, 같은 날 사용자: 글자도 게임 컨셉에 맞게 그림으로).
 
 update 는 입력·인벤토리만 다루고 그리기는 draw(renderer) 에서만 한다 (pico2d 를 import 하지 않음).
 좌표: 창 안 배치는 창 왼쪽 위를 원점으로 아래로 늘어나는 픽셀(INVENTORY_LAYOUT), 화면 좌표로 바꿔 판정·그리기.
@@ -165,15 +167,10 @@ class InventoryPanel:
             return
         d = config.INVENTORY_IMAGE_DIR
         lay = config.INVENTORY_LAYOUT
-        colors = config.INVENTORY_COLORS
         inventory = player.inventory
         wl, wb, wr, wt = self.window_rect()
         _image(renderer, d / "window.png", (wl, wb, wr, wt))
-        renderer.draw_text_centered((wl + wr) / 2, wt - lay["title_y"], "인벤토리", colors["title"], 20,
-                                    shadow=colors["shadow"])
-        renderer.draw_text(wl + lay["hint"][0], wt - lay["hint"][1], "Tab 닫기", colors["dim"], 12)
-        for label, (x, y) in (("검 · 룬", lay["equip_label"]), ("가방", lay["bag_label"])):
-            renderer.draw_text(wl + x, wt - y, label, colors["label"], 13)
+        renderer.draw_image_centered(str(_text("title")), (wl + wr) / 2, wt - lay["title_y"], scale=1 / config.RENDER_SCALE)
         self._draw_weapon(renderer, player)
         for i in range(len(inventory.runes)):
             self._draw_socket(renderer, player, i)
@@ -195,10 +192,6 @@ class InventoryPanel:
         sword = player.inventory.weapon
         if sword is not None and self.drag != (WEAPON, 0):
             _draw_sword(renderer, sword, rect)
-        active = player.enchant.active
-        if active is not None:  # 검에 입힌 속성
-            renderer.draw_text_centered((rect[0] + rect[2]) / 2, rect[1] - 12, config.SWORD_ELEMENT_NAMES[active],
-                                        config.SWORD_ELEMENT_COLORS[active], 12, shadow=config.INVENTORY_COLORS["shadow"])
 
     def _draw_socket(self, renderer, player, i: int) -> None:
         colors = config.INVENTORY_COLORS
@@ -216,7 +209,7 @@ class InventoryPanel:
             cx, cy = (left + right) / 2, (bottom + top) / 2
             renderer.draw_image_centered(str(_rune_path(item, small=True)), cx, cy, scale=1 / config.RENDER_SCALE)
         selected = i == player.rune_slot
-        renderer.draw_text(left - 14, top - 8, str(i + 1), colors["key_on" if selected else "dim"], 13)
+        renderer.draw_image_at(str(_text(f"key_{i + 1}")), left - 18, top - 2, scale=1 / config.RENDER_SCALE)
         if selected:  # 고른 룬 칸: 네 모서리 금빛 꺾쇠
             _corners(renderer, rect, colors["select"], 7, 2)
 
@@ -228,9 +221,11 @@ class InventoryPanel:
 
     def _draw_bag(self, renderer, inventory: Inventory) -> None:
         colors = config.INVENTORY_COLORS
-        for r in range(inventory.rows):
-            for c in range(inventory.cols):
-                _image(renderer, config.INVENTORY_IMAGE_DIR / "slot.png", self.item_rect((c, r), (1, 1)))
+        lay = config.INVENTORY_LAYOUT
+        left, _, _, top = self.item_rect((0, 0), (1, 1))
+        edge = 1 + lay["grid_border"]  # 첫 칸 안쪽에서 격자 판 바깥까지
+        renderer.draw_image_at(str(config.INVENTORY_IMAGE_DIR / "bag_grid.png"), left - edge, top + edge,
+                               scale=1 / config.RENDER_SCALE)
         hovered = inventory.item_at(self.hover[1]) if self.hover is not None and self.hover[0] == BAG else None
         for anchor, item in inventory.bag.items():
             if self.drag == (BAG, anchor):
@@ -238,7 +233,7 @@ class InventoryPanel:
             rect = self.item_rect(anchor, item.size)
             left, bottom, right, top = rect
             # 차지한 칸을 한 덩어리로: 어둡게 덮고 테두리
-            renderer.fill_shade(left + 1, bottom + 1, right - 1, top - 1, 0.45)
+            renderer.fill_rect(left, bottom, right, top, colors["item_bg"])  # 차지한 칸을 덮어 칸 줄이 비치지 않게
             if hovered is not None and hovered[0] == anchor and self.drag is None:
                 renderer.fill_mist(left + 1, bottom + 1, right - 1, top - 1, 0.08)
             _outline(renderer, rect, colors["item_edge"])
@@ -256,23 +251,19 @@ class InventoryPanel:
                 _drop_mark(renderer, self.item_rect((c0, r0), (c1 - c0, r1 - r0)), ok)
 
     def _draw_description(self, renderer, player) -> None:
+        """마우스를 올린(끄는) 아이템의 이름·설명 글자 그림. 없으면 비워 둠."""
         lay = config.INVENTORY_LAYOUT
-        colors = config.INVENTORY_COLORS
         x, y = lay["desc"]
         wl, _, wr, wt = self.window_rect()
-        renderer.fill_rect(wl + x, wt - y + 8, wr - x, wt - y + 9, colors["line"])
+        renderer.fill_rect(wl + x, wt - y + 8, wr - x, wt - y + 9, config.INVENTORY_COLORS["line"])
         item = self._described_item(player.inventory)
         if item is None:
-            for k, line in enumerate(config.INVENTORY_HINT):
-                renderer.draw_text(wl + x, wt - y - 12 - k * 22, line, colors["dim"], 13)
             return
-        if isinstance(item, Rune):
-            color, lines = config.SWORD_ELEMENT_COLORS[item.element], config.RUNE_DESCRIPTIONS[item.element]
-        else:
-            color, lines = colors["title"], config.SWORD_TYPES[item.weapon]["desc"]
-        renderer.draw_text(wl + x, wt - y - 10, item.name, color, 17)
-        for k, line in enumerate(lines):
-            renderer.draw_text(wl + x, wt - y - 36 - k * 21, line, colors["text"], 13)
+        key = text_key(item)
+        scale = 1 / config.RENDER_SCALE
+        renderer.draw_image_at(str(_text(f"name_{key}")), wl + x, wt - y, scale=scale)
+        for k in range(len(item_lines(item))):
+            renderer.draw_image_at(str(_text(f"desc_{key}_{k}")), wl + x, wt - y - 34 - k * 20, scale=scale)
 
     def _described_item(self, inventory: Inventory) -> Item | None:
         if self.drag is not None:
@@ -283,6 +274,19 @@ class InventoryPanel:
             found = inventory.item_at(self.hover[1])
             return found[1] if found is not None else None
         return inventory.get(self.hover)
+
+
+def text_key(item: Item) -> str:
+    """글자 그림 이름에 쓰는 아이템 열쇠 (build_inventory_text.py 와 같음)."""
+    return f"rune_{item.element}" if isinstance(item, Rune) else f"sword_{item.weapon}"
+
+
+def item_lines(item: Item) -> tuple[str, ...]:
+    return config.RUNE_DESCRIPTIONS[item.element] if isinstance(item, Rune) else config.SWORD_TYPES[item.weapon]["desc"]
+
+
+def _text(name: str):
+    return config.INVENTORY_IMAGE_DIR / "text" / f"{name}.png"
 
 
 def _rune_path(item: Rune, small: bool = False):

@@ -188,6 +188,18 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(self.player.rune_slot, 2)
         self.assertEqual(self.player.enchant.selected, "dark")
 
+    def test_text_images_exist_for_every_item(self):
+        # 글자는 미리 찍은 그림 (build_inventory_text.py). 설명을 바꾸면 그 스크립트를 다시 돌려야 함
+        from game.ui.inventory_panel import item_lines, text_key
+        d = config.INVENTORY_IMAGE_DIR / "text"
+        items = [Rune(e) for e in config.SWORD_ELEMENTS] + [Sword(w) for w in config.SWORD_TYPES]
+        for item in items:
+            key = text_key(item)
+            self.assertTrue((d / f"name_{key}.png").exists(), key)
+            for k in range(len(item_lines(item))):
+                self.assertTrue((d / f"desc_{key}_{k}.png").exists(), (key, k))
+        self.assertTrue((d / "title.png").exists())
+
     def test_slots_inside_window(self):
         wl, wb, wr, wt = self.panel.window_rect()
         self.assertTrue(0 <= wb and wt <= config.SCREEN_HEIGHT and 0 <= wl and wr <= config.SCREEN_WIDTH)

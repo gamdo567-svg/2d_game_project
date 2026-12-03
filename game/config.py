@@ -347,12 +347,13 @@ INVENTORY_WINDOW_SIZE = (760, 500)  # 화면 픽셀 (window.png 크기, 틀을 9
 INVENTORY_WINDOW_TOP = 70  # 화면 위에서 창 위까지 (왼쪽 위 HUD 를 가리지 않게)
 # 창 안 배치: 창 왼쪽 위를 원점으로 (오른쪽, 아래로) 픽셀. 칸 크기는 그림 크기와 같음
 INVENTORY_LAYOUT = {
-    "title_y": 30, "hint": (642, 70),
-    "equip_label": (62, 70), "bag_label": (232, 70),
-    "weapon": (62, 86), "weapon_size": (68, 188),
-    "sockets": (154, 86), "socket_size": 61, "socket_pitch": 66,
-    "bag": (232, 86), "slot_size": 44, "slot_pitch": 46,
-    "desc": (62, 374),
+    "title_y": 30,
+    "weapon": (62, 80), "weapon_size": (68, 188),
+    "sockets": (158, 80), "socket_size": 61, "socket_pitch": 66,
+    # 가방: 칸 사이 틈 없이 붙은 격자 (2026-12-04 사용자: 타르코프처럼). bag 은 첫 칸 안쪽 왼쪽 위,
+    # 칸 하나 = 줄 1 + 안 slot_size, 둘레 청동 테 grid_border (bag_grid.png 는 bag 에서 줄 1 + 테만큼 바깥에 놓임)
+    "bag": (242, 80), "slot_size": 45, "slot_pitch": 46, "grid_border": 3,
+    "desc": (62, 372),
 }
 INVENTORY_SWORD_SCALE = 4  # 무기 칸·가방에 세워 그리는 칼 배율
 INVENTORY_SWORD_IMAGE = (56, 10, 7)  # 칼 그림 너비·높이, 그림 가운데에서 칼 가운데까지 (칼은 18~52)
@@ -365,9 +366,8 @@ SWORD_TYPES = {
 }
 INVENTORY_COLORS = {"title": (236, 206, 150), "label": (196, 168, 120), "text": (214, 206, 192), "dim": (130, 124, 116),
                     "key_on": (246, 214, 120), "select": (240, 200, 96), "line": (96, 74, 50), "shadow": (16, 12, 10),
-                    "item_edge": (120, 96, 66)}
+                    "item_edge": (120, 96, 66), "item_bg": (40, 36, 38)}
 INVENTORY_DROP_ALPHA = 0.35  # 끄는 동안 놓을 자리 표시 (초록 = 놓을 수 있음, 빨강 = 없음)
-INVENTORY_HINT = ("룬·검을 끌어 검의 칸에 끼우거나 가방으로 옮기세요.", "1·2·3 으로 룬 칸을 고르고 E 로 검에 입힙니다.")
 RUNE_DESCRIPTIONS = {  # 룬에 마우스를 올리면 보이는 설명
     "fire": ("검에 불을 입힌다.", "맞은 적에 불이 붙어 서서히 타들어 간다. 많이 때릴수록 오래 탄다."),
     "lightning": ("검에 번개를 입힌다.", "때릴수록 적에게 전기가 쌓이고, E 로 번개를 끄면 쌓인 만큼 감전된다."),

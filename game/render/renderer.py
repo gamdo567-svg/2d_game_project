@@ -197,6 +197,14 @@ class Renderer:
             image.opacify(1.0)
         return True
 
+    def draw_image_at(self, path: str, left: float, top: float, scale: float = 1.0) -> bool:
+        """그림 한 장을 왼쪽 위가 (left, top) 이 되게 RENDER_SCALE × scale 배로 그린다 (글자 그림처럼 왼쪽 맞춤). 못 읽으면 False."""
+        image = self._image(path)
+        if image is None:
+            return False
+        w, h = image.w * config.RENDER_SCALE * scale, image.h * config.RENDER_SCALE * scale
+        return self.draw_image_centered(path, round(left) + w / 2, round(top) - h / 2, scale=scale)
+
     def draw_sheet_frame(
         self,
         path: str,
