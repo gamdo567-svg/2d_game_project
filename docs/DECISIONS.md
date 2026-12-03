@@ -1648,7 +1648,7 @@
 
 ## D-075 검은 번개 (2026-12-04)
 
-- 사용자 결정: 전기 + 어둠, 방전 피해는 전기의 절반, 준 피해의 절반만큼 회복. `RUNE_COMBOS`·`MAGIC_PARTS` 에 추가,
+- 사용자 결정: 전기 + 어둠, 방전 피해는 전기의 절반, 준 피해의 절반만큼 회복 → 같은 날 조정: 0.4 배, 1/4 회복. `RUNE_COMBOS`·`MAGIC_PARTS` 에 추가,
   게이지·방전은 전기와 같은 `Charge` (`CHARGE_ELEMENTS`). `Charge.add(dark)` → 마지막으로 채운 마법으로 방전(`draining`),
   감전 피해를 줄 때 `_drain` 에 쌓고 장면이 `take_drain` 으로 꺼내 `Player.heal` (흡수 알갱이·회복 숫자는 장면 그림, 0.25초 안 회복은 합침).
 - 그림은 전기 것을 그대로 쓰고 색만: 검 `LightningField(palette=DARK_PALETTE)`, 상대 `draw_static(dark)` 는 검은 심 + 보라 번짐

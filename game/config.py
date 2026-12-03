@@ -510,8 +510,8 @@ CHARGE_ELEMENT = "lightning"
 # 방전 피해는 전기의 절반, 대신 그 피해의 절반만큼 주인공 체력이 회복됨. 이펙트는 검은 번개 (검은 심 + 보라 번짐).
 DRAIN_ELEMENT = "dark_lightning"
 CHARGE_ELEMENTS = (CHARGE_ELEMENT, DRAIN_ELEMENT)  # 게이지를 채우고 E 로 끄면 방전하는 마법 (평타 절반도 같음)
-DRAIN_SHOCK_SCALE = 0.5  # 방전 피해 배율 (전기 대비)
-DRAIN_HEAL_RATIO = 0.5  # 준 방전 피해 중 회복하는 몫
+DRAIN_SHOCK_SCALE = 0.4  # 방전 피해 배율 (전기 대비). 0.5 → 0.4 (2026-12-04 사용자: 20% 줄임)
+DRAIN_HEAL_RATIO = 0.25  # 준 방전 피해 중 회복하는 몫. 0.5 → 0.25 (2026-12-04 사용자: 흡혈량 절반)
 DARK_SHOCK_CORE = (22, 8, 34)  # 검은 번개 심
 DARK_SHOCK_COOL = (96, 44, 150)  # 끝무렵 식은 심
 COLOR_DRAIN_SHOCK_TEXT = (180, 120, 250)  # 검은 번개 감전 피해 숫자
