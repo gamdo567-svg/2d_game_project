@@ -24,6 +24,7 @@ import random
 from collections.abc import Callable
 
 from game import config
+from game.enemies.pathfind import next_step, sees
 from game.combat.enemy_attack import HIT, PARRIED, EnemyAttack
 from game.physics.raycast import first_open_stop
 from game.combat.posture import PostureGauge
@@ -457,8 +458,14 @@ class Golem:
             self._rest()
             return
         dist = self.distance_to(player_tile)
-        if config.GOLEM_LASER_ENABLED and (self.laser_charged or dist > config.GOLEM_LASER_FAR):
+        seen = sees(self, player_tile)
+        # 스택이 찬 레이저는 벽 너머로도 쏨 (벽에 막혀 그 앞에서 터짐, 2026-11-18). 멀어서 쏘는 레이저는 보일 때만 (2026-12-04 큰 미로:
+        # 벽 너머 멀리 있으면 쏘지 않고 길을 돌아 다가감)
+        if config.GOLEM_LASER_ENABLED and (self.laser_charged or (seen and dist > config.GOLEM_LASER_FAR)):
             self._windup(LASER, player_tile)
+        elif not seen:  # 벽 너머: 공격하지 않고 길을 돌아 다가감
+            if not self._step_toward(player_tile, can_place):
+                self._rest(0.5)
         elif dist <= config.GOLEM_NEAR and (near := [p for p in (SLAM, KICK, STOMP) if self.reaches(p, player_tile)]):
             self._windup(self.rng.choice(near), player_tile)
         elif (dist <= config.GOLEM_MID and self.reaches(KICK, player_tile)
@@ -484,13 +491,17 @@ class Golem:
         return player_tile in tiles
 
     def _step_toward(self, player_tile: Tile, can_place: Callable[[int, int], bool]) -> bool:
-        """주인공 쪽으로 한 칸 걷는다 (차이가 큰 축 먼저). 못 가면 False."""
+        """주인공 쪽으로 한 칸 걷는다: 길찾기(BFS)로 벽을 돌아가는 첫걸음 (2026-12-04 큰 미로), 길이 없으면 차이가 큰 축 먼저.
+        못 가면 False."""
         cx, cy = self.center
         dx = player_tile[0] + 0.5 - cx
         dy = player_tile[1] + 0.5 - cy
         steps = [(int(math.copysign(1, dx)), 0), (0, int(math.copysign(1, dy)))]
         if abs(dy) > abs(dx):
             steps.reverse()
+        path = next_step((self.col, self.row), (self.width, self.height), player_tile, can_place)
+        if path is not None:
+            steps.insert(0, path)
         for sx, sy in steps:
             if (sx, sy) != (0, 0) and can_place(self.col + sx, self.row + sy):
                 self._move_from = (float(self.col), float(self.row))

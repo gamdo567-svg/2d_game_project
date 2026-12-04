@@ -207,6 +207,7 @@ class GolemBehaviorTest(unittest.TestCase):
     def test_very_far_fires_laser_right_away(self):
         # 2026-11-18 사용자 결정: GOLEM_LASER_FAR 칸보다 멀면 스택과 상관없이 바로 레이저
         self.make(None, roll=0.9)
+        self.golem.is_wall = open_room(cols=30)  # 주인공이 방 안에 보이게 (2026-12-04: 멀어서 쏘는 레이저는 보일 때만)
         self.advance(DT, (6 + config.GOLEM_LASER_FAR + 1, 4))
         self.assertEqual(self.golem.pattern, LASER)
 

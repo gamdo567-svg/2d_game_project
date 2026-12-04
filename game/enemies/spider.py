@@ -28,6 +28,7 @@ from game.combat.enemy_attack import EnemyAttack
 from game.combat.posture import PostureGauge
 from game.combat.training_dummy import DamagePopup
 from game.effects.effect import SpriteEffect, draw_stun_stars
+from game.enemies.pathfind import next_step, sees
 from game.enemies.golem import _lerp_color, _spread, draw_aggro_mark
 from game.enemies.spider_legs import LEG_RESTS, LegPose, SpiderLegs, local_to_world
 from game.world.grid import Grid
@@ -391,6 +392,10 @@ class Spider:
         if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
             self._rest()
             return
+        if not sees(self, player_tile):  # 벽 너머: 도약·거미줄·앞발 없이 길을 돌아 다가감 (2026-12-04 큰 미로)
+            if not self._step_toward(player_tile, can_place):
+                self._rest()
+            return
         dist = self.distance_to(player_tile)
         allowed = lambda p: p != self.last_pattern  # noqa: E731 - 같은 행동 두 번 연속 금지
         if self.retreat_pending and self.retreat_cooldown <= 0.0:
@@ -438,6 +443,9 @@ class Spider:
         steps = [(int(math.copysign(1, dx)), 0), (0, int(math.copysign(1, dy)))]
         if abs(dy) > abs(dx):
             steps.reverse()
+        path = next_step((self.col, self.row), (self.width, self.height), player_tile, can_place)  # 벽을 돌아감 (2026-12-04)
+        if path is not None:
+            steps.insert(0, path)
         for sx, sy in steps:
             if (sx, sy) != (0, 0) and can_place(self.col + sx, self.row + sy):
                 self._step(sx, sy, config.SPIDER_MOVE_SPEED)

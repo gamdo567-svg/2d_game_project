@@ -41,6 +41,7 @@ from game.combat.posture import PostureGauge
 from game.combat.shockwave import Shockwave
 from game.combat.training_dummy import DamagePopup
 from game.effects.effect import SpriteEffect, draw_stun_stars
+from game.enemies.pathfind import next_step, sees
 from game.enemies.golem import _lerp_color, draw_aggro_mark
 from game.world.grid import Grid
 
@@ -425,18 +426,23 @@ class Sentinel:
             self._rest()
             return
         dist = self.distance_to(player_tile)
-        if self.reaches_thrust(player_tile):
+        seen = sees(self, player_tile)  # 벽 너머면 공격하지 않고 길을 돌아 다가감 (2026-12-04 큰 미로)
+        if seen and self.reaches_thrust(player_tile):
             self._start_thrust(player_tile)
             return
         slam = config.SENTINEL_SLAM
-        if self.slam_cooldown <= 0.0 and dist <= slam["range"] and self.rng.random() < slam["chance"]:
+        if seen and self.slam_cooldown <= 0.0 and dist <= slam["range"] and self.rng.random() < slam["chance"]:
             self._start_slam()
             return
-        if self.can_charge(player_tile):
+        if seen and self.can_charge(player_tile):
             self._start_charge()
             return
         desired = self.desired_facing(player_tile)
-        if self.detour is not None and self.detour_steps > 0:
+        path = next_step((self.col, self.row), (self.width, self.height), player_tile, can_place)
+        if path is not None:  # 벽을 돌아가는 길 (2026-12-04 큰 미로): 그쪽으로 돌아 걸음 (도는 시간은 그대로)
+            self.detour = None
+            desired = path
+        elif self.detour is not None and self.detour_steps > 0:
             desired = self.detour
         if desired != self.facing:
             self._start_turn(desired, player_tile)

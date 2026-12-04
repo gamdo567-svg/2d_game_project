@@ -304,6 +304,20 @@ class Maze:
                         return True
         return False
 
+    def sprinkle(self, density: float) -> None:
+        """미로 곳곳(곁길·막다른 길 포함)에 함정 묶음을 더 뿌림 (2026-12-04 사용자: 맵 크기·길에 비해 함정이 너무 적음).
+        통로 이음목의 density 비율이 될 때까지, 이미 놓은 묶음과 붙지 않게."""
+        pairs = [(a, b) for a in self.links for b in self.links[a] if a < b
+                 and not self.in_chamber(a) and not self.in_chamber(b) and a[1] > 0]
+        target = int(len(pairs) * density)
+        self.rng.shuffle(pairs)
+        for a, b in pairs:
+            if len(self.trapped) >= target:
+                return
+            if (a, b) in self.trapped or (b, a) in self.trapped or self._near_trap((a, b)):
+                continue
+            self.place_combo(a, b)
+
     def guard_dead_ends(self, cells: list) -> None:
         """막다른 길(상자) 들머리 이음목에 함정 묶음."""
         for cell in cells:
@@ -375,7 +389,7 @@ def generated(cw: int, ch: int, min_traps: int, seed: int, chambers: list, entry
     return m, entry, exit_cell
 
 
-def finish(m: Maze, entry, exit_cell, chests: int = 3) -> Room:
+def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.12) -> Room:
     """상자(입구에서 먼 막다른 길 끝, 나무 → 철 순) + 그 들머리 함정, 그리고 가장 쉬운 길에 함정을 채움."""
     dist = m.distances(entry)
     ends = sorted((c for c in m.dead_ends() if c not in (entry, exit_cell) and c[1] > 0),
@@ -392,12 +406,13 @@ def finish(m: Maze, entry, exit_cell, chests: int = 3) -> Room:
     start = (1 + CELL * entry[0], 0)
     goal = (1 + CELL * exit_cell[0], m.room.h - 1)
     m.fill_traps(start, goal)
+    m.sprinkle(density)
     return m.room
 
 
 def room1() -> Room:
     """1-1 입구 미궁 (85×61): 미로 + 곡괭이꾼 방 둘. 출구는 위 벽 먼 곳."""
-    m, entry, ex = generated(28, 20, 12, seed=1101, chambers=[(4, 6, 7, 8), (19, 12, 22, 14)], entry_i=13)
+    m, entry, ex = generated(28, 20, 18, seed=1101, chambers=[(4, 6, 7, 8), (19, 12, 22, 14)], entry_i=13)
     m.place(m.chambers[0], 'M')
     m.place(m.chambers[1], 'M')
     for chb in m.chambers:
@@ -407,17 +422,17 @@ def room1() -> Room:
 
 def room2() -> Room:
     """1-2 함정 회랑 (109×67, 몬스터 없음): 미로 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나."""
-    m, entry, ex = generated(36, 22, 24, seed=1202, chambers=[(9, 5, 10, 13), (25, 8, 26, 17), (15, 15, 20, 18)],
+    m, entry, ex = generated(36, 22, 32, seed=1202, chambers=[(9, 5, 10, 13), (25, 8, 26, 17), (15, 15, 20, 18)],
                              entry_i=4)
     m.boulder_chute(m.chambers[0])
     m.boulder_chute(m.chambers[1])
     m.tesla_chamber(m.chambers[2])
-    return finish(m, entry, ex, chests=4)
+    return finish(m, entry, ex, chests=4, density=0.18)  # 함정 회랑: 가장 촘촘히
 
 
 def room3() -> Room:
     """1-3 수비대 막사 (97×67): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
-    m, entry, ex = generated(32, 22, 14, seed=1303,
+    m, entry, ex = generated(32, 22, 20, seed=1303,
                              chambers=[(12, 3, 18, 6), (3, 10, 8, 14), (22, 11, 28, 15), (13, 17, 17, 19)], entry_i=15)
     m.tesla_chamber(m.chambers[0])
     m.place(m.chambers[1], 'G')
@@ -430,7 +445,7 @@ def room3() -> Room:
 
 def room4() -> Room:
     """1-4 균열 동굴 (109×73): 큰 거미 동굴, 테슬라 방, 바위 미끄럼틀, 곡괭이꾼 문지기 방."""
-    m, entry, ex = generated(36, 24, 18, seed=1404,
+    m, entry, ex = generated(36, 24, 26, seed=1404,
                              chambers=[(14, 9, 21, 14), (3, 15, 8, 19), (29, 4, 30, 14), (24, 19, 28, 21)], entry_i=3)
     m.place(m.chambers[0], 'S', -1, -1)
     m.pillars(m.chambers[0], 5)
@@ -442,7 +457,7 @@ def room4() -> Room:
 
 def room5() -> Room:
     """1-5 최후의 방 (91×61): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
-    m, entry, ex = generated(30, 20, 12, seed=1505, chambers=[(8, 12, 21, 18), (2, 3, 4, 6), (25, 3, 27, 6)], entry_i=15)
+    m, entry, ex = generated(30, 20, 18, seed=1505, chambers=[(8, 12, 21, 18), (2, 3, 4, 6), (25, 3, 27, 6)], entry_i=15)
     arena = m.chambers[0]
     m.place(arena, 'G', -8, 0)
     m.place(arena, 'H', 8, 0)

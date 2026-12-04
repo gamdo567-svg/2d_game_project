@@ -39,6 +39,7 @@ from game.combat.enemy_attack import EnemyAttack
 from game.combat.posture import PostureGauge
 from game.combat.training_dummy import DamagePopup
 from game.effects.effect import SpriteEffect, draw_stun_stars
+from game.enemies.pathfind import next_step, sees
 from game.enemies.golem import _lerp_color, draw_aggro_mark
 from game.enemies.sentinel import segment_frame
 from game.world.grid import Grid
@@ -385,6 +386,9 @@ class Miner:
         if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
             self._rest()
             return
+        if not sees(self, player_tile):  # 벽 너머: 공격하지 않고 길을 돌아 다가감 (2026-12-04 큰 미로)
+            self._walk_toward(player_tile, can_place)
+            return
         facing = self.desired_facing(player_tile)
         options = []
         if self.slam_cooldown <= 0.0 and player_tile in self.line_area(facing, config.MINER_SLAM["depth"]):
@@ -428,6 +432,11 @@ class Miner:
         facing = self.desired_facing(player_tile)
         dx, dy = player_tile[0] - self.col, player_tile[1] - self.row
         other = (0, 1 if dy > 0 else -1) if facing[1] == 0 else (1 if dx > 0 else -1, 0)
+        path = next_step((self.col, self.row), (1, 1), player_tile, can_place)  # 벽을 돌아감 (2026-12-04 큰 미로)
+        if path is not None and can_place(self.col + path[0], self.row + path[1]):
+            self.facing = path
+            self._step(*path)
+            return
         for step in (facing, other):
             if step == other and (dx if step[0] else dy) == 0:
                 continue
