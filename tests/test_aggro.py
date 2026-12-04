@@ -3,6 +3,7 @@ import unittest
 
 from game import config
 from game.enemies.aggro import AggroTracker
+from game.input.input_state import InputState
 from game.enemies.golem import DEAD, DORMANT, WAKING, Golem, aggro_mark_pose
 
 
@@ -101,10 +102,18 @@ class AggroTrackerTest(unittest.TestCase):
         self.assertIs(self.aggro.target, self.far)
         self.assertEqual(self.far.state, WAKING)
 
-    def test_keeps_target_when_far_and_releases_when_dead(self):
+    def test_releases_when_too_far(self):
+        """2026-12-04 사용자: 멀어지면 어그로가 풀리고 몬스터는 제자리로 돌아감."""
         self.aggro.update((9, 5), self.golems)
-        self.aggro.update((39, 19), self.golems)  # 멀리 도망쳐도 유지
         self.assertIs(self.aggro.target, self.near)
+        self.aggro.update((9 + config.AGGRO_LEASH, 5), self.golems)  # 아직 안
+        self.assertIs(self.aggro.target, self.near)
+        self.aggro.update((39, 19), self.golems)  # 멀리 도망침
+        self.assertIsNone(self.aggro.target)
+        self.assertTrue(self.near.homing)
+
+    def test_releases_when_dead(self):
+        self.aggro.update((9, 5), self.golems)
         self.near.take_hit(config.GOLEM_MAX_HP, (1, 0))  # 죽이면 놓고, 거리 안의 다른 몬스터가 끌림
         self.aggro.update((17, 5), self.golems)
         self.assertIs(self.aggro.target, self.far)
@@ -113,3 +122,54 @@ class AggroTrackerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SceneAggroRulesTest(unittest.TestCase):
+    """2026-12-04 사용자: 멀어지면 어그로가 풀리고(몬스터는 제자리로 돌아가 체력을 채우고 휴면),
+    어그로가 안 끌린 몬스터는 아예 상호작용이 안 됨 (공격이 닿지 않음)."""
+
+    def make(self):
+        from game.scenes.field_scene import FieldScene
+        from game.world.tile_map import TileMap
+        lines = ["#" * 40] + ["#" + "." * 38 + "#"] * 6 + ["#" * 40]
+        lines[3] = "#..M....M" + "." * 30 + "#"
+        return FieldScene(tile_map=TileMap.from_text("\n".join(lines) + "\n"), respawn=False)
+
+    def test_strike_does_not_touch_non_target(self):
+        from game.combat.strike import Strike
+        scene = self.make()
+        a, b = scene.miners
+        scene.aggro.on_hit(a)
+        self.assertFalse(scene.can_touch(b))
+        self.assertTrue(scene.can_touch(a))
+        hp = b.hp
+        scene.player.strikes = [Strike(b.col - 1, b.row, (1, 0), 1, 30, 1)]
+        scene.player.update = lambda dt, inp: None  # 이번 프레임 공격만 보게
+        scene.update(1 / 60, InputState())
+        self.assertEqual(b.hp, hp)  # 피해 없음
+        self.assertTrue(b.dormant)
+        self.assertIs(scene.aggro.target, a)
+
+    def test_leash_sends_monster_home_with_full_hp(self):
+        from game.player.facing import Facing
+        scene = self.make()
+        a = scene.miners[0]
+        home = (a.col, a.row)
+        scene.aggro.on_hit(a)
+        a.hp -= 50
+        player = scene.player
+        player.enter_room(scene.grid, 6, 3, Facing.RIGHT, scene.can_enter)
+        inp = InputState()
+        for _ in range(round(4 / (1 / 60))):  # 깨어나 다가옴
+            inp.begin_frame()
+            scene.update(1 / 60, inp)
+            player.hp = player.max_hp
+        player.enter_room(scene.grid, 37, 5, Facing.RIGHT, scene.can_enter)  # 멀리 도망침
+        for _ in range(round(25 / (1 / 60))):
+            inp.begin_frame()
+            scene.update(1 / 60, inp)
+            player.hp = player.max_hp
+        self.assertIsNone(scene.aggro.target)
+        self.assertTrue(a.dormant)
+        self.assertEqual((a.col, a.row), home)
+        self.assertEqual(a.hp, config.MINER_MAX_HP)  # 체력을 채움

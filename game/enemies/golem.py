@@ -134,6 +134,7 @@ class Golem:
 
     def _respawn(self) -> None:
         self.col, self.row = self.spawn
+        self.homing = False  # 어그로가 풀려 제자리로 돌아가는 중 (2026-12-04)
         self.hp = config.GOLEM_MAX_HP
         self.burn = Burn()  # 불 속성 칼에 맞으면 불이 붙음 (몬스터형, 회피가 없어 다 탈 때까지 탐)
         self.charge = Charge()  # 전기 속성 칼에 맞으면 파란 게이지가 참 (방전하면 감전)
@@ -453,9 +454,25 @@ class Golem:
         self.pattern = None
         self.target_tiles = frozenset()
 
+    def disengage(self) -> None:
+        """어그로가 풀림 (주인공이 너무 멀어짐, 2026-12-04 사용자): 하던 동작을 마친 뒤 제자리로 돌아가 체력을 채우고 휴면."""
+        if self.alive and not self.dormant:
+            self.homing = True
+
+    def _go_home(self, can_place) -> None:
+        """제자리로 한 걸음 (길찾기). 다 왔거나 길이 없으면 제자리에서 처음 상태로 (체력 가득·휴면)."""
+        if next_step((self.col, self.row), (self.width, self.height), self.spawn, can_place) is None:
+            self._respawn()
+            return
+        if not self._step_toward(self.spawn, can_place):
+            self._rest(0.5)
+
     def _decide(self, player_tile: Tile, can_place: Callable[[int, int], bool]) -> None:
         if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
             self._rest()
+            return
+        if self.homing:  # 어그로가 풀림: 제자리로 돌아감
+            self._go_home(can_place)
             return
         dist = self.distance_to(player_tile)
         seen = sees(self, player_tile)

@@ -482,6 +482,9 @@ class RobustnessTest(unittest.TestCase):
         lines = [ln.ljust(20, "#")[:20] for ln in lines]
         scene, sn = room_scene(lines)
         inp = InputState()
+        leash = config.AGGRO_LEASH
+        config.AGGRO_LEASH = 99  # 닿지 않는 먼 주인공에게 끌린 채로 (어그로 풀림은 test_aggro)
+        self.addCleanup(setattr, config, "AGGRO_LEASH", leash)
         crashes = charges = 0
         prev = sn.state
         longest, same_for = 0.0, 0.0

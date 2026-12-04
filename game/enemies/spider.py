@@ -102,6 +102,7 @@ class Spider:
 
     def _respawn(self) -> None:
         self.col, self.row = self.spawn
+        self.homing = False  # 어그로가 풀려 제자리로 돌아가는 중 (2026-12-04)
         self.hp = config.SPIDER_MAX_HP
         self.burn = Burn()
         self.charge = Charge()
@@ -388,9 +389,25 @@ class Spider:
         self.target_tiles = frozenset()
         self._move_speed = config.SPIDER_MOVE_SPEED
 
+    def disengage(self) -> None:
+        """어그로가 풀림 (주인공이 너무 멀어짐, 2026-12-04 사용자): 하던 동작을 마친 뒤 제자리로 돌아가 체력을 채우고 휴면."""
+        if self.alive and not self.dormant:
+            self.homing = True
+
+    def _go_home(self, can_place) -> None:
+        """제자리로 한 걸음 (길찾기). 다 왔거나 길이 없으면 제자리에서 처음 상태로 (체력 가득·휴면)."""
+        if next_step((self.col, self.row), (self.width, self.height), self.spawn, can_place) is None:
+            self._respawn()
+            return
+        if not self._step_toward(self.spawn, can_place):
+            self._rest()
+
     def _decide(self, player_tile: Tile, can_place, player_motion: Tile) -> None:
         if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
             self._rest()
+            return
+        if self.homing:  # 어그로가 풀림: 제자리로 돌아감
+            self._go_home(can_place)
             return
         if not sees(self, player_tile):  # 벽 너머: 도약·거미줄·앞발 없이 길을 돌아 다가감 (2026-12-04 큰 미로)
             if not self._step_toward(player_tile, can_place):

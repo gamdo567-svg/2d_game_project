@@ -282,11 +282,11 @@ class FieldScene:
         for shake in self.player.shake_requests:  # 검 속성이 다 차오른 순간 등
             self.shake.start(**shake)
         if self.player.discharge_requested:  # 검의 번개를 끔: 전기 게이지가 찬 상대가 모두 감전 (2026-11-20)
-            for target in [*self.dummies, *self.monsters]:
+            for target in self.player_targets:
                 target.discharge()  # 안의 전기가 모이기 시작 (잠시 뒤 터짐)
         if self.player.plasma_strike_requested:  # 플라즈마를 끔(납도): 찌릿찌릿하던 상대에게 위에서 큰 번개 (2026-12-04)
             struck = False
-            for target in [*self.dummies, *self.monsters]:
+            for target in self.player_targets:
                 if _target_alive(target) and target.charge.plasma_strike():
                     col, row = _target_center(target)
                     seed = self.rng_fx.randrange(1 << 20)
@@ -318,8 +318,8 @@ class FieldScene:
                     elif strike.element == config.PLASMA_ELEMENT and _target_alive(dummy):
                         dummy.charge.ignite_plasma()  # 플라즈마 칼: 찌릿찌릿 도트 (게이지는 도트가 채움)
             for monster in self.monsters:
-                if not monster.tiles.intersection(tiles):
-                    continue
+                if not monster.tiles.intersection(tiles) or not self.can_touch(monster):
+                    continue  # 어그로가 안 끌린 몬스터는 맞지 않음 (2026-12-04 사용자)
                 if isinstance(monster, Sentinel) and monster.blocks((strike.col, strike.row)):
                     monster.on_blocked(strike.direction)  # 정면: 방패가 막음 (피해·불·전기 없음)
                     self.sounds.emit("guard_block", *monster.center)
@@ -463,6 +463,20 @@ class FieldScene:
         """화면에 보일 만큼 가까운지 (멀리서 구르는 바위로 화면이 흔들리지 않게)."""
         return (abs(col - self.player.col) <= config.SCREEN_WIDTH / self.grid.tile_size / 2 + 1
                 and abs(row - self.player.row) <= config.SCREEN_HEIGHT / self.grid.tile_size / 2 + 1)
+
+    def can_touch(self, monster) -> bool:
+        """주인공의 공격·마법이 닿는 몬스터 (2026-12-04 사용자: 어그로가 안 끌린 몬스터는 상호작용이 안 되게):
+        끈 몬스터, 끈 몬스터가 없으면 휴면 몬스터 (때리면 깨어나 끌림). 다른 몬스터·제자리로 돌아가는 몬스터는 안 닿음."""
+        if monster_kind(monster) in config.AGGRO_DISABLED_KINDS:
+            return False
+        if self.aggro.target is not None:
+            return monster is self.aggro.target
+        return monster.dormant
+
+    @property
+    def player_targets(self) -> list:
+        """주인공의 방전·큰 번개·흡혈이 닿는 상대: 허수아비 + 끈 몬스터."""
+        return [*self.dummies, *([self.aggro.target] if self.aggro.target is not None else [])]
 
     def _aggro_hit(self, monster) -> None:
         if monster_kind(monster) not in config.AGGRO_DISABLED_KINDS:

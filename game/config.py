@@ -773,6 +773,9 @@ GOLEM_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "golem"
 # 그동안 다른 몬스터는 다가가도·맞아도 휴면 그대로. 끌리는 순간 머리 위에 붉은 ! 가 톡 떴다가 사라진다.
 # 그림: assets/concepts/pixellab/golem_dormant/build_dormant.py (휴면 dormant_<방향>.png, 깨어남 wake_<방향>.png 9장)
 AGGRO_WAKE_DISTANCE = 6  # 칸. 몸에서 이 거리 안 (가로·세로 중 큰 쪽)
+# 어그로 풀림 (2026-12-04 사용자: 몬스터가 캐릭터와 멀어지면 어그로가 풀리게, [제안]): 끈 몬스터와 이 거리보다 멀어지면 풀리고,
+# 몬스터는 하던 동작을 마친 뒤 제자리로 걸어 돌아가 체력을 채우고 휴면 (돌아가는 동안은 맞지 않음)
+AGGRO_LEASH = 12
 GOLEM_WAKE_TIME = 0.9  # 초. 코어가 켜지며 고개를 드는 동안 (공격하지 않음)
 GOLEM_WAKE_FRAMES = 9
 GOLEM_AFTER_WAKE_REST = 0.4  # 초. 깨어난 뒤 첫 행동까지
