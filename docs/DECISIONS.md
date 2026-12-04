@@ -1666,6 +1666,8 @@
   다시 만듦, 후면 맨살 팔은 소매 색 — `assets/concepts/pixellab/player_death/build_death_sheet.py` → `images/player/dead/` (68 칸, 발은 아래 9 줄).
   쓰러지는 동안 등 칼은 그리지 않음. YOU DIED 판은 방 이름 판 그림 + 도트 글자 `images/hud/you_died.png` (`build_death_text.py`).
 - 소리 `player_death`·`you_died` (PixelLab, `assets/sounds/build_death_sfx.py`). 테스트 `tests/test_death.py`.
+- (같은 날 사용자: 너무 빨리 다시 시작) `PLAYER_DEATH` 에 `lie_time`(다 쓰러진 뒤 머묾)·`black_hold`(새까만 채 머묾)를 넣고
+  판·어두워짐·밝아짐 시간을 늘림. 단계는 그대로, FALL·FADE_OUT 이 그만큼 길어짐.
 
 ## D-079 방벽 포션 (2026-12-04)
 

@@ -1,8 +1,8 @@
 """주인공 사망 흐름 (2026-12-04 사용자 결정: 쓰러짐 → YOU DIED 판 → 지금 방 입구에서 부활, 아무것도 잃지 않음).
 
 장면(FieldScene)이 주인공 체력이 0 이 되는 순간 하나 만들고 매 프레임 update 한다.
-단계: FALL(쓰러지는 동작) → BANNER(화면이 어두워지며 YOU DIED 판, 키를 누르거나 시간이 다 되면 넘어감)
-→ FADE_OUT(새까맣게) → 부활(revive_now 가 한 번 True) → FADE_IN(밝아짐) → 끝(done).
+단계: FALL(쓰러지는 동작, 다 쓰러진 뒤 lie_time 머묾) → BANNER(화면이 어두워지며 YOU DIED 판, 키를 누르거나 시간이 다 되면 넘어감)
+→ FADE_OUT(새까맣게, black_hold 머묾) → 부활(revive_now 가 한 번 True) → FADE_IN(밝아짐) → 끝(done).
 시간은 모두 dt 로 센다. pico2d 를 import 하지 않는다.
 """
 from __future__ import annotations
@@ -31,12 +31,12 @@ class DeathSequence:
         self.revive_now = False
         self.time += dt
         d = config.PLAYER_DEATH
-        if self.phase == FALL and self.time >= d["fall_time"]:
+        if self.phase == FALL and self.time >= d["fall_time"] + d["lie_time"]:
             self._go(BANNER)
         elif self.phase == BANNER:
             if self.time >= d["banner_time"] or (skip_pressed and self.time >= d["banner_skip_after"]):
                 self._go(FADE_OUT)
-        elif self.phase == FADE_OUT and self.time >= d["fade_out_time"]:
+        elif self.phase == FADE_OUT and self.time >= d["fade_out_time"] + d["black_hold"]:
             self._go(FADE_IN)
             self.revive_now = True
         elif self.phase == FADE_IN and self.time >= d["fade_in_time"]:

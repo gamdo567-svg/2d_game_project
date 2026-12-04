@@ -49,7 +49,7 @@ class DeathSequenceTest(unittest.TestCase):
 
     def test_banner_skip_only_after_delay(self):
         seq = DeathSequence()
-        seq.update(D["fall_time"] + DT)
+        seq.update(D["fall_time"] + D["lie_time"] + DT)
         self.assertEqual(seq.phase, BANNER)
         seq.update(DT, skip_pressed=True)  # 판이 막 떴을 때는 넘기지 못함
         self.assertEqual(seq.phase, BANNER)
@@ -134,11 +134,11 @@ class SceneDeathTest(unittest.TestCase):
         self.assertIsNotNone(room.death)
         self.assertIsNone(room.aggro.target)  # 어그로가 풀림
         names = [e.name for e in room.sounds.events]
-        idle(self.stage, D["fall_time"] + 0.1)
+        idle(self.stage, D["fall_time"] + D["lie_time"] + 0.1)
         names += [e.name for e in room.sounds.take()]
         self.assertIn("player_death", names)
         self.assertIn("you_died", names)
-        idle(self.stage, D["banner_time"] + D["fade_out_time"] + D["fade_in_time"] + 0.2)
+        idle(self.stage, D["banner_time"] + D["fade_out_time"] + D["black_hold"] + D["fade_in_time"] + 0.2)
         self.assertIsNone(room.death)
         self.assertEqual(player.state, IDLE)
         self.assertEqual((player.col, player.row), (6, 1))  # 들어온 문 앞
@@ -171,7 +171,7 @@ class SceneDeathTest(unittest.TestCase):
         kill(self.player)
         rested = False
         inp = InputState()
-        for _ in range(round(4.5 / DT)):  # 부활(쓰러짐 + 판 4.7초) 전까지
+        for _ in range(round(6.0 / DT)):  # 부활(쓰러짐·머묾·판) 전까지
             inp.begin_frame()
             self.stage.update(DT, inp)
             if miner.state == "rest":
@@ -191,7 +191,7 @@ class SceneDeathTest(unittest.TestCase):
 
     def test_skip_banner_with_attack(self):
         kill(self.player)
-        idle(self.stage, D["fall_time"] + D["banner_skip_after"] + 0.1)
+        idle(self.stage, D["fall_time"] + D["lie_time"] + D["banner_skip_after"] + 0.1)
         self.assertEqual(self.room.death.phase, BANNER)
         run_scene(self.room, DT * 2, press=Action.ATTACK)
         self.assertEqual(self.room.death.phase, FADE_OUT)
@@ -201,7 +201,7 @@ class SceneDeathTest(unittest.TestCase):
         start = (scene.player.col, scene.player.row)
         scene.player.enter_room(scene.grid, 1, 1, Facing.LEFT, scene.can_enter)
         kill(scene.player)
-        run_scene(scene, 12)
+        run_scene(scene, 15)
         self.assertEqual((scene.player.col, scene.player.row), start)
 
 
