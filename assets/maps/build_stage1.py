@@ -215,6 +215,25 @@ def room5() -> Room:
 
 
 ROOMS = [room0, room1, room2, room3, room4, room5]  # stage1_0 … stage1_5
+# 상자 (2026-12-04 사용자 요청: 상자 시스템 만들어 배치). 방 번호 → [(칸, 줄, 글자)], w = 나무(포션 위주), x = 철(룬·검 하나는 꼭).
+# 막다른 굴·쉼터·전투 방 구석에 두어 찾아가는 보상이 되게. 놓는 칸은 바닥이어야 함 (아래 main 이 확인).
+CHESTS = {
+    0: [(5, 6, 'w'), (14, 6, 'x')],     # 시험장: 하나씩
+    1: [(1, 8, 'w'), (21, 17, 'x')],    # 허수아비 홈 안쪽 / 곡괭이꾼 방 구석
+    2: [(42, 19, 'w'), (1, 21, 'x')],   # 화살 갤러리 끝 막다른 홈 / 출구 앞 굴
+    3: [(32, 12, 'w'), (2, 12, 'x')],   # 방패병 막사 / 골렘 막사 구석
+    4: [(3, 11, 'w'), (38, 17, 'x')],   # 테슬라 방 아래 구석 / 거미 동굴 오른쪽 끝
+    5: [(29, 18, 'w'), (2, 18, 'x')],   # 최후의 방 위 양쪽 구석
+}
+
+
+def build(index: int) -> Room:
+    """방 하나를 만들고 상자를 놓는다 (상자 칸은 바닥이어야 함)."""
+    room = ROOMS[index]()
+    for c, r, ch in CHESTS.get(index, []):
+        assert room.g[r][c] == '.', (index, c, r, room.g[r][c])
+        room.put(c, r, ch)
+    return room
 
 
 def check(index: int, room: Room) -> list[str]:
@@ -268,7 +287,7 @@ def check(index: int, room: Room) -> list[str]:
 def main() -> None:
     ok = True
     for i, make in enumerate(ROOMS):
-        room = make()
+        room = build(i)
         problems = check(i, room)
         print(f'stage1_{i}', f'{room.w}x{room.h}', 'OK' if not problems else problems)
         ok &= not problems

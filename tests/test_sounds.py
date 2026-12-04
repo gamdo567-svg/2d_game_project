@@ -120,6 +120,7 @@ class SoundFilesTest(unittest.TestCase):
         sources += (ROOT / "assets" / "sounds" / "build_hurt_sfx.py").read_text(encoding="utf-8")
         sources += (ROOT / "assets" / "sounds" / "build_plasma_sfx.py").read_text(encoding="utf-8")
         sources += (ROOT / "assets" / "sounds" / "build_potion_sfx.py").read_text(encoding="utf-8")
+        sources += (ROOT / "assets" / "sounds" / "build_chest_sfx.py").read_text(encoding="utf-8")
         for name in used:
             self.assertTrue((config.SOUND_DIR / f"{name}.wav").exists(), name)
             self.assertTrue(name in prompts or f'"{name}"' in sources, name)

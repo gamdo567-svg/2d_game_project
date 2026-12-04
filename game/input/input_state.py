@@ -26,6 +26,7 @@ class Action(Enum):
     DODGE = auto()  # 회피 (현재 Q)
     ENCHANT = auto()  # 고른 속성을 검에 입힘 (현재 E, 2026-11-20)
     INVENTORY = auto()  # 인벤토리 열기·닫기 (현재 Tab, 2026-12-03)
+    INTERACT = auto()  # 옆의 상자 열기 (현재 G, 2026-12-04)
 
 
 # 이동 행동 -> 칸 좌표 방향 (dx, dy). dy 는 위쪽이 +1.

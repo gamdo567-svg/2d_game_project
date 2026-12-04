@@ -113,6 +113,11 @@ def main() -> None:
               for k, v in config.STAT_RUNES.items()]
     items += [(f"sword_{k}", v["name"], SWORD_NAME, v["desc"]) for k, v in config.SWORD_TYPES.items()]
     items += [(k, v["name"], POTION_NAME[k], v["desc"]) for k, v in config.POTIONS.items()]  # 포션 (2026-12-04)
+    # 상자 (2026-12-04): 열 수 있을 때 위에 뜨는 키, 아이템 이름 옆 개수, 가방이 가득 참
+    images["key_g"] = text_image("G", 9, 2, GOLD)
+    images["bag_full"] = text_image("가방이 가득 찼다", 11, 2, ((255, 200, 190), (240, 130, 120), (190, 80, 70)))
+    for n in range(2, config.POTION_STACK + 1):
+        images[f"loot_x{n}"] = text_image(f"x{n}", 9, 2, GOLD)
     for n in range(2, config.POTION_STACK + 1):  # 쌓인 포션 수
         images[f"count_{n}"] = text_image(str(n), 9, 2, ((255, 255, 255), (236, 230, 214), (190, 178, 160)))
     for key, name, color, lines in items:

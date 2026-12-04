@@ -216,6 +216,11 @@ class Renderer:
             image.opacify(1.0)
         return True
 
+    def image_size(self, path: str) -> tuple[int, int]:
+        """그림 크기 (원본 픽셀). 못 읽으면 (0, 0)."""
+        image = self._image(path)
+        return (image.w, image.h) if image is not None else (0, 0)
+
     def draw_image_at(self, path: str, left: float, top: float, scale: float = 1.0) -> bool:
         """그림 한 장을 왼쪽 위가 (left, top) 이 되게 RENDER_SCALE × scale 배로 그린다 (글자 그림처럼 왼쪽 맞춤). 못 읽으면 False."""
         image = self._image(path)

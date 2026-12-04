@@ -1646,6 +1646,15 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-078 상자 (2026-12-04)
+
+- 사용자 결정: 옆에서 G (`Action.INTERACT`), 나무·철 2종, 내용물은 튀어나와 가방에 자동. 맵 글자 `w`·`x` (`tile_map.CHESTS`, 벽 칸으로 넣어 막음).
+- `game/world/chest.py` `Chest.open(inventory, rng)`: 처음이면 `roll_loot` (가중치 표 `CHEST_LOOT`, 철은 `guaranteed` 하나),
+  가방에 넣고 못 넣은 것은 `contents` 에 남김. 가방에는 여는 순간 바로 들어가고, 튀어나와 날아가는 것은 장면의 그림(`loot_fx`)뿐.
+- 장면: `chest_in_reach` (상하좌우, 바라보는 쪽 먼저), 서 있거나 걸을 때만 엶. 이름 글자는 인벤 글자 그림을 다시 씀,
+  개수 `loot_x<n>`, `bag_full`, `key_g` 는 `build_inventory_text.py`. `Renderer.image_size` 추가.
+- 맵: `build_stage1.py` 의 `CHESTS` 표를 `build(i)` 가 방에 놓음 (생성기 검사·테스트도 `build`).
+
 ## D-077 회복 포션 (2026-12-04)
 
 - 사용자 결정: +10 즉시 / +50 10초에 걸쳐, 인벤 오른쪽 클릭, 1×2 칸에 5개까지, 마시는 동작 0.5초.

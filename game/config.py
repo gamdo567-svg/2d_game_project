@@ -47,7 +47,7 @@ SOUND_GAIN = {"boulder_roll": 0.55, "tesla_zap": 0.35, "miner_run": 0.6, "flame_
               "axe_swing": 0.7, "arrow_fire": 0.8, "golem_laser_charge": 0.7, "land": 0.6, "jump": 0.6,
               "sword_swing1": 0.75, "sword_swing2": 0.75, "sword_thrust": 0.75, "miner_pull": 0.8,
               "burning_loop": 0.5, "enchant_fire": 0.8, "enchant_lightning": 0.8, "enchant_dark": 0.8,
-              "plasma_zap": 0.45}  # 찌릿찌릿은 1초마다 상대마다 나서 작게 (2026-12-04)
+              "plasma_zap": 0.45, "loot_pickup": 0.6}  # 찌릿찌릿은 1초마다 상대마다 나서 작게 (2026-12-04)
 # 배경음 (2026-12-01 사용자 요청: 지하 미궁 앰비언트). PixelLab 음악을 반복 구간만 잘라 계속 반복 (assets/sounds/build_bgm.py)
 BGM_PATH = PROJECT_ROOT / "assets" / "sounds" / "bgm" / "labyrinth.wav"
 BGM_VOLUME = 0.35  # [임시값] 0~1. 효과음 밑에 깔리게
@@ -360,6 +360,21 @@ POTIONS = {
                      "desc": ("푸른 이끼 진액이 든 둥근 병.", "마시면 10 초에 걸쳐 체력 50 을 천천히 회복.")},
 }
 POTION_STACK = 5  # 한 칸에 쌓이는 수
+# 상자 (2026-12-04 사용자 결정): 옆에 서서 G 로 엶, 나무·철 2종, 내용물은 무작위로 튀어나와 가방에 자동으로 들어감.
+# 맵 글자 w = 나무 상자, x = 철 상자 (지나갈 수 없음). 표: (가중치, 종류, 이름(없으면 무작위), 개수 최소, 최대)
+CHEST_LOOT = {
+    "wood": {"rolls": (1, 3), "guaranteed": None,
+             "table": [(6, "potion", "potion_small", 1, 2), (2, "potion", "potion_large", 1, 1)]},
+    "iron": {"rolls": (1, 2), "guaranteed": [(4, "rune", None, 1, 1), (1, "sword", None, 1, 1)],  # 룬·검 하나는 꼭
+             "table": [(3, "potion", "potion_small", 1, 3), (2, "potion", "potion_large", 1, 1)]},
+}
+CHEST_SWORDS = ("steel_sword", "rift_sword")  # 철 상자에서 나올 수 있는 검
+CHEST_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "chests"
+CHEST_OPEN_TIME = 0.25  # 뚜껑이 열리며 덜컹하는 시간 (초)
+CHEST_LOOT_DELAY = 0.12  # 열린 뒤 아이템이 튀어나오는 간격 (초, 여러 개면 차례로)
+CHEST_LOOT_RISE = 0.45  # 아이템이 상자에서 튀어 올라 머무는 시간 (초)
+CHEST_LOOT_FLY = 0.35  # 그다음 주인공에게 날아가 가방에 들어가는 시간 (초)
+CHEST_LABEL_TIME = 1.8  # 위에 뜨는 아이템 이름이 보이는 시간 (초)
 POTION_DRINK_TIME = 0.5  # 마시는 동작 (초)
 INVENTORY_START_POTIONS = (("potion_small", 5), ("potion_large", 2))  # 처음에 가방에 (종류, 개수)
 POTION_HAND = {  # 마시는 동안 손에 든 병: 원본 픽셀 (몸 그림 왼쪽 위 기준) 손 자리 → 입 자리, 측면은 오른쪽을 볼 때

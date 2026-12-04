@@ -44,7 +44,7 @@ class TileMapTest(unittest.TestCase):
             self.assertTrue(tile_map.is_wall(col, row))
 
     def test_rejects_bad_maps(self):
-        for text in ("", "##\n#", "#x#", "P.P"):
+        for text in ("", "##\n#", "#z#", "P.P"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 TileMap.from_text(text)
 

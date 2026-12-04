@@ -29,6 +29,7 @@ from pico2d import (
     SDLK_a,
     SDLK_d,
     SDLK_e,
+    SDLK_g,
     SDLK_f,
     SDLK_q,
     SDLK_s,
@@ -55,6 +56,7 @@ KEY_BINDINGS: dict[int, Action] = {
     SDLK_q: Action.DODGE,
     SDLK_e: Action.ENCHANT,
     SDLK_TAB: Action.INVENTORY,  # 인벤토리 열기·닫기 (2026-12-03)
+    SDLK_g: Action.INTERACT,  # 옆의 상자 열기 (2026-12-04)
 }
 
 # 마우스 버튼 -> 행동. 마우스 배치 변경도 여기서만 한다.

@@ -93,6 +93,7 @@ class DrinkTest(unittest.TestCase):
         inp.press_mouse_right()
         panel.update(inp, self.player)
         self.assertEqual(self.player.state, DRINK)
+        self.assertFalse(panel.open)  # 쓰는 순간 인벤이 닫혀 마시는 동작이 보임 (같은 날 사용자)
 
 
 if __name__ == "__main__":

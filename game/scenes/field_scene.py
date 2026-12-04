@@ -23,7 +23,7 @@ import os
 import random
 
 from game import config
-from game.input.input_state import InputState
+from game.input.input_state import Action, InputState
 from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
@@ -41,7 +41,9 @@ from game.ui.inventory_panel import InventoryPanel
 from game.scenes.door_draw import draw_doors
 from game.scenes.trap_draw import draw_trap_floor, draw_trap_projectiles, draw_trap_walls, trap_actors
 from game.player.player import Player, parry_spark_point
+from game.player.inventory import Potion, Rune, Sword
 from game.world.camera import Camera
+from game.world.chest import Chest
 from game.world.grid import Grid
 from game.world.tile_map import TileMap
 
@@ -106,6 +108,10 @@ class FieldScene:
             raise ValueError(f"맵 크기 {self.tile_map.cols}×{self.tile_map.rows} 가 격자 {grid.cols}×{grid.rows} 와 다릅니다.")
         start = self.tile_map.player_start or self._default_start()
         self.dummies = [TrainingDummy(col, row) for col, row in self.tile_map.dummies]
+        self.chests = [Chest(col, row, kind) for col, row, kind in self.tile_map.chests]  # 상자 (2026-12-04)
+        self.loot_fx: list[dict] = []  # 상자에서 튀어나와 가방으로 날아가는 아이템 (그림)
+        self.chest_rng = random.Random()
+        self.fx_clock = 0.0  # 그림용 시계 (G 표시가 위아래로 까딱임)
         # 몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)
         self.golems = [Golem(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.golems]
         self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
@@ -325,6 +331,7 @@ class FieldScene:
             self._start_effects(golem.effects)
         self._update_drain(dt)
         self._potion_effects()
+        self._update_chests(dt, input_state)
         self._plasma_zap_sounds()
         self._update_traps(dt)
         if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
@@ -632,6 +639,7 @@ class FieldScene:
                 self._draw_effect(renderer, effect)
         # 위쪽 행(멀리 있는 것)부터 그려서 아래쪽 행이 앞에 보이게 한다
         actors = [(dummy.row, dummy.draw) for dummy in self.dummies]
+        actors += [(c.row, lambda r, g, c=c: self._draw_chest(r, c)) for c in self.chests]
         actors += [(m.visual_position[1], m.draw) for m in self.monsters]
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
         actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in self.spikes if s.frame > 0]
@@ -652,6 +660,7 @@ class FieldScene:
             if effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
         self._draw_drain(renderer)  # 검은 번개로 흡수한 생명 (2026-12-04)
+        self._draw_loot(renderer)  # 상자에서 나온 아이템·이름 (2026-12-04)
         self._draw_plasma_bolts(renderer)  # 플라즈마 큰 번개 (2026-12-04)
 
         self._draw_hud(renderer)
@@ -824,6 +833,104 @@ class FieldScene:
         renderer.fill_rect(x0, y0, x, y0 + max(1, (y1 - y0) // 3), shade)
         if light:
             renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
+
+    def chest_in_reach(self) -> Chest | None:
+        """주인공 바로 옆(상하좌우) 칸의 꺼낼 것이 남은 상자. 바라보는 쪽을 먼저."""
+        col, row = self.player.col, self.player.row
+        fx, fy = self.player.facing.value
+        order = [(fx, fy)] + [d for d in ((0, 1), (0, -1), (1, 0), (-1, 0)) if d != (fx, fy)]
+        for dx, dy in order:
+            chest = next((c for c in self.chests if (c.col, c.row) == (col + dx, row + dy) and c.has_loot), None)
+            if chest is not None:
+                return chest
+        return None
+
+    def _update_chests(self, dt: float, input_state: InputState) -> None:
+        """G: 옆 상자를 엶 → 아이템이 차례로 튀어나와 주인공에게 날아가 가방으로 (가방에는 바로 들어감, 2026-12-04)."""
+        self.fx_clock += dt
+        for chest in self.chests:
+            chest.update(dt)
+        if input_state.was_pressed(Action.INTERACT) and self.player.state in ("idle", "walk"):
+            chest = self.chest_in_reach()
+            if chest is not None:
+                first = not chest.opened
+                taken = chest.open(self.player.inventory, self.chest_rng)
+                self.sounds.emit("chest_open" if first else "loot_pickup", chest.col, chest.row)
+                for k, item in enumerate(taken):
+                    self.loot_fx.append({"item": item, "col": chest.col, "row": chest.row, "age": -k * config.CHEST_LOOT_DELAY
+                                         - (config.CHEST_OPEN_TIME if first else 0.0), "side": (k - (len(taken) - 1) / 2)})
+                if chest.contents:  # 가방이 가득 차 못 넣은 것은 상자에 남음
+                    self.loot_fx.append({"item": None, "col": chest.col, "row": chest.row, "age": 0.0, "side": 0.0})
+                self.player.sync_runes()
+        for fx in self.loot_fx:
+            before = fx["age"]
+            fx["age"] += dt
+            if fx["item"] is not None and before < config.CHEST_LOOT_RISE + config.CHEST_LOOT_FLY <= fx["age"]:
+                self.sounds.emit("loot_pickup")  # 가방에 쏙
+        self.loot_fx = [f for f in self.loot_fx if f["age"] < config.CHEST_LABEL_TIME]
+
+    def _draw_chest(self, renderer, chest: Chest) -> None:
+        """상자: 닫힘·열림 그림 (칸 아래 가운데에 발을 맞춤). 여는 순간 덜컹 튀어 오름, 꺼낼 것이 있으면 옆에 설 때 위에 G."""
+        s = config.RENDER_SCALE
+        x, y = self.grid.tile_to_pixel(chest.col, chest.row)
+        bottom = y - self.grid.tile_size / 2
+        hop = 0.0
+        if chest.opened and chest.age < config.CHEST_OPEN_TIME:
+            t = chest.age / config.CHEST_OPEN_TIME
+            hop = math.sin(t * math.pi) * 3 * s
+        state = "open" if chest.opened else "closed"
+        path = str(config.CHEST_IMAGE_DIR / f"{chest.kind}_{state}.png")
+        size = config.LOGICAL_TILE_SIZE
+        renderer.draw_sprite_frame(path, 0, size, size, x, bottom + hop, size * s, size * s)
+        if chest.has_loot and self.chest_in_reach() is chest:
+            bob = round(math.sin(self.fx_clock * 5) * 2) * s
+            renderer.draw_image_centered(str(config.INVENTORY_IMAGE_DIR / "text" / "key_g.png"), x,
+                                         bottom + (size + 8) * s + bob, scale=1 / s)
+
+    def _draw_loot(self, renderer) -> None:
+        """상자에서 나온 아이템: 튀어 올라 잠깐 떠 있다가 주인공에게 날아가 작아지며 들어감. 위에는 아이템 이름이 떠오름."""
+        s = config.RENDER_SCALE
+        pcol, prow = self.player.mover.visual_position
+        px, py = self.grid.tile_to_pixel(pcol, prow + 0.6)
+        text_dir = config.INVENTORY_IMAGE_DIR / "text"
+        labels = 0
+        for fx in self.loot_fx:
+            age = fx["age"]
+            if age < 0:
+                continue
+            cx, cy = self.grid.tile_to_pixel(fx["col"], fx["row"])
+            item = fx["item"]
+            if item is None:  # 가방이 가득 참
+                renderer.draw_image_centered(str(text_dir / "bag_full.png"), cx, cy + 60 * s / 2 + age * 20, scale=1 / s)
+                continue
+            rise, fly = config.CHEST_LOOT_RISE, config.CHEST_LOOT_FLY
+            sx, sy = cx + fx["side"] * 14 * s, cy + 22 * s
+            if age < rise:  # 튀어 오름 (살짝 넘쳤다 가라앉음)
+                t = age / rise
+                x, y, scale = sx, cy + (sy - cy) * min(1.0, t * 1.6) + math.sin(min(1.0, t * 1.6) * math.pi) * 8 * s, 1.0
+            elif age < rise + fly:  # 주인공에게 빨려 들어감
+                t = (age - rise) / fly
+                e = t * t
+                x, y, scale = sx + (px - sx) * e, sy + (py - sy) * e, 1.0 - 0.7 * e
+            else:
+                x = None
+            if x is not None:
+                _draw_loot_icon(renderer, item, x, y, scale)
+            label_age = age
+            if label_age < config.CHEST_LABEL_TIME:  # 이름 (차례로 쌓아 위로)
+                fade_y = label_age * 18
+                ly = cy + (44 + labels * 13) * s + fade_y
+                key = item.kind if isinstance(item, Potion) else (f"rune_{item.kind}" if isinstance(item, Rune)
+                                                                   else f"sword_{item.weapon}")
+                name = str(text_dir / f"name_{key}.png")
+                count = str(text_dir / f"loot_x{item.count}.png") if isinstance(item, Potion) and item.count > 1 else None
+                nw = renderer.image_size(name)[0]
+                cw = renderer.image_size(count)[0] + 4 if count else 0
+                left = cx - (nw + cw) / 2  # 이름과 개수를 한 줄로 가운데에
+                renderer.draw_image_centered(name, left + nw / 2, ly, scale=1 / s)
+                if count:
+                    renderer.draw_image_centered(count, left + nw + 4 + (cw - 4) / 2, ly, scale=1 / s)
+                labels += 1
 
     def _potion_effects(self) -> None:
         """포션 (2026-12-04): 마시기 시작하면 '퐁·꿀꺽', 다 마시면 반짝이는 회복 소리, 찬 체력은 초록 숫자로 (잇달아 들어오면 합침)."""
@@ -1008,6 +1115,20 @@ class FieldScene:
 
 
 PLASMA_STROKES = ((0.0, 0.08), (0.12, 0.18), (0.24, 0.29))  # 큰 번개가 다시 내리치는 순간 (초, 칠 때마다 모양이 바뀜)
+
+
+def _draw_loot_icon(renderer, item, x: float, y: float, scale: float) -> None:
+    """상자에서 나온 아이템 아이콘 (인벤 그림을 작게)."""
+    base = 1 / config.RENDER_SCALE
+    if isinstance(item, Potion):
+        renderer.draw_image_centered(str(config.ITEM_IMAGE_DIR / f"{item.kind}.png"), x, y, scale=base * 0.55 * scale)
+    elif isinstance(item, Rune):
+        renderer.draw_image_centered(str(config.INVENTORY_IMAGE_DIR / f"rune_{item.kind}.png"), x, y,
+                                     scale=base * 0.5 * scale)
+    else:
+        w, h, _ = config.INVENTORY_SWORD_IMAGE
+        k = 2 * scale
+        renderer.draw_image_rotated(str(config.PLAYER_IMAGE_DIR / "weapons" / f"{item.weapon}.png"), x, y, w * k, h * k, 60)
 
 
 def _target_alive(target) -> bool:

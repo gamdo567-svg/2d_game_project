@@ -160,8 +160,8 @@ class Stage1MapsTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("build_stage1", config.MAP_DIR / "build_stage1.py")
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
-        for i, make in enumerate(builder.ROOMS):
-            room = make()
+        for i in range(len(builder.ROOMS)):
+            room = builder.build(i)  # 상자까지 놓은 방 (2026-12-04)
             self.assertEqual(builder.check(i, room), [], f"stage1_{i}")
             self.assertEqual(room.text(), config.STAGE1_MAPS[i].read_text(encoding="utf-8"), "맵 파일이 생성기와 다름")
 

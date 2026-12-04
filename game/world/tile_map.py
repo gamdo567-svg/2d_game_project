@@ -43,7 +43,8 @@ NEXT_DOOR = ">"
 TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE: "boulder_holes", TESLA: "teslas",
               RAIL: "rails"}
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
-KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE, BACK_DOOR, NEXT_DOOR} | set(TRAP_WALLS) | set(PROPS)
+CHESTS = {"w": "wood", "x": "iron"}  # 상자 (2026-12-04): 나무·철, 지나갈 수 없음
+KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE, BACK_DOOR, NEXT_DOOR} | set(TRAP_WALLS) | set(PROPS) | set(CHESTS)
 
 
 class TileMap:
@@ -59,7 +60,8 @@ class TileMap:
                  miners: list[tuple[int, int]] | None = None,
                  trap_walls: dict[str, list[tuple[int, int]]] | None = None,
                  plates: list[tuple[int, int]] | None = None,
-                 doors: dict[str, list[tuple[int, int]]] | None = None) -> None:
+                 doors: dict[str, list[tuple[int, int]]] | None = None,
+                 chests: list[tuple[int, int, str]] | None = None) -> None:
         if cols <= 0 or rows <= 0:
             raise ValueError("맵 크기는 1 이상이어야 합니다.")
         self.cols = cols
@@ -84,6 +86,7 @@ class TileMap:
         self.back_doors = list(doors.get(BACK_DOOR, []))  # 이전 방으로 가는 문 (바닥 칸)
         self.next_doors = list(doors.get(NEXT_DOOR, []))  # 다음 방으로 가는 문 (바닥 칸)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
+        self.chests = list(chests or [])  # 상자 (칸, 칸, 종류). 그 칸은 walls 에도 들어 있다
 
     @classmethod
     def from_text(cls, text: str) -> TileMap:
@@ -107,6 +110,7 @@ class TileMap:
         plates: list[tuple[int, int]] = []
         doors: dict[str, list[tuple[int, int]]] = {BACK_DOOR: [], NEXT_DOOR: []}
         props: list[tuple[int, int, str]] = []
+        chests: list[tuple[int, int, str]] = []
         start = None
         for i, line in enumerate(lines):
             row = rows - 1 - i
@@ -115,6 +119,9 @@ class TileMap:
                     raise ValueError(f"알 수 없는 칸 글자 {ch!r} (줄 {i + 1}, 칸 {col + 1})")
                 if ch == WALL:
                     walls.add((col, row))
+                elif ch in CHESTS:
+                    walls.add((col, row))  # 상자는 지나갈 수 없다
+                    chests.append((col, row, CHESTS[ch]))
                 elif ch in PROPS:
                     walls.add((col, row))  # 소품은 지나갈 수 없다
                     props.append((col, row, PROPS[ch]))
@@ -144,7 +151,7 @@ class TileMap:
                 elif ch in doors:
                     doors[ch].append((col, row))
         return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners,
-                   trap_walls, plates, doors)
+                   trap_walls, plates, doors, chests)
 
     @classmethod
     def load(cls, path: str | Path) -> TileMap:

@@ -136,7 +136,9 @@ class InventoryPanel:
         if input_state.mouse_right_pressed and self.drag is None and self.hover is not None and self.hover[0] == BAG:
             found = inventory.item_at(self.hover[1])
             if found is not None and isinstance(found[1], Potion):
-                player.start_drink(found[1].kind)  # 오른쪽 클릭: 포션 마시기 (2026-12-04)
+                if player.start_drink(found[1].kind):  # 오른쪽 클릭: 포션 마시기 (2026-12-04)
+                    self.toggle()  # 쓰는 순간 인벤이 닫혀 마시는 동작이 보이게 (같은 날 사용자)
+                    return
         if input_state.mouse_pressed:
             self._press_at = self.hover
             self._start_drag(inventory)

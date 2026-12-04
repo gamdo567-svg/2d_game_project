@@ -233,7 +233,7 @@ def build(name):
     for r in range(rows):
         for c in range(cols):
             ch = lines[r][c]
-            if ch in 'PDGSHMTA<>O^=':  # 인물·함정·문 둘레에는 밟는 소품을 놓지 않음
+            if ch in 'PDGSHMTA<>O^=wx':  # 인물·함정·문·상자 둘레에는 밟는 소품을 놓지 않음
                 special |= {(c + dx, r + dy) for dx in (-1, 0, 1) for dy in (-2, -1, 0, 1)}
     for r in range(rows):
         for c in range(cols):

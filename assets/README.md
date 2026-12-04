@@ -45,6 +45,8 @@
 | `images/items/potion_small.png`, `potion_large.png` | PixelLab 이미지 생성 (2026-12-04, 같은 시드 777), 원본 `concepts/pixellab/potions/` | PixelLab 이용 약관 (구독) | 포션 아이콘 (가방 1×2 칸). D-077 |
 | `images/items/*_hand.png` | Claude Code 가 코드로 직접 찍음 (2026-12-04, `concepts/pixellab/potions/build_potions.py`) | 프로젝트 소유 | 마시는 동안 손에 든 작은 병. D-077 |
 | `sounds/sfx/potion_drink.wav`, `potion_heal.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_potion/`, `build_potion_sfx.py`) | PixelLab 이용 약관 (구독) | 포션 마시기·회복. D-077 |
+| `images/chests/{wood,iron}_{closed,open}.png` | PixelLab 이미지 생성 (2026-12-04, 시드 88, 나무는 기존 소품 색을 팔레트로, 열린 그림은 뚜껑만 inpaint), 원본 `concepts/pixellab/chests/` | PixelLab 이용 약관 (구독) | 상자. `build_chests.py`. D-078 |
+| `sounds/sfx/chest_open.wav`, `loot_pickup.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_chest/`, `build_chest_sfx.py`) | PixelLab 이용 약관 (구독) | 상자 열기·아이템 획득. D-078 |
 | `images/inventory/bag_grid.png`, `images/inventory/text/*.png` | Claude Code 가 계산으로 만듦 (2026-12-04, `concepts/pixellab/inventory/build_inventory_text.py`). 글자 모양은 Windows 맑은 고딕 굵게(글꼴 파일은 저장소에 넣지 않음)를 1 비트로 찍어 키움 | 프로젝트 소유 (글꼴로 찍은 글자 그림) | 가방 격자, 제목·칸 번호·아이템 이름·설명 글자. D-072 |
 | `images/player/weapons/{steel_sword,rift_sword}.png`, `*_back_{front,back,side}.png` | Claude Code 가 코드로 직접 찍음 (2026-12-03, `concepts/weapons/build_new_swords.py`, 등에 멘 그림 `build_back_sword.py`) | 프로젝트 소유 | 56×10 (낡은 검과 같은 규격), 등 64×64. 강철 장검·균열 검. D-072 |
 | `images/hud/*.png` | PixelLab UI 생성 (2026-12-01): 쇠·청동 HUD 틀, 원본 `concepts/pixellab/hud/hud_frame_full.png`, 초상에 주인공 그림 | PixelLab 이용 약관 (구독) | `concepts/pixellab/hud/build_hud.py`. D-070 |
