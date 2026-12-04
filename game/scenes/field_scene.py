@@ -53,11 +53,12 @@ from game.world.tile_map import TileMap
 
 
 def pair_offset(wave: float, period: float, col: int, row: int, split: float = 0.5) -> float:
-    """함정 박자 (2026-12-04 사용자: 둘씩 붙은 도끼·화살을 더 어긋나게 해 사이로 피하게): 같은 3×3 묶음(미로 한 칸) 안에서 바로 옆에 붙은
+    """함정 박자 (2026-12-04 사용자: 둘씩 붙은 도끼·화살을 더 어긋나게 해 사이로 피하게): 같은 묶음(미로 한 칸, MAZE_CELL) 안에서 바로 옆에 붙은
     두 함정은 (col + row) 홀짝이 달라 주기의 split 만큼 어긋나고, 묶음이 멀어질수록 wave 초씩 늦어 물결처럼 이어짐.
     화살은 반 주기(번갈아 쏨), 진자 도끼는 4분의 1 주기 (반 주기면 두 날이 가운데를 동시에 지나감 → 한 날이 가운데일 때 다른 날은 끝)."""
-    block = (col - 1) // 3 + (row - 1) // 3
-    return wave * 3 * block + period * split * ((col + row) % 2)
+    cell = config.MAZE_CELL
+    block = (col - 1) // cell + (row - 1) // cell
+    return wave * cell * block + period * split * ((col + row) % 2)
 
 
 def load_torches(path: str) -> dict | None:

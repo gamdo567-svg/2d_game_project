@@ -133,7 +133,8 @@ class PairTimingTest(unittest.TestCase):
         for kind, period, split in (("axe", config.TRAP_AXE["period"], 0.25), ("arrow", config.TRAP_ARROW["period"], 0.5)):
             wave = config.TRAP_WAVE[kind]
             # 미로 생성기가 놓는 짝: 같은 칸 안 가로 둘 (1+3i, 2+3i) / 세로 둘 / 벽 줄 위 둘
-            for (c, r), (c2, r2) in (((4, 7), (5, 7)), ((7, 4), (7, 5)), ((6, 1), (6, 2)), ((1, 6), (2, 6))):
+            # 미로 한 칸 = MAZE_CELL(4): 칸 바닥 5~7 열·5~7 줄, 벽 줄 8
+            for (c, r), (c2, r2) in (((5, 7), (6, 7)), ((6, 6), (7, 6)), ((9, 5), (9, 6)), ((8, 1), (8, 2)), ((1, 8), (2, 8))):
                 gap = (pair_offset(wave, period, c2, r2, split) - pair_offset(wave, period, c, r, split)) % period
                 self.assertAlmostEqual(min(gap, period - gap), period * split, msg=(kind, c, r))
 

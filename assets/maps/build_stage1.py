@@ -23,6 +23,7 @@ from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..')))
+from game import config  # noqa: E402
 
 
 class Room:
@@ -77,7 +78,9 @@ def room0() -> Room:
 # - 상자는 입구에서 먼 막다른 길 끝에, 그 막다른 길 들머리에도 함정 묶음 (보상을 지킴).
 # 씨앗이 같으면 늘 같은 맵 (tests/test_stage.py 가 파일과 생성기 결과가 같은지 확인).
 
-CELL = 3  # 미로 한 칸 = 바닥 2 + 벽 1
+# 미로 한 칸 = 바닥 W + 벽 1. ~~3 (통로 폭 2)~~ → 4 (통로 폭 3, 2026-12-04 사용자: 좁은 골목이 쓸데없이 많음). 게임의 짝 함정 박자도 이 묶음을 씀
+CELL = config.MAZE_CELL
+W = CELL - 1  # 통로 폭
 
 
 class Maze:
@@ -90,10 +93,11 @@ class Maze:
         self.links: dict[tuple, set] = {(i, j): set() for i in range(cw) for j in range(ch)}
         self.chambers: list[tuple[int, int, int, int]] = []  # (i0, j0, i1, j1) 칸 범위 (터진 방)
         self.trapped: set = set()  # 함정 묶음을 놓은 이음목 (a, b)
+        self.removed: set = set()  # 막다른 길 정리로 메운 칸
         for i in range(cw):
             for j in range(ch):
                 c, r = 1 + CELL * i, 1 + CELL * j
-                self.room.carve(c, r, c + 1, r + 1)
+                self.room.carve(c, r, c + W - 1, r + W - 1)
 
     # ----- 칸 · 이음목 -----
     def neighbors(self, cell):
@@ -113,13 +117,13 @@ class Maze:
 
     @staticmethod
     def gap(a, b) -> list:
-        """두 이웃 칸 사이 벽 줄의 2칸."""
+        """두 이웃 칸 사이 벽 줄의 W 칸."""
         (i, j), (k, l) = sorted((a, b))
         if j == l:  # 가로 이웃
             c = CELL * (i + 1)
-            return [(c, 1 + CELL * j), (c, 2 + CELL * j)]
+            return [(c, 1 + CELL * j + n) for n in range(W)]
         r = CELL * (j + 1)
-        return [(1 + CELL * i, r), (2 + CELL * i, r)]
+        return [(1 + CELL * i + n, r) for n in range(W)]
 
     def in_chamber(self, cell) -> bool:
         return any(i0 <= cell[0] <= i1 and j0 <= cell[1] <= j1 for i0, j0, i1, j1 in self.chambers)
@@ -139,6 +143,37 @@ class Maze:
             seen.add(nxt)
             stack.append(nxt)
 
+    def unlink(self, a, b) -> None:
+        self.links[a].discard(b)
+        self.links[b].discard(a)
+        for t in self.gap(a, b):
+            self.room.g[t[1]][t[0]] = '#'
+
+    def remove_cell(self, cell) -> None:
+        """칸을 없앰 (이음목을 막고 바닥을 벽으로 메움)."""
+        for n in list(self.links[cell]):
+            self.unlink(cell, n)
+        i, j = cell
+        for r in range(1 + CELL * j, 1 + CELL * j + W):
+            for c in range(1 + CELL * i, 1 + CELL * i + W):
+                self.room.g[r][c] = '#'
+        self.removed.add(cell)
+
+    def prune(self, keep: int, braid: float, protect=()) -> None:
+        """막다른 길 정리 (2026-12-04 사용자: 쓸모없는 길이 너무 많음): 막다른 칸이 keep 개가 될 때까지, braid 확률로 옆 칸과 이어
+        고리 길로 만들고 아니면 그 칸을 메워 없앰 (곁가지가 통째로 사라짐). 방 칸·protect 칸은 건드리지 않음."""
+        while True:
+            ends = [c for c, ls in self.links.items() if len(ls) == 1 and c not in self.removed
+                    and not self.in_chamber(c) and c not in protect]
+            if len(ends) <= keep:
+                return
+            cell = self.rng.choice(sorted(ends))
+            others = [n for n in self.neighbors(cell) if n not in self.links[cell] and n not in self.removed]
+            if others and self.rng.random() < braid:
+                self.link(cell, self.rng.choice(others))
+            else:
+                self.remove_cell(cell)
+
     def add_loops(self, fraction: float) -> None:
         """막힌 이웃 벽 일부를 터서 고리 길(갈림길)을 만듦. 막다른 길은 그대로 남게 막다른 칸은 건드리지 않음."""
         walls = [(a, b) for a in self.links for b in self.neighbors(a) if a < b and b not in self.links[a]
@@ -148,9 +183,13 @@ class Maze:
             self.link(a, b)
 
     def open_chamber(self, i0: int, j0: int, i1: int, j1: int) -> None:
-        """칸 (i0, j0) ~ (i1, j1) 을 한 방으로 틈 (안의 벽·기둥 자리를 모두 바닥으로)."""
+        """칸 (i0, j0) ~ (i1, j1) 을 한 방으로 틈 (안의 벽·기둥 자리를 모두 바닥으로, 메운 칸이면 다시 팜)."""
         for i in range(i0, i1 + 1):
             for j in range(j0, j1 + 1):
+                if (i, j) in self.removed:
+                    self.removed.discard((i, j))
+                    c, r = 1 + CELL * i, 1 + CELL * j
+                    self.room.carve(c, r, c + W - 1, r + W - 1)
                 if i < i1:
                     self.link((i, j), (i + 1, j))
                 if j < j1:
@@ -161,7 +200,7 @@ class Maze:
 
     def chamber_rect(self, ch) -> tuple[int, int, int, int]:
         i0, j0, i1, j1 = ch
-        return 1 + CELL * i0, 1 + CELL * j0, 2 + CELL * i1, 2 + CELL * j1
+        return 1 + CELL * i0, 1 + CELL * j0, W + CELL * i1, W + CELL * j1
 
     def distances(self, start) -> dict:
         dist, queue = {start: 0}, deque([start])
@@ -176,11 +215,11 @@ class Maze:
     def doors(self, entry_i: int) -> tuple:
         """입구(아래 벽)와 출구(위 벽, 입구에서 가장 먼 맨 위 줄 칸)를 냄."""
         entry = (entry_i, 0)
-        self.room.put(1 + CELL * entry_i, 0, '<')
+        self.room.put(1 + CELL * entry_i + W // 2, 0, '<')
         dist = self.distances(entry)
-        top = [(i, self.ch - 1) for i in range(self.cw) if not self.in_chamber((i, self.ch - 1))]
+        top = [(i, self.ch - 1) for i in range(self.cw) if not self.in_chamber((i, self.ch - 1)) and (i, self.ch - 1) in dist]
         exit_cell = max(top, key=lambda c: (dist.get(c, -1), c))
-        self.room.put(1 + CELL * exit_cell[0], self.room.h - 1, '>')
+        self.room.put(1 + CELL * exit_cell[0] + W // 2, self.room.h - 1, '>')
         return entry, exit_cell
 
     def dead_ends(self) -> list:
@@ -204,15 +243,15 @@ class Maze:
         if horizontal:
             x = CELL * (i + 1)
             lanes = [x - 1, x, x + 1]  # 지나가는 쪽으로 세 줄
-            across = [1 + CELL * j, 2 + CELL * j]
+            across = [1 + CELL * j + n for n in range(W)]
             cross = lambda p, q: (p, q)  # noqa: E731  (지나가는 쪽 p, 가로지르는 쪽 q) → 칸
-            side_walls = [(across[1] + 1, (0, -1)), (across[0] - 1, (0, 1))]  # 위 벽은 아래로, 아래 벽은 위로 쏨
+            side_walls = [(across[-1] + 1, (0, -1)), (across[0] - 1, (0, 1))]  # 위 벽은 아래로, 아래 벽은 위로 쏨
         else:
             y = CELL * (j + 1)
             lanes = [y - 1, y, y + 1]
-            across = [1 + CELL * i, 2 + CELL * i]
+            across = [1 + CELL * i + n for n in range(W)]
             cross = lambda p, q: (q, p)  # noqa: E731
-            side_walls = [(across[1] + 1, (-1, 0)), (across[0] - 1, (1, 0))]
+            side_walls = [(across[-1] + 1, (-1, 0)), (across[0] - 1, (1, 0))]
         tiles = [cross(p, q) for p in lanes for q in across]
         if any(g[r][c] != '.' for c, r in tiles):
             return False
@@ -234,8 +273,8 @@ class Maze:
         if horizontal:
             recipes.append([cross(mid, across[0]) + ('A',)] + [cross(p, q) + ('^',) for p in (lanes[0], lanes[2])
                                                                for q in across])
-        else:  # 세로 통로: 두 줄 도끼 (박자가 어긋나 번갈아 지나감) + 가운데 줄 가시
-            recipes.append([cross(mid, across[0]) + ('A',), cross(mid, across[1]) + ('A',)])
+        else:  # 세로 통로: 줄마다 도끼 (박자가 어긋나 번갈아 지나감)
+            recipes.append([cross(mid, q) + ('A',) for q in across])
         # ③ 불길 두 줄 (앞뒤로 엇갈려) + 가운데 가시
         f0, f2 = wall_trap(lanes[0], 'F'), wall_trap(lanes[2], 'F')
         if f0 and f2:
@@ -296,11 +335,11 @@ class Maze:
                 i, j = end
                 if di:
                     c = CELL * (i + 1) if sign > 0 else CELL * i
-                    spots = [(c, 1 + CELL * j), (c, 2 + CELL * j)]
+                    spots = [(c, 1 + CELL * j + n) for n in range(W)]
                     d = (-sign, 0)
                 else:
                     r = CELL * (j + 1) if sign > 0 else CELL * j
-                    spots = [(1 + CELL * i, r), (2 + CELL * i, r)]
+                    spots = [(1 + CELL * i + n, r) for n in range(W)]
                     d = (0, -sign)
                 if all(self._wall_trap_ok(c, r, d) for c, r in spots):
                     for c, r in spots:
@@ -325,13 +364,33 @@ class Maze:
                     queue.append(n)
         return False
 
+    def free_rect(self, w: int, h: int, tries: int = 60):
+        """다른 방과 한 칸 이상 떨어진 w × h 칸 자리 (입구·출구 줄은 피함). 없으면 None."""
+        for _ in range(tries):
+            i0 = self.rng.randint(1, self.cw - w - 1)
+            j0 = self.rng.randint(1, self.ch - h - 2)
+            rect = (i0, j0, i0 + w - 1, j0 + h - 1)
+            if not any(not (rect[2] + 1 < a[0] or a[2] + 1 < rect[0] or rect[3] + 1 < a[1] or a[3] + 1 < rect[1])
+                       for a in self.chambers):
+                return rect
+        return None
+
+    def open_plain_rooms(self, count: int) -> None:
+        """빈 넓은 방 (2026-12-04 사용자: 좁은 골목만 많음 → 넓은 곳과 통로가 번갈아). 가운데 기둥 몇 개."""
+        for _ in range(count):
+            rect = self.free_rect(self.rng.randint(2, 4), self.rng.randint(2, 3))
+            if rect is None:
+                return
+            self.open_chamber(*rect)
+            self.pillars(rect, self.rng.randint(0, 2))
+
     def extra_rooms(self, teslas: int, boulders: int) -> None:
         """테슬라 방·바위 미끄럼틀을 더 틈 (2026-12-04 사용자: 미로에 거의 안 나옴). 다른 방과 겹치지 않는 곳, 입구·출구 줄은 피함.
         레일이 옆 이음목을 막아 출구에 못 가게 되면 되돌림."""
         wants = ['tesla'] * teslas + ['boulder'] * boulders
         for kind in wants:
             for _ in range(40):
-                w, h = (self.rng.randint(4, 6), self.rng.randint(3, 4)) if kind == 'tesla' else (2, self.rng.randint(6, 9))
+                w, h = (self.rng.randint(3, 5), self.rng.randint(2, 3)) if kind == 'tesla' else (2, self.rng.randint(4, 7))
                 i0 = self.rng.randint(1, self.cw - w - 1)
                 j0 = self.rng.randint(1, self.ch - h - 2)
                 rect = (i0, j0, i0 + w - 1, j0 + h - 1)
@@ -340,11 +399,12 @@ class Maze:
                     continue
                 saved = [row[:] for row in self.room.g]
                 links = {k: set(v) for k, v in self.links.items()}
+                removed = set(self.removed)
                 self.open_chamber(*rect)
                 ok = self.tesla_chamber(rect) if kind == 'tesla' else self.boulder_chute(rect)
                 if ok and self.reachable():
                     break
-                self.room.g, self.links = saved, links
+                self.room.g, self.links, self.removed = saved, links, removed
                 self.chambers.pop()
 
     def route(self, start, goal) -> tuple[int, list]:
@@ -470,15 +530,19 @@ class Maze:
 WALLISH = set('#LFKT=IBCwx')  # 지나갈 수 없는 글자 (open_direction 검사용)
 
 
-def generated(cw: int, ch: int, min_traps: int, seed: int, chambers: list, entry_i: int, chests: int = 3) -> tuple:
-    """미로 방 하나: 미로 → 고리 → 터진 방 → 문 → (방 꾸미기는 부른 쪽) . (Maze, 입구 칸, 출구 칸) 을 돌려줌."""
+def generated(cw: int, ch: int, min_traps: int, seed: int, chambers: list, entry_i: int, plain: int = 4,
+              keep_ends: int = 5) -> tuple:
+    """미로 방 하나: 미로 → 고리 → 터진 방(몬스터·장치 방 + 빈 넓은 방 plain 개) → 막다른 길 정리 → 문.
+    (Maze, 입구 칸, 출구 칸) 을 돌려줌 (방 꾸미기는 부른 쪽)."""
     m = Maze(cw, ch, min_traps, seed)
     m.carve_maze((entry_i, 0))
-    m.add_loops(0.10)
+    m.add_loops(0.12)
     for rect in chambers:
         m.open_chamber(*rect)
+    m.open_plain_rooms(plain)
+    m.prune(keep_ends, braid=0.45, protect=[(entry_i, 0)])
     entry, exit_cell = m.doors(entry_i)
-    m.entry_tile, m.exit_tile = 1 + CELL * entry[0], 1 + CELL * exit_cell[0]
+    m.entry_tile, m.exit_tile = 1 + CELL * entry[0] + W // 2, 1 + CELL * exit_cell[0] + W // 2
     return m, entry, exit_cell
 
 
@@ -499,50 +563,50 @@ def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.25, te
     m.extra_rooms(teslas, boulders)
     m.arrow_corridors(arrows)
     m.guard_dead_ends(picked)
-    start = (1 + CELL * entry[0], 0)
-    goal = (1 + CELL * exit_cell[0], m.room.h - 1)
+    start = (m.entry_tile, 0)
+    goal = (m.exit_tile, m.room.h - 1)
     m.fill_traps(start, goal)
     m.sprinkle(density)
     return m.room
 
 
 def room1() -> Room:
-    """1-1 입구 미궁 (85×61): 미로 + 곡괭이꾼 방 둘. 출구는 위 벽 먼 곳."""
-    m, entry, ex = generated(28, 20, 18, seed=1101, chambers=[(4, 6, 7, 8), (19, 12, 22, 14)], entry_i=13)
+    """1-1 입구 미궁 (85×61, 통로 폭 3): 미로 + 곡괭이꾼 방 둘 + 빈 넓은 방. 출구는 위 벽 먼 곳."""
+    m, entry, ex = generated(21, 15, 14, seed=1101, chambers=[(3, 4, 5, 6), (14, 9, 17, 11)], entry_i=10)
     m.place(m.chambers[0], 'M')
     m.place(m.chambers[1], 'M')
-    for chb in m.chambers:
+    for chb in m.chambers[:2]:
         m.pillars(chb, 2)
     return finish(m, entry, ex)
 
 
 def room2() -> Room:
-    """1-2 함정 회랑 (109×67, 몬스터 없음): 미로 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나."""
-    m, entry, ex = generated(36, 22, 32, seed=1202, chambers=[(9, 5, 10, 13), (25, 8, 26, 17), (15, 15, 20, 18)],
-                             entry_i=4)
+    """1-2 함정 회랑 (109×65, 몬스터 없음): 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나 (+ 더 놓는 장치 방)."""
+    m, entry, ex = generated(27, 16, 26, seed=1202, chambers=[(7, 4, 8, 10), (19, 6, 20, 12), (11, 12, 15, 14)],
+                             entry_i=3)
     m.boulder_chute(m.chambers[0])
     m.boulder_chute(m.chambers[1])
     m.tesla_chamber(m.chambers[2])
-    return finish(m, entry, ex, chests=4, density=0.35, teslas=2, boulders=2, arrows=10)  # 함정 회랑: 가장 촘촘히
+    return finish(m, entry, ex, chests=4, density=0.35, teslas=1, boulders=1, arrows=10)  # 함정 회랑: 가장 촘촘히
 
 
 def room3() -> Room:
-    """1-3 수비대 막사 (97×67): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
-    m, entry, ex = generated(32, 22, 20, seed=1303,
-                             chambers=[(12, 3, 18, 6), (3, 10, 8, 14), (22, 11, 28, 15), (13, 17, 17, 19)], entry_i=15)
+    """1-3 수비대 막사 (97×65): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
+    m, entry, ex = generated(24, 16, 16, seed=1303,
+                             chambers=[(9, 2, 13, 4), (2, 7, 6, 10), (16, 8, 21, 11), (10, 12, 13, 14)], entry_i=11)
     m.tesla_chamber(m.chambers[0])
     m.place(m.chambers[1], 'G')
     m.place(m.chambers[2], 'H')
     m.place(m.chambers[3], 'M')
-    for chb in m.chambers[1:]:
+    for chb in m.chambers[1:4]:
         m.pillars(chb, 3)
     return finish(m, entry, ex)
 
 
 def room4() -> Room:
     """1-4 균열 동굴 (109×73): 큰 거미 동굴, 테슬라 방, 바위 미끄럼틀, 곡괭이꾼 문지기 방."""
-    m, entry, ex = generated(36, 24, 26, seed=1404,
-                             chambers=[(14, 9, 21, 14), (3, 15, 8, 19), (29, 4, 30, 14), (24, 19, 28, 21)], entry_i=3)
+    m, entry, ex = generated(27, 18, 20, seed=1404,
+                             chambers=[(10, 6, 15, 10), (2, 11, 6, 14), (22, 3, 23, 10), (18, 14, 21, 16)], entry_i=2)
     m.place(m.chambers[0], 'S', -1, -1)
     m.pillars(m.chambers[0], 5)
     m.tesla_chamber(m.chambers[1])
@@ -552,8 +616,8 @@ def room4() -> Room:
 
 
 def room5() -> Room:
-    """1-5 최후의 방 (91×61): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
-    m, entry, ex = generated(30, 20, 18, seed=1505, chambers=[(8, 12, 21, 18), (2, 3, 4, 6), (25, 3, 27, 6)], entry_i=15)
+    """1-5 최후의 방 (89×61): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
+    m, entry, ex = generated(22, 15, 14, seed=1505, chambers=[(6, 8, 15, 13), (1, 2, 3, 4), (18, 2, 20, 4)], entry_i=11)
     arena = m.chambers[0]
     m.place(arena, 'G', -8, 0)
     m.place(arena, 'H', 8, 0)

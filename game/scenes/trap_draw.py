@@ -488,5 +488,5 @@ def _draw_crusher(renderer, grid, crusher) -> None:
     size = 48 * s
     block_bottom = bottom + lift - 6 * s
     top = block_bottom + size
-    renderer.fill_rect(x - s, top - 4 * s, x + s, top + 3 * t, (40, 30, 28))  # 사슬 (화면 위까지)
+    renderer.fill_rect(x - s, top - 4 * s, x + s, top + 0.8 * t, (40, 30, 28))  # 사슬 (위 벽을 넘어 길게 뻗지 않게 짧게)
     renderer.draw_image_centered(str(config.TRAP_IMAGE_DIR / "crusher.png"), x + shake, block_bottom + size / 2)
