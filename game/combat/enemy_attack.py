@@ -14,6 +14,7 @@ HIT = "hit"
 PARRIED = "parried"
 AVOIDED = "avoided"  # 회피 무적·점프로 피함
 MISSED = "missed"  # 범위 밖
+BLOCKED = "blocked"  # 방벽 포션의 방벽이 막음 (2026-12-04)
 
 
 @dataclass(frozen=True)

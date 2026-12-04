@@ -358,15 +358,27 @@ POTIONS = {
                      "desc": ("붉은 약초를 달인 작은 병.", "마시면 체력 10 을 바로 회복.")},
     "potion_large": {"name": "재생 포션", "heal": 50, "over": 10.0,
                      "desc": ("푸른 이끼 진액이 든 둥근 병.", "마시면 10 초에 걸쳐 체력 50 을 천천히 회복.")},
+    # 방벽 포션 (같은 날 사용자 결정): 마시면 몸 둘레에 둥근 방벽이 생겨 어떤 공격이든 한 번 막아 줌 (깨질 때까지 남음)
+    "potion_barrier": {"name": "방벽 포션", "heal": 0, "over": 0.0, "barrier": True,
+                       "desc": ("수정 병 안에서 옅은 빛이 일렁인다.", "마시면 둥근 방벽이 생겨 어떤 공격이든 한 번 막아 준다.")},
 }
+BARRIER_GRACE = 0.4  # 방벽이 깨진 뒤 이 시간 동안은 같은 공격의 나머지(여러 칸·여러 프레임)도 막음 (초)
+BARRIER_RADIUS = (20, 28)  # 방벽 가로·세로 반지름 (원본 픽셀). 머리까지 감싸게
+BARRIER_CENTER_Y = 24  # 방벽 가운데 높이 (발 밑에서 원본 픽셀)
+BARRIER_POP_TIME = 0.25  # 생길 때 부풀어 오르는 시간 (초)
+BARRIER_SHARD_COUNT = 26  # 깨질 때 튀는 조각 수
+BARRIER_BREAK_SHAKE = {"amplitude": 4, "duration": 0.15, "frequency": 30}  # 깨질 때 짧은 화면 흔들림
+BARRIER_COLORS = {"rim": (190, 245, 255), "rim_dim": (110, 200, 240), "spark": (250, 255, 255)}
 POTION_STACK = 5  # 한 칸에 쌓이는 수
 # 상자 (2026-12-04 사용자 결정): 옆에 서서 G 로 엶, 나무·철 2종, 내용물은 무작위로 튀어나와 가방에 자동으로 들어감.
 # 맵 글자 w = 나무 상자, x = 철 상자 (지나갈 수 없음). 표: (가중치, 종류, 이름(없으면 무작위), 개수 최소, 최대)
 CHEST_LOOT = {
     "wood": {"rolls": (1, 3), "guaranteed": None,
-             "table": [(6, "potion", "potion_small", 1, 2), (2, "potion", "potion_large", 1, 1)]},
+             "table": [(6, "potion", "potion_small", 1, 2), (2, "potion", "potion_large", 1, 1),
+                       (1, "potion", "potion_barrier", 1, 1)]},
     "iron": {"rolls": (1, 2), "guaranteed": [(4, "rune", None, 1, 1), (1, "sword", None, 1, 1)],  # 룬·검 하나는 꼭
-             "table": [(3, "potion", "potion_small", 1, 3), (2, "potion", "potion_large", 1, 1)]},
+             "table": [(3, "potion", "potion_small", 1, 3), (2, "potion", "potion_large", 1, 1),
+                       (2, "potion", "potion_barrier", 1, 1)]},
 }
 CHEST_SWORDS = ("steel_sword", "rift_sword")  # 철 상자에서 나올 수 있는 검
 CHEST_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "chests"
@@ -376,11 +388,11 @@ CHEST_LOOT_RISE = 0.45  # 아이템이 상자에서 튀어 올라 머무는 시�
 CHEST_LOOT_FLY = 0.35  # 그다음 주인공에게 날아가 가방에 들어가는 시간 (초)
 CHEST_LABEL_TIME = 1.8  # 위에 뜨는 아이템 이름이 보이는 시간 (초)
 POTION_DRINK_TIME = 0.5  # 마시는 동작 (초)
-INVENTORY_START_POTIONS = (("potion_small", 5), ("potion_large", 2))  # 처음에 가방에 (종류, 개수)
+INVENTORY_START_POTIONS = (("potion_small", 5), ("potion_large", 2), ("potion_barrier", 2))  # 처음에 가방에 (종류, 개수)
 POTION_HAND = {  # 마시는 동안 손에 든 병: 원본 픽셀 (몸 그림 왼쪽 위 기준) 손 자리 → 입 자리, 측면은 오른쪽을 볼 때
     "front": ((20, 31), (16, 20)), "side": ((22, 30), (23, 20)), "back": ((22, 30), (21, 12))}
 ITEM_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "items"
-POTION_HAND_SIZE = {"potion_small": (5, 9), "potion_large": (7, 10)}  # 손에 든 병 그림 (원본 픽셀, 목이 위)
+POTION_HAND_SIZE = {"potion_small": (5, 9), "potion_large": (7, 10), "potion_barrier": (5, 10)}  # 손에 든 병 그림 (원본 픽셀, 목이 위)
 POTION_REGEN_COLORS = ((214, 255, 200), (120, 230, 120), (60, 150, 80))  # 회복 빛 알갱이: 밝음 → 식음
 POTION_REGEN_SPARK_RATE = 22.0  # 천천히 회복하는 동안 몸에서 피어오르는 초록 빛 알갱이 (초당)
 HEAL_POPUP_MERGE = 1.0  # 이 시간 안에 잇달아 찬 체력은 한 숫자로 (천천히 회복이면 1초마다 +5)

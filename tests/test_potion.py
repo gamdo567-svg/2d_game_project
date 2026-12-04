@@ -96,5 +96,49 @@ class DrinkTest(unittest.TestCase):
         self.assertFalse(panel.open)  # 쓰는 순간 인벤이 닫혀 마시는 동작이 보임 (같은 날 사용자)
 
 
+class BarrierTest(unittest.TestCase):
+    """방벽 포션 (2026-12-04 사용자 결정): 어떤 공격이든 한 번 막는 둥근 방벽."""
+
+    def setUp(self):
+        from game.combat.enemy_attack import EnemyAttack
+        self.player = make_player()
+        self.attack = lambda dmg=20, **kw: EnemyAttack(frozenset({(5, 5)}), dmg, **kw)
+
+    def drink_barrier(self):
+        self.assertTrue(self.player.start_drink("potion_barrier"))
+        run(self.player, config.POTION_DRINK_TIME + 0.05)
+        self.assertTrue(self.player.barrier)
+
+    def test_blocks_one_attack_then_breaks(self):
+        from game.combat.enemy_attack import BLOCKED, HIT
+        self.drink_barrier()
+        self.assertEqual(self.player.receive_attack(self.attack(30)), BLOCKED)
+        self.assertEqual(self.player.hp, 100)
+        self.assertFalse(self.player.barrier)
+        self.assertTrue(self.player.barrier_shards)
+        run(self.player, config.BARRIER_GRACE + 0.05)
+        self.assertEqual(self.player.receive_attack(self.attack(30)), HIT)  # 다음 공격은 맞음
+        self.assertEqual(self.player.hp, 70)
+
+    def test_grace_blocks_rest_of_same_attack(self):
+        from game.combat.enemy_attack import BLOCKED
+        self.drink_barrier()
+        self.player.receive_attack(self.attack())
+        self.assertEqual(self.player.receive_attack(self.attack()), BLOCKED)  # 같은 순간 다른 칸·프레임
+
+    def test_parry_does_not_use_barrier(self):
+        from game.combat.enemy_attack import PARRIED
+        self.drink_barrier()
+        self.player.fsm.trigger("parry")
+        self.assertEqual(self.player.receive_attack(self.attack(parryable=True)), PARRIED)
+        self.assertTrue(self.player.barrier)
+
+    def test_does_not_stack(self):
+        self.drink_barrier()
+        self.drink_barrier()
+        self.player.receive_attack(self.attack())
+        self.assertFalse(self.player.barrier)
+
+
 if __name__ == "__main__":
     unittest.main()

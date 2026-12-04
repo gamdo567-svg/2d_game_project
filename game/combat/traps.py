@@ -255,8 +255,8 @@ class ArrowTrap:
                 for a in self.arrows]
 
     def on_result(self, arrow: Arrow, result: str) -> None:
-        """패링당하거나 맞히면 화살이 부서진다 (회피로 피하면 그대로 날아감)."""
-        if result in ("parried", "hit"):
+        """패링당하거나 맞히거나 방벽에 막히면 화살이 부서진다 (회피로 피하면 그대로 날아감)."""
+        if result in ("parried", "hit", "blocked"):
             arrow.done = True
             self.broken.append((arrow.x, arrow.y, result))
             self.arrows = [a for a in self.arrows if not a.done]

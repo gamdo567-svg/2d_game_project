@@ -30,7 +30,7 @@ SHADOW = (0, 0, 0, 150)
 GOLD = ((255, 232, 160), (214, 160, 84), (150, 98, 48))  # 위 → 가운데 → 아래
 PARCHMENT = (222, 210, 186)
 SWORD_NAME = (236, 206, 150)
-POTION_NAME = {"potion_small": (255, 120, 120), "potion_large": (130, 230, 140)}
+POTION_NAME = {"potion_small": (255, 120, 120), "potion_large": (130, 230, 140), "potion_barrier": (150, 225, 255)}
 
 
 def _mask(text: str, size: int) -> Image.Image:

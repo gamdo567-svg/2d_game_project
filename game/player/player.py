@@ -22,7 +22,7 @@ import os
 
 from game import config
 from game.input.input_state import Action, InputState
-from game.combat.enemy_attack import AVOIDED, HIT, MISSED, PARRIED, EnemyAttack
+from game.combat.enemy_attack import AVOIDED, BLOCKED, HIT, MISSED, PARRIED, EnemyAttack
 from game.combat.posture import PostureGauge
 from game.combat.strike import Strike
 from game.player.actions import Dodge, Jump, Parry, SwordCombo, TimedAction, frame_for_progress
@@ -205,7 +205,14 @@ class Player:
         self.regens: list[list[float]] = []  # 천천히 회복 [남은 회복량, 남은 시간]
         self._regen_carry = 0.0
         self.heal_events: list[int] = []  # 이번 프레임에 찬 체력 (장면이 초록 숫자로)
-        self.regen_sparks: list[list[float]] = []  # 회복 중 몸에서 피어오르는 빛 [x, y(원본 픽셀, 발 밑 기준), 나이, 수명]
+        self.regen_sparks: list[list[float]] = []
+        # 방벽 포션 (2026-12-04): 어떤 공격이든 한 번 막음. 깨진 뒤 BARRIER_GRACE 동안은 같은 공격의 나머지도 막음
+        self.barrier = False
+        self.barrier_age = 0.0  # 생긴 뒤 지난 시간 (부풀어 오름·일렁임)
+        self.barrier_grace = 0.0
+        self.barrier_shards: list[list[float]] = []  # 깨진 조각 [x, y(발 밑 기준 원본 픽셀), vx, vy, 나이, 수명]
+        self.barrier_raised = False  # 이번 프레임에 생김 (장면이 소리)
+        self.barrier_broken = False  # 이번 프레임에 깨짐 (장면이 소리)  # 회복 중 몸에서 피어오르는 빛 [x, y(원본 픽셀, 발 밑 기준), 나이, 수명]
         self._fx_rng = random.Random()
         self.enchant = SwordEnchant()  # 검 속성 (1·2·3 으로 룬 칸 고르기, E 입히기)
         self.inventory = Inventory.starting()  # 가방 칸 + 검의 룬 칸 3 (2026-12-03)
@@ -311,11 +318,39 @@ class Player:
         if kind is None or not self.inventory.take_potion(kind):
             return
         spec = config.POTIONS[kind]
-        if spec["over"] > 0.0:
+        if spec.get("barrier"):  # 방벽 포션: 몸 둘레에 둥근 방벽 (이미 있으면 새로 세움, 겹치지 않음)
+            self.barrier = True
+            self.barrier_age = 0.0
+            self.barrier_raised = True
+        elif spec["over"] > 0.0:
             self.regens.append([float(spec["heal"]), spec["over"]])  # 천천히 (여러 병이면 겹쳐 참)
         else:
             self.heal(spec["heal"])
         self.potion_drunk = kind
+
+    def _break_barrier(self) -> None:
+        """방벽이 공격을 막고 깨짐: 조각이 둘레에서 바깥으로 튐."""
+        self.barrier = False
+        self.barrier_grace = config.BARRIER_GRACE
+        self.barrier_broken = True
+        rx, ry = config.BARRIER_RADIUS
+        for _ in range(config.BARRIER_SHARD_COUNT):
+            a = self._fx_rng.uniform(0, 2 * math.pi)
+            speed = self._fx_rng.uniform(50, 110)
+            self.barrier_shards.append([math.cos(a) * rx, config.BARRIER_CENTER_Y + math.sin(a) * ry,
+                                        math.cos(a) * speed, math.sin(a) * speed + 30, 0.0,
+                                        self._fx_rng.uniform(0.3, 0.55)])
+
+    def _update_barrier(self, dt: float) -> None:
+        self.barrier_raised = self.barrier_broken = False
+        self.barrier_age += dt
+        self.barrier_grace = max(0.0, self.barrier_grace - dt)
+        for shard in self.barrier_shards:
+            shard[0] += shard[2] * dt
+            shard[1] += shard[3] * dt
+            shard[3] -= 220 * dt  # 떨어짐
+            shard[4] += dt
+        self.barrier_shards = [s for s in self.barrier_shards if s[4] < s[5]]
 
     def _update_regen(self, dt: float) -> None:
         """천천히 회복: 남은 양을 남은 시간에 고르게 나눠 채우고, 몸에서 초록 빛이 피어오름."""
@@ -388,6 +423,7 @@ class Player:
         self.heal_events = []
         self.potion_drunk: str | None = None  # 이번 프레임에 다 마신 포션 (소리)
         self._update_regen(dt)
+        self._update_barrier(dt)
         self.discharge_requested = False  # 이번 프레임에 검의 번개를 껐는지 (전기 방전, 장면이 처리)
         self.plasma_strike_requested = False
         self.fx.update(dt)
@@ -584,6 +620,10 @@ class Player:
             self.parry_cooldown_left = 0.0  # 패링 성공: 쿨타임 바로 없앰 (2026-11-21 사용자 결정)
             self.posture.relieve_by_parry()
             return PARRIED
+        if self.barrier or self.barrier_grace > 0.0:  # 방벽: 어떤 공격이든 한 번 막고 깨짐 (패링·회피가 먼저)
+            if self.barrier:
+                self._break_barrier()
+            return BLOCKED
         self.hp -= attack.damage
         if self.hp <= 0:
             self.hp = self.max_hp  # 사망은 기획 미정: 지금은 그 자리에서 다시 채운다
@@ -709,6 +749,7 @@ class Player:
         self._draw_body(renderer)
         self._draw_potion(renderer)  # 포션을 마시는 중이면 손에 든 병 (2026-12-04)
         self._draw_regen(renderer)
+        self._draw_barrier(renderer)  # 방벽 포션 (2026-12-04)
         self._draw_flames(renderer, behind=False)
         self._draw_fx(renderer)  # 입히기 폭발·털어내기 입자는 늘 맨 위에 (동작이 끝난 뒤에도 날아감)
 
@@ -776,6 +817,42 @@ class Player:
         # 병 그림의 가운데 = 목에서 병 아래쪽(돌린 방향)으로 반 길이
         ox, oy = math.sin(rad) * bh / 2 * s, -math.cos(rad) * bh / 2 * s
         renderer.draw_image_rotated(path, neck[0] + ox, neck[1] + oy, bw * s, bh * s, angle)
+
+    def _draw_barrier(self, renderer) -> None:
+        """방벽 (2026-12-04): 몸을 감싼 둥근 막 — 뒤가 비치는 옅은 푸른 막 + 밝은 테두리(위쪽이 밝음) + 테두리를 따라 도는
+        반짝임. 생길 때 톡 부풀어 오르고, 깨지면 조각이 둘레에서 튀어 흩어짐."""
+        s = config.RENDER_SCALE
+        vcol, vrow = self.mover.visual_position
+        left, bottom, right, _ = self.grid.tile_to_pixel_rect(vcol, vrow)
+        cx = (left + right) / 2
+        lift = self.jump.height * self.grid.tile_size if self.state == JUMP else 0.0
+        if self.barrier:
+            t = min(1.0, self.barrier_age / config.BARRIER_POP_TIME)
+            pop = 1.0 + 0.25 * math.sin(t * math.pi) if t < 1.0 else 1.0 + 0.03 * math.sin(self.barrier_age * 4)
+            rx, ry = config.BARRIER_RADIUS[0] * t * pop, config.BARRIER_RADIUS[1] * t * pop
+            cy = bottom + lift + config.BARRIER_CENTER_Y * s
+            ry_i = max(1, round(ry))
+            for y in range(-ry_i, ry_i + 1):  # 안쪽 막: 가장자리로 갈수록 짙게
+                half = rx * math.sqrt(max(0.0, 1 - (y / ry) ** 2)) if ry else 0
+                if half <= 0:
+                    continue
+                edge = 0.07 + 0.06 * (abs(y) / ry) ** 2
+                renderer.fill_glow(cx - half * s, cy + y * s, cx + half * s, cy + (y + 1) * s, edge)
+            colors = config.BARRIER_COLORS
+            spin = self.barrier_age * 1.6
+            n = max(24, int(2 * math.pi * max(rx, ry)))
+            for k in range(n):  # 테두리: 위쪽은 밝고 아래쪽은 흐림, 반짝임이 테두리를 따라 돎
+                a = k / n * 2 * math.pi
+                px, py = cx + round(math.cos(a) * rx) * s, cy + round(math.sin(a) * ry) * s
+                glint = math.cos(a - spin) > 0.93 or math.cos(a + spin * 0.7 + 2.0) > 0.96
+                colour = colors["spark"] if glint else colors["rim"] if math.sin(a) > -0.3 else colors["rim_dim"]
+                if glint or math.sin(a) > -0.3 or k % 2 == 0:
+                    renderer.fill_rect(px, py, px + s, py + s, colour)
+        for x, y, _, _, age, life in self.barrier_shards:  # 깨진 조각
+            colour = config.BARRIER_COLORS["spark"] if age < life * 0.4 else config.BARRIER_COLORS["rim_dim"]
+            px, py = cx + round(x) * s, bottom + lift + round(y) * s
+            size = 2 * s if age < life * 0.5 else s
+            renderer.fill_rect(px, py, px + size, py + size, colour)
 
     def _draw_regen(self, renderer) -> None:
         """천천히 회복하는 동안 몸에서 피어오르는 초록 빛 알갱이 (위로 오르며 옅어짐)."""

@@ -938,8 +938,13 @@ class FieldScene:
         if player.drink_started:
             player.drink_started = False
             self.sounds.emit("potion_drink")
-        if player.potion_drunk is not None:
+        if player.potion_drunk is not None and player.potion_drunk != "potion_barrier":
             self.sounds.emit("potion_heal")
+        if player.barrier_raised:
+            self.sounds.emit("barrier_up")  # 방벽이 생김 (2026-12-04)
+        if player.barrier_broken:
+            self.sounds.emit("barrier_break")  # 공격을 막고 깨짐
+            self.shake.start(**config.BARRIER_BREAK_SHAKE)
         for amount in player.heal_events:
             if self.heal_popups and self.heal_popups[-1][1] < config.HEAL_POPUP_MERGE:
                 self.heal_popups[-1][0] += amount
