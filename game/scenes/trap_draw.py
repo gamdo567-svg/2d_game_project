@@ -400,3 +400,93 @@ def _draw_arc(renderer, grid, pair) -> None:
     for k in range(4 if hot else 3):  # 흰 심 두 가닥(서로 꼬임) + 하늘색 곁가닥
         _draw_bolt(renderer, rng, x0, y0, x1, y1, sag + rng.uniform(-1.5, 1.5) * s, (4 if k < 2 else 7) * s, hot,
                    main=k < 2)
+
+
+# ---------------------------------------------------------------------------
+# 함정 3차 (2026-12-04): 무너지는 바닥·톱날 홈·천장 블록 그림자는 바닥 층, 톱날·천장 블록은 인물과 줄 순서대로
+def draw_traps3_floor(renderer, grid, scene) -> None:
+    s = config.RENDER_SCALE
+    t = grid.tile_size
+    d = config.TRAP_IMAGE_DIR
+    for floor in scene.crumbles:
+        if not scene.on_screen(floor.col, floor.row):
+            continue
+        x, y = grid.tile_to_pixel(floor.col, floor.row)
+        if floor.state == "intact":
+            renderer.draw_image_centered(str(d / "crumble_slab.png"), x, y)
+        elif floor.state == "cracking":  # 금이 커지며 덜덜 떨림
+            jitter = (1 if int(floor.progress * 30) % 2 else -1) * s * min(1.0, floor.progress * 2)
+            renderer.draw_image_centered(str(d / "crumble_crack.png"), x + jitter, y)
+            renderer.fill_shade(x - t / 2, y - t / 2, x + t / 2, y + t / 2, 0.25 * floor.progress)
+        else:
+            renderer.draw_image_centered(str(d / "crumble_pit.png"), x, y)
+            if floor.state == "mending":  # 돌이 차오름
+                renderer.draw_image_centered(str(d / "crumble_slab.png"), x, y, opacity=floor.progress)
+    for saw in scene.saws:
+        track = saw.track
+        if not (scene.on_screen(*track[0], 2) or scene.on_screen(*track[-1], 2)
+                or scene.on_screen(*track[len(track) // 2], len(track) / 2 + 2)):
+            continue
+        (c0, r0), (c1, r1) = track[0], track[-1]
+        x0, y0 = grid.tile_to_pixel(c0, r0)
+        x1, y1 = grid.tile_to_pixel(c1, r1)
+        half = 2 * s  # 홈 반폭
+        if saw.horizontal:
+            renderer.fill_shade(x0 - t / 2 + s, y0 - half, x1 + t / 2 - s, y0 + half, 0.75)
+            renderer.fill_rect(x0 - t / 2 + s, y0 - half - s, x1 + t / 2 - s, y0 - half, (150, 120, 88))  # 홈 아래 턱 빛
+        else:
+            renderer.fill_shade(x0 - half, y0 - t / 2 + s, x0 + half, y1 + t / 2 - s, 0.75)
+            renderer.fill_rect(x0 + half, y0 - t / 2 + s, x0 + half + s, y1 + t / 2 - s, (150, 120, 88))
+    for crusher in scene.crushers:
+        if not scene.on_screen(crusher.col, crusher.row, 2):
+            continue
+        x, y = grid.tile_to_pixel(crusher.col, crusher.row)
+        k = 1.0 - crusher.height  # 내려올수록 그림자가 짙고 커짐, 예고 중에도 짙어짐
+        size = t * (0.55 + 0.4 * max(k, crusher.warn_level * 0.6))
+        alpha = 0.25 + 0.45 * max(k, crusher.warn_level)
+        renderer.fill_shade(x - size / 2, y - size / 2.6, x + size / 2, y + size / 2.6, alpha)
+        if crusher.warn_level > 0.0 and crusher.height > 0.0:  # 예고: 칸 테두리가 붉게 깜빡임
+            if int(crusher.warn_level * 8) % 2 == 0:
+                for left, bottom, right, top in ((x - t / 2, y - t / 2, x + t / 2, y - t / 2 + s),
+                                                 (x - t / 2, y + t / 2 - s, x + t / 2, y + t / 2),
+                                                 (x - t / 2, y - t / 2, x - t / 2 + s, y + t / 2),
+                                                 (x + t / 2 - s, y - t / 2, x + t / 2, y + t / 2)):
+                    renderer.fill_rect(left, bottom, right, top, (200, 60, 40))
+
+
+def traps3_actors(scene) -> list:
+    actors = []
+    for saw in scene.saws:
+        cx, cy = saw.center
+        if scene.on_screen(cx, cy):
+            actors.append((cy - 0.5, lambda r, g, sw=saw: _draw_saw(r, g, sw)))
+    for crusher in scene.crushers:
+        if scene.on_screen(crusher.col, crusher.row, 2):
+            actors.append((crusher.row - 0.02, lambda r, g, c=crusher: _draw_crusher(r, g, c)))
+    return actors
+
+
+def _draw_saw(renderer, grid, saw) -> None:
+    """톱날: 홈에 반쯤 묻혀 빙글빙글 (PixelLab 강철 톱날을 돌림)."""
+    s = config.RENDER_SCALE
+    cx, cy = saw.center
+    x, y = grid.origin_x + cx * grid.tile_size, grid.origin_y + cy * grid.tile_size
+    size = 26 * s
+    renderer.draw_image_rotated(str(config.TRAP_IMAGE_DIR / "saw.png"), x, y + 3 * s, size, size, -saw.spin)
+
+
+def _draw_crusher(renderer, grid, crusher) -> None:
+    """천장 블록: 칸 위로 lift 칸 떠 있다가 내려찍힘. 위로는 사슬, 예고 중에는 덜컹임."""
+    s = config.RENDER_SCALE
+    t = grid.tile_size
+    x, _ = grid.tile_to_pixel(crusher.col, crusher.row)
+    bottom = grid.origin_y + crusher.row * t
+    lift = crusher.height * config.TRAP_CRUSHER["lift"] * t
+    shake = 0.0
+    if crusher.warn_level > 0.0 and crusher.height >= 1.0:
+        shake = (1 if int(crusher.warn_level * 24) % 2 else -1) * s * (0.5 + crusher.warn_level)
+    size = 48 * s
+    block_bottom = bottom + lift - 6 * s
+    top = block_bottom + size
+    renderer.fill_rect(x - s, top - 4 * s, x + s, top + 3 * t, (40, 30, 28))  # 사슬 (화면 위까지)
+    renderer.draw_image_centered(str(config.TRAP_IMAGE_DIR / "crusher.png"), x + shake, block_bottom + size / 2)

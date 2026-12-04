@@ -44,7 +44,9 @@ TRAP_WALLS = {ARROW_SLIT: "arrow_slits", FLAME_VENT: "flame_vents", BOULDER_HOLE
               RAIL: "rails"}
 PROPS = {"B": "barrel", "C": "crates", "I": "pillar"}  # 막는 소품 글자 → 그림 이름
 CHESTS = {"w": "wood", "x": "iron"}  # 상자 (2026-12-04): 나무·철, 지나갈 수 없음
-KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE, BACK_DOOR, NEXT_DOOR} | set(TRAP_WALLS) | set(PROPS) | set(CHESTS)
+# 함정 3차 (2026-12-04): 바닥 칸. 내려찍는 천장 블록·돌아다니는 톱날(홈의 한 칸)·무너지는 바닥
+FLOOR_TRAPS = {"X": "crushers", "Z": "saws", "V": "crumbles"}
+KNOWN_TILES = {WALL, FLOOR, PLAYER_START, DUMMY, GOLEM, SPIDER, SENTINEL, SPIKE, AXE, MINER, PLATE, BACK_DOOR, NEXT_DOOR} | set(TRAP_WALLS) | set(PROPS) | set(CHESTS) | set(FLOOR_TRAPS)
 
 
 class TileMap:
@@ -61,7 +63,8 @@ class TileMap:
                  trap_walls: dict[str, list[tuple[int, int]]] | None = None,
                  plates: list[tuple[int, int]] | None = None,
                  doors: dict[str, list[tuple[int, int]]] | None = None,
-                 chests: list[tuple[int, int, str]] | None = None) -> None:
+                 chests: list[tuple[int, int, str]] | None = None,
+                 floor_traps: dict[str, list[tuple[int, int]]] | None = None) -> None:
         if cols <= 0 or rows <= 0:
             raise ValueError("맵 크기는 1 이상이어야 합니다.")
         self.cols = cols
@@ -87,6 +90,10 @@ class TileMap:
         self.next_doors = list(doors.get(NEXT_DOOR, []))  # 다음 방으로 가는 문 (바닥 칸)
         self.props = list(props or [])  # 막는 소품 (칸, 칸, 그림 이름). 그 칸은 walls 에도 들어 있다
         self.chests = list(chests or [])  # 상자 (칸, 칸, 종류). 그 칸은 walls 에도 들어 있다
+        floor_traps = floor_traps or {}
+        self.crushers = list(floor_traps.get("crushers", []))  # 내려찍는 천장 블록 (바닥 칸)
+        self.saws = list(floor_traps.get("saws", []))  # 톱날 (홈의 한 칸, 바닥)
+        self.crumbles = list(floor_traps.get("crumbles", []))  # 무너지는 바닥 (바닥 칸)
 
     @classmethod
     def from_text(cls, text: str) -> TileMap:
@@ -111,6 +118,7 @@ class TileMap:
         doors: dict[str, list[tuple[int, int]]] = {BACK_DOOR: [], NEXT_DOOR: []}
         props: list[tuple[int, int, str]] = []
         chests: list[tuple[int, int, str]] = []
+        floor_traps: dict[str, list[tuple[int, int]]] = {name: [] for name in FLOOR_TRAPS.values()}
         start = None
         for i, line in enumerate(lines):
             row = rows - 1 - i
@@ -148,10 +156,12 @@ class TileMap:
                     trap_walls[TRAP_WALLS[ch]].append((col, row))
                 elif ch == PLATE:
                     plates.append((col, row))
+                elif ch in FLOOR_TRAPS:
+                    floor_traps[FLOOR_TRAPS[ch]].append((col, row))
                 elif ch in doors:
                     doors[ch].append((col, row))
         return cls(cols, rows, walls, start, dummies, golems, props, spiders, sentinels, spikes, axes, miners,
-                   trap_walls, plates, doors, chests)
+                   trap_walls, plates, doors, chests, floor_traps)
 
     @classmethod
     def load(cls, path: str | Path) -> TileMap:

@@ -1266,7 +1266,7 @@ TRAP_SPIKE = {"rest": 1.6, "warn": 0.6, "up": 0.6, "retract": 0.2, "damage": 15,
 TRAP_AXE = {"period": 2.6, "reach": 3, "damage": 20, "knock": 1, "knock_time": 0.15}
 TRAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "traps"
 # 박자 물결 (2026-11-30 1스테이지 미로, [제안]): 칸 (col + row) 하나마다 이만큼(초) 늦게 작동 → 줄지어 놓은 화살·불길·도끼가 차례로
-TRAP_WAVE = {"arrow": 0.25, "flame": 0.25, "axe": 0.35}
+TRAP_WAVE = {"arrow": 0.25, "flame": 0.25, "axe": 0.35, "crusher": 0.45, "saw": 0.6}
 # 옆벽 함정 그림 (PixelLab 48×48, 오른쪽을 향함): 오른쪽 visible 픽셀만 잘라 벽 가장자리에서 protrude 픽셀 바닥 쪽으로 나오게 (원본 픽셀)
 TRAP_SIDE_MOUNT = {"grate": {"size": (48, 48), "visible": 22, "protrude": 18, "lift": 0},
                    "slit": {"size": (48, 48), "visible": 20, "protrude": 16, "lift": 0}}
@@ -1286,6 +1286,13 @@ TRAP_FLAME = {"rest": 1.8, "warn": 0.7, "burn": 1.0, "length": 3, "damage": 10}
 #   초당 speed 칸으로 왕복(끝에서 pause 초 멈춤), 두 코일 사이 번개가 항상 이어져 방을 쓸고 지나감. 점프로만 넘음(하늘색).
 #   번개 줄이 칸 가운데에서 half 칸 안에 있을 때 그 줄을 덮음 (점프 체공 약 0.43초 > 2 × half / speed = 0.25초).
 #   끝에서 멈추면 끝 줄을 덮는 시간이 2 × half / speed + pause 로 늘어 점프로 못 넘으므로 pause 는 0 (바로 돌아섬)
+# 함정 3차 (2026-12-04 사용자 결정: 내려찍는 천장 블록 `X`·돌아다니는 톱날 `Z`·무너지는 바닥 `V`, 모두 주인공만, 피하는 법은 타이밍·자리). [제안]
+TRAP_CRUSHER = {"rest": 1.4, "warn": 0.8, "drop": 0.12, "hold": 0.5, "rise": 0.7, "hit_window": 0.15, "damage": 25,
+                "lift": 1.1}  # lift: 올라가 있을 때 블록이 바닥에서 뜬 높이 (칸)
+TRAP_CRUSHER_SHAKE = {"amplitude": 3, "duration": 0.15, "frequency": 22}
+TRAP_SAW = {"speed": 3.0, "spin": 900.0, "damage": 15, "knock": 1, "knock_time": 0.15}  # speed 칸/초, spin 도/초
+TRAP_CRUMBLE = {"crack": 0.55, "hole": 3.5, "mend": 0.5, "damage": 15}  # 밟고 crack 초 뒤 무너짐, hole 초 뒤 메우기 시작
+TRAP_CRUMBLE_RETURN_TIME = 0.2  # 초. 떨어지면 무너지는 바닥 밖 마지막 칸으로 되돌아가는 시간
 TRAP_TESLA = {"speed": 3.5, "pause": 0.0, "half": 0.25, "damage": 15}  # speed 2 → 3.5 (2026-12-01 사용자: 너무 느려 피하기 힘듦)
 # 함정 2차 그림 다시 (2026-11-30 사용자: 불이 땅에서 나옴·불 퀄, 바위 퀄·굴러가는 게 어색, 번개가 위에서 나옴)
 # 불줄기 flame_jet.png: PixelLab 이펙트, 오른쪽으로 뿜음 (게임이 방향마다 돌림). nozzle = 프레임 안 분출구 자리 (원본 픽셀)

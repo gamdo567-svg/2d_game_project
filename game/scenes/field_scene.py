@@ -28,6 +28,7 @@ from game.combat.enemy_attack import HIT, PARRIED
 from game.combat.strike import attack_tiles
 from game.combat.training_dummy import TrainingDummy
 from game.combat.traps import ArrowTrap, AxeTrap, BoulderTrap, FlameVent, SpikeTrap, TeslaPair, pair_teslas
+from game.combat.traps3 import CrumbleFloor, Crusher, SawBlade
 from game.audio.sounds import SoundQueue, monster_sounds
 from game.combat.web import WebField
 from game.effects.effect import ScreenShake, SpriteEffect
@@ -39,7 +40,8 @@ from game.enemies.spider import Spider
 from game.physics.collision import can_enter
 from game.ui.inventory_panel import InventoryPanel
 from game.scenes.door_draw import draw_doors
-from game.scenes.trap_draw import draw_trap_floor, draw_trap_projectiles, draw_trap_walls, trap_actors
+from game.scenes.trap_draw import (draw_trap_floor, draw_trap_projectiles, draw_trap_walls, draw_traps3_floor,
+                                   trap_actors, traps3_actors)
 from game.player.death import BANNER, DeathSequence
 from game.player.facing import Facing
 from game.player.player import Player, parry_spark_point
@@ -128,6 +130,12 @@ class FieldScene:
         self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
         self.tesla_pairs = [TeslaPair(a, b, frozenset(self.tile_map.rails), wall)
                             for a, b in pair_teslas(self.tile_map.teslas, wall)]
+        # 함정 3차 (2026-12-04): 내려찍는 천장 블록 X · 돌아다니는 톱날 Z · 무너지는 바닥 V (모두 주인공만)
+        self.crushers = [Crusher(c, r, wave["crusher"] * (c + r)) for c, r in self.tile_map.crushers]
+        self.saws = [SawBlade(c, r, wall, wave["saw"] * (c + r)) for c, r in self.tile_map.saws]
+        self.crumbles = [CrumbleFloor(c, r) for c, r in self.tile_map.crumbles]
+        self._crumble_tiles = {f.tile for f in self.crumbles}
+        self.safe_tile: tuple[int, int] | None = None  # 무너지는 바닥 밖에서 마지막으로 선 칸 (떨어지면 여기로)
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
@@ -160,10 +168,14 @@ class FieldScene:
             burning.append(self.player_tile)
         burning += [m.center for m in self.monsters if m.burn.burning and m.alive]
         burning += [(d.col + 0.5, d.row + 0.5) for d in self.dummies if d.burn.burning]
-        if not burning:
-            return {}
         px, py = self.player_tile
-        return {"burning_loop": min(burning, key=lambda p: (p[0] - px) ** 2 + (p[1] - py) ** 2)}
+        near = lambda points: min(points, key=lambda p: (p[0] - px) ** 2 + (p[1] - py) ** 2)  # noqa: E731
+        loops = {}
+        if burning:
+            loops["burning_loop"] = near(burning)
+        if self.saws:  # 톱날 도는 소리 (가장 가까운 톱날, 2026-12-04)
+            loops["saw_loop"] = near([s.center for s in self.saws])
+        return loops
 
     @property
     def player_tile(self) -> tuple[float, float]:
@@ -496,6 +508,39 @@ class FieldScene:
                 axe.on_hit()
                 self._knock_aside(attack, config.TRAP_AXE["knock_time"])  # 날이 가는 쪽으로 밀려남
         self._update_traps2(dt, tile)
+        self._update_traps3(dt, tile)
+
+    def _update_traps3(self, dt: float, tile) -> None:
+        """함정 3차 (2026-12-04): 천장 블록(내려찍는 순간)·톱날(지나가는 칸, 옆으로 튕김)·무너지는 바닥(구멍에 떨어지면 되돌아감)."""
+        for crusher in self.crushers:
+            crusher.update(dt)
+            if crusher.slammed:
+                if self._near(crusher.col, crusher.row):
+                    self.shake.start(**config.TRAP_CRUSHER_SHAKE)
+                    self._start_effects([SpriteEffect(config.MINER_DUST_EFFECT, crusher.col + 0.5, crusher.row + 0.3)])
+                self.sounds.emit("crusher_slam", crusher.col, crusher.row)
+            attack = crusher.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
+                crusher.has_hit = True
+        for saw in self.saws:
+            saw.update(dt, tile)
+            attack = saw.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
+                saw.on_hit()
+                self._knock_aside(attack, config.TRAP_SAW["knock_time"])
+        if tile not in self._crumble_tiles and self.can_enter(*tile):
+            self.safe_tile = tile
+        for floor in self.crumbles:
+            floor.update(dt, tile if not self.player.is_dead else None)
+            if floor.cracked:
+                self.sounds.emit("floor_crack", floor.col, floor.row)
+            if floor.collapsed:
+                self.sounds.emit("floor_collapse", floor.col, floor.row)
+                self._start_effects([SpriteEffect(config.MINER_DUST_EFFECT, floor.col + 0.5, floor.row + 0.4)])
+            attack = floor.attack()
+            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
+                if self.safe_tile is not None and not self.player.is_dead:  # 떨어짐: 들어오기 전 칸으로 되돌아감
+                    self.player.knockback_to(*self.safe_tile, config.TRAP_CRUMBLE_RETURN_TIME)
 
     def _update_traps2(self, dt: float, tile) -> None:
         """함정 2차 (2026-11-30): 화살(패링하면 부서짐)·불길(맞으면 불이 붙음)·바위(압력판, 맞으면 옆으로 튕김)·번개(점프로만)."""
@@ -719,6 +764,7 @@ class FieldScene:
         for axe in axes:  # 도끼 날 그림자 (바닥)
             self._draw_axe_shadow(renderer, axe)
         draw_trap_floor(renderer, grid, self)  # 함정 2차: 압력판·예고 칸·벽 구멍·바위 그림자
+        draw_traps3_floor(renderer, grid, self)  # 함정 3차: 무너지는 바닥·톱날 홈·천장 블록 그림자
         draw_doors(renderer, grid, self)  # 스테이지 방 문 (어두운 통로·닫힌 쇠창살)
         # 불줄기·화살은 벽보다 아래: 그린 뒤 벽 칸을 바탕 그림으로 다시 덮어 벽을 뚫고 보이지 않게 (2026-11-30 사용자)
         draw_trap_projectiles(renderer, grid, self)
@@ -739,6 +785,7 @@ class FieldScene:
         actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in spikes if s.frame > 0]
         actors += [(a.row + a.swing - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in axes]
         actors += trap_actors(self)  # 함정 2차: 화살·불기둥·바위·전기 기둥과 번개
+        actors += traps3_actors(self)  # 함정 3차: 톱날·천장 블록
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
             actors += [(row + 0.5, lambda r, g, row=row: self._draw_walltop_band(r, row))

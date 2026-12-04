@@ -49,6 +49,8 @@
 | `images/hud/you_died.png` | 직접 생성 (맑은 고딕 굵게 1 비트 도트 글자, `concepts/pixellab/player_death/build_death_text.py`) | 프로젝트 자체 제작 | YOU DIED 글자. D-080 |
 | `sounds/sfx/player_death.wav`, `you_died.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_death/`, `build_death_sfx.py`) | PixelLab 이용 약관 (구독) | 쓰러짐·YOU DIED 종소리. D-080 |
 | `sounds/sfx/shadow_teleport.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_shadow/`, `build_shadow_sfx.py`) | PixelLab 이용 약관 (구독) | 분신 텔포. D-081 |
+| `images/traps/crusher.png`, `saw.png`, `crumble_slab.png`, `crumble_crack.png`, `crumble_pit.png` | PixelLab 이미지 생성 (2026-12-04, 원본 `concepts/pixellab/traps3/`, `build_traps3.py`; 금 가는 장은 판석에 금을 더 그음) | PixelLab 이용 약관 (구독) | 함정 3차. D-084 |
+| `sounds/sfx/crusher_slam.wav`, `saw_loop.wav`, `floor_crack.wav`, `floor_collapse.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_traps3/`, `build_traps3_sfx.py`) | PixelLab 이용 약관 (구독) | 함정 3차. D-084 |
 | `images/chests/{wood,iron}_{closed,open}.png` | PixelLab 이미지 생성 (2026-12-04, 시드 88, 나무는 기존 소품 색을 팔레트로, 열린 그림은 뚜껑만 inpaint), 원본 `concepts/pixellab/chests/` | PixelLab 이용 약관 (구독) | 상자. `build_chests.py`. D-078 |
 | `sounds/sfx/chest_open.wav`, `loot_pickup.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_chest/`, `build_chest_sfx.py`) | PixelLab 이용 약관 (구독) | 상자 열기·아이템 획득. D-078 |
 | `images/inventory/bag_grid.png`, `images/inventory/text/*.png` | Claude Code 가 계산으로 만듦 (2026-12-04, `concepts/pixellab/inventory/build_inventory_text.py`). 글자 모양은 Windows 맑은 고딕 굵게(글꼴 파일은 저장소에 넣지 않음)를 1 비트로 찍어 키움 | 프로젝트 소유 (글꼴로 찍은 글자 그림) | 가방 격자, 제목·칸 번호·아이템 이름·설명 글자. D-072 |

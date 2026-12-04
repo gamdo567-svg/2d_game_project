@@ -248,12 +248,104 @@ class Maze:
         a2 = wall_trap(lanes[2], 'L')
         if ar and a2:
             recipes.append([ar, a2] + [cross(mid, q) + ('^',) for q in across])
+        # 함정 3차 (2026-12-04 사용자: 함정 종류를 더): ⑥ 천장 블록 둘 + 가시 / ⑦ 무너지는 바닥 + 불길 / ⑧ 두 줄 톱날 / ⑨ 블록 + 무너지는 바닥
+        recipes.append([cross(mid, q) + ('X',) for q in across] + [cross(lanes[2], q) + ('^',) for q in across])
+        crumble = [t + ('V',) for t in tiles]
+        recipes.append(crumble + ([f] if f else []))
+        saws = [cross(mid, q) + ('Z',) for q in across]
+        if self._saw_ok(saws, horizontal):
+            recipes.append(saws)
+        recipes.append([cross(mid, q) + ('X',) for q in across] + [cross(p, q) + ('V',) for p in (lanes[0], lanes[2])
+                                                                   for q in across])
         if not recipes:
             return False
         for c, r, ch in self.rng.choice(recipes):
             g[r][c] = ch
         self.trapped.add((a, b))
         return True
+
+    def _saw_ok(self, saws, horizontal: bool) -> bool:
+        """톱날 홈이 통로를 따라 (지나가는 쪽으로) 4칸 이상 곧게 이어지는지 (홈은 게임과 같은 saw_track)."""
+        from game.combat.traps3 import saw_track
+        g = self.room.g
+        is_wall = lambda cc, rr: not (0 <= cc < self.room.w and 0 <= rr < self.room.h) or g[rr][cc] in WALLISH  # noqa: E731
+        for c, r, _ in saws:
+            along, lo, hi = saw_track(c, r, is_wall)
+            if along != horizontal or hi - lo < 3:
+                return False
+        return True
+
+    def arrow_corridors(self, count: int) -> None:
+        """긴 곧은 통로(미로 칸 4개 이상 곧게 이어짐) 끝 벽에 화살 벽 두 줄 — 통로를 따라 쏨 (2026-12-04 사용자: 화살도 늘림)."""
+        runs = []
+        for (i, j) in self.links:
+            for di, dj in ((1, 0), (0, 1)):
+                if (i - di, j - dj) in self.links.get((i, j), set()):
+                    continue  # 이어진 줄의 처음 칸에서만 셈
+                cells = [(i, j)]
+                while (cells[-1][0] + di, cells[-1][1] + dj) in self.links[cells[-1]]:
+                    cells.append((cells[-1][0] + di, cells[-1][1] + dj))
+                if len(cells) >= 4 and not any(self.in_chamber(c) for c in cells):
+                    runs.append((cells, (di, dj)))
+        self.rng.shuffle(runs)
+        placed = 0
+        for cells, (di, dj) in runs:
+            if placed >= count:
+                return
+            for end, sign in ((cells[-1], 1), (cells[0], -1)):
+                i, j = end
+                if di:
+                    c = CELL * (i + 1) if sign > 0 else CELL * i
+                    spots = [(c, 1 + CELL * j), (c, 2 + CELL * j)]
+                    d = (-sign, 0)
+                else:
+                    r = CELL * (j + 1) if sign > 0 else CELL * j
+                    spots = [(1 + CELL * i, r), (2 + CELL * i, r)]
+                    d = (0, -sign)
+                if all(self._wall_trap_ok(c, r, d) for c, r in spots):
+                    for c, r in spots:
+                        self.room.g[r][c] = 'L'
+                    placed += 1
+                    break
+
+    def reachable(self) -> bool:
+        """입구 → 출구가 이어지는지 (함정 무시, 벽·레일·소품만)."""
+        tm_start = (self.entry_tile, 0)
+        g = self.room.g
+        seen, queue = {tm_start}, deque([tm_start])
+        goal = (self.exit_tile, self.room.h - 1)
+        while queue:
+            c, r = queue.popleft()
+            if (c, r) == goal:
+                return True
+            for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (c + dc, r + dr)
+                if 0 <= n[0] < self.room.w and 0 <= n[1] < self.room.h and n not in seen and g[n[1]][n[0]] not in WALLISH:
+                    seen.add(n)
+                    queue.append(n)
+        return False
+
+    def extra_rooms(self, teslas: int, boulders: int) -> None:
+        """테슬라 방·바위 미끄럼틀을 더 틈 (2026-12-04 사용자: 미로에 거의 안 나옴). 다른 방과 겹치지 않는 곳, 입구·출구 줄은 피함.
+        레일이 옆 이음목을 막아 출구에 못 가게 되면 되돌림."""
+        wants = ['tesla'] * teslas + ['boulder'] * boulders
+        for kind in wants:
+            for _ in range(40):
+                w, h = (self.rng.randint(4, 6), self.rng.randint(3, 4)) if kind == 'tesla' else (2, self.rng.randint(6, 9))
+                i0 = self.rng.randint(1, self.cw - w - 1)
+                j0 = self.rng.randint(1, self.ch - h - 2)
+                rect = (i0, j0, i0 + w - 1, j0 + h - 1)
+                if any(not (rect[2] + 1 < a[0] or a[2] + 1 < rect[0] or rect[3] + 1 < a[1] or a[3] + 1 < rect[1])
+                       for a in self.chambers):
+                    continue
+                saved = [row[:] for row in self.room.g]
+                links = {k: set(v) for k, v in self.links.items()}
+                self.open_chamber(*rect)
+                ok = self.tesla_chamber(rect) if kind == 'tesla' else self.boulder_chute(rect)
+                if ok and self.reachable():
+                    break
+                self.room.g, self.links = saved, links
+                self.chambers.pop()
 
     def route(self, start, goal) -> tuple[int, list]:
         """check 와 같은 0-1 BFS: (지나야 하는 함정 구간 수, 그 길의 칸들)."""
@@ -386,10 +478,12 @@ def generated(cw: int, ch: int, min_traps: int, seed: int, chambers: list, entry
     for rect in chambers:
         m.open_chamber(*rect)
     entry, exit_cell = m.doors(entry_i)
+    m.entry_tile, m.exit_tile = 1 + CELL * entry[0], 1 + CELL * exit_cell[0]
     return m, entry, exit_cell
 
 
-def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.12) -> Room:
+def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.25, teslas: int = 1, boulders: int = 1,
+           arrows: int = 6) -> Room:
     """상자(입구에서 먼 막다른 길 끝, 나무 → 철 순) + 그 들머리 함정, 그리고 가장 쉬운 길에 함정을 채움."""
     dist = m.distances(entry)
     ends = sorted((c for c in m.dead_ends() if c not in (entry, exit_cell) and c[1] > 0),
@@ -402,6 +496,8 @@ def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.12) ->
             break
     for k, (i, j) in enumerate(picked):
         m.room.put(1 + CELL * i, 1 + CELL * j, 'x' if k == 0 else 'w')
+    m.extra_rooms(teslas, boulders)
+    m.arrow_corridors(arrows)
     m.guard_dead_ends(picked)
     start = (1 + CELL * entry[0], 0)
     goal = (1 + CELL * exit_cell[0], m.room.h - 1)
@@ -427,7 +523,7 @@ def room2() -> Room:
     m.boulder_chute(m.chambers[0])
     m.boulder_chute(m.chambers[1])
     m.tesla_chamber(m.chambers[2])
-    return finish(m, entry, ex, chests=4, density=0.18)  # 함정 회랑: 가장 촘촘히
+    return finish(m, entry, ex, chests=4, density=0.35, teslas=2, boulders=2, arrows=10)  # 함정 회랑: 가장 촘촘히
 
 
 def room3() -> Room:
@@ -495,8 +591,14 @@ def trap_bfs(room: Room, start) -> tuple[dict, dict]:
     for i, tiles in enumerate(zones):
         for t in tiles:
             groups.setdefault(t, set()).add(i)
+    zones2 = ([{c.tile} for c in scene.crushers] + [set(s.track) for s in scene.saws])  # 함정 3차 (2026-12-04)
+    for i, tiles in enumerate(zones2):
+        for t in tiles:
+            groups.setdefault(t, set()).add(('t3', i))
     for s in scene.spikes:  # 붙어 있는 가시는 한 구간
         groups.setdefault((s.col, s.row), set()).add('spikes')
+    for f in scene.crumbles:  # 붙어 있는 무너지는 바닥도 한 구간
+        groups.setdefault(f.tile, set()).add('crumbles')
     body = set()
     for mo in scene.monsters:
         body |= mo.tiles

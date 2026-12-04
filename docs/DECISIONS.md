@@ -1646,6 +1646,20 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-084 함정 3차 (2026-12-04)
+
+- 사용자 결정: 내려찍는 천장 블록·돌아다니는 톱날·무너지는 바닥, 배치 약 2배, 화살·바위·테슬라도 늘림.
+- 로직 `game/combat/traps3.py` (`Crusher`·`SawBlade`·`CrumbleFloor`, 공격은 기존 함정처럼 `EnemyAttack(**UNAVOIDABLE)` →
+  `Player.receive_attack`, 방벽에 막힘). 맵 글자는 바닥 칸 `X`·`Z`·`V` (`tile_map.FLOOR_TRAPS`), 박자 물결 `TRAP_WAVE` crusher·saw.
+- 무너지는 바닥: 장면이 매 프레임 `safe_tile`(무너지는 바닥이 아니고 들어갈 수 있는 칸)을 기억 → 구멍에서 맞으면 `knockback_to(safe_tile)`.
+  톱날 홈은 `saw_track`(그 칸을 지나는 가로·세로 바닥 줄 중 긴 쪽), 생성기는 홈이 통로를 따라 4칸 이상일 때만 톱날을 놓음.
+- 생성기: 묶음 ⑥~⑨ 추가, `sprinkle` 밀도 0.12 → 0.25 (1-2 0.18 → 0.35), `arrow_corridors`(곧은 통로 미로 칸 4개 이상 끝 벽에 화살 두 줄,
+  통로를 따라 쏘는지 open_direction 으로 확인), `extra_rooms`(겹치지 않는 자리에 테슬라 방·바위 미끄럼틀, 레일이 길을 막으면 되돌림).
+  `trap_bfs` 구간에 블록·톱날 홈·무너지는 바닥(붙은 것은 한 구간) 추가.
+- 그림 `assets/concepts/pixellab/traps3/build_traps3.py` → `images/traps/crusher·saw·crumble_*.png` (금 가는 장은 판석에 금을 더 그음),
+  그리기 `trap_draw.draw_traps3_floor`·`traps3_actors` (화면 밖은 안 그림). 소리 `build_traps3_sfx.py` (톱날은 이음매 없는 반복).
+- 테스트 `tests/test_traps3.py`.
+
 ## D-083 몬스터 길찾기 (2026-12-04)
 
 - 사용자: 큰 미로에서 벽 너머 주인공을 쫓아오지 않고 벽에 부딪혀 있음. 예전 이동은 차이가 큰 축으로 한 칸(탐욕)이라 막다른 벽에서 멈춤.
