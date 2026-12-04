@@ -123,3 +123,27 @@ class SceneCrumbleFallTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PairTimingTest(unittest.TestCase):
+    """둘씩 붙은 도끼·화살 (2026-12-04 사용자: 타이밍을 더 어긋나게 해 사이로 피하게)."""
+
+    def test_adjacent_pairs_half_period_apart(self):
+        from game.scenes.field_scene import pair_offset
+        for kind, period, split in (("axe", config.TRAP_AXE["period"], 0.25), ("arrow", config.TRAP_ARROW["period"], 0.5)):
+            wave = config.TRAP_WAVE[kind]
+            # 미로 생성기가 놓는 짝: 같은 칸 안 가로 둘 (1+3i, 2+3i) / 세로 둘 / 벽 줄 위 둘
+            for (c, r), (c2, r2) in (((4, 7), (5, 7)), ((7, 4), (7, 5)), ((6, 1), (6, 2)), ((1, 6), (2, 6))):
+                gap = (pair_offset(wave, period, c2, r2, split) - pair_offset(wave, period, c, r, split)) % period
+                self.assertAlmostEqual(min(gap, period - gap), period * split, msg=(kind, c, r))
+
+    def test_axe_pair_never_both_in_middle(self):
+        lines = ["#####", "#...#", "#...#", "#...#", "#AA.#", "#...#", "#...#", "#...#", "#####"]
+        scene = FieldScene(tile_map=TileMap.from_text("\n".join(lines) + "\n"), respawn=False)
+        a, b = scene.axes
+        both = 0
+        for _ in range(round(config.TRAP_AXE["period"] / DT)):
+            a.update(DT)
+            b.update(DT)
+            both += abs(a.swing) < 1 and abs(b.swing) < 1
+        self.assertEqual(both, 0)  # 두 날이 한꺼번에 가운데 줄을 막지 않음 → 사이로 지나갈 틈

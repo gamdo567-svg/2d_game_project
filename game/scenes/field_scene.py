@@ -52,6 +52,14 @@ from game.world.grid import Grid
 from game.world.tile_map import TileMap
 
 
+def pair_offset(wave: float, period: float, col: int, row: int, split: float = 0.5) -> float:
+    """함정 박자 (2026-12-04 사용자: 둘씩 붙은 도끼·화살을 더 어긋나게 해 사이로 피하게): 같은 3×3 묶음(미로 한 칸) 안에서 바로 옆에 붙은
+    두 함정은 (col + row) 홀짝이 달라 주기의 split 만큼 어긋나고, 묶음이 멀어질수록 wave 초씩 늦어 물결처럼 이어짐.
+    화살은 반 주기(번갈아 쏨), 진자 도끼는 4분의 1 주기 (반 주기면 두 날이 가운데를 동시에 지나감 → 한 날이 가운데일 때 다른 날은 끝)."""
+    block = (col - 1) // 3 + (row - 1) // 3
+    return wave * 3 * block + period * split * ((col + row) % 2)
+
+
 def load_torches(path: str) -> dict | None:
     """맵 그림을 만들 때 내보낸 횃불 자리 (없으면 None)."""
     if not os.path.exists(path):
@@ -122,10 +130,14 @@ class FieldScene:
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
         # 박자 물결 (2026-11-30 1스테이지 미로): 같은 종류 함정은 자리(col + row)마다 조금씩 늦게 작동해 줄지어 놓으면 물결처럼 이어짐
         wave = config.TRAP_WAVE
-        self.axes = [AxeTrap(c, r, wave["axe"] * (c + r), is_wall=self.tile_map.is_wall) for c, r in self.tile_map.axes]
+        axe_period = config.TRAP_AXE["period"]
+        self.axes = [AxeTrap(c, r, pair_offset(wave["axe"], axe_period, c, r, 0.25), is_wall=self.tile_map.is_wall)
+                     for c, r in self.tile_map.axes]
         # 함정 2차 (2026-11-30): 화살 발사 벽 L · 불길 분출구 F · 바위 구멍 K + 압력판 O · 전기 기둥 T 한 쌍 (모두 주인공만 맞음)
         wall = self.tile_map.is_wall
-        self.arrow_traps = [ArrowTrap(c, r, wall, wave["arrow"] * (c + r)) for c, r in self.tile_map.arrow_slits]
+        arrow_period = config.TRAP_ARROW["period"]
+        self.arrow_traps = [ArrowTrap(c, r, wall, pair_offset(wave["arrow"], arrow_period, c, r))
+                            for c, r in self.tile_map.arrow_slits]
         self.flame_vents = [FlameVent(c, r, wall, wave["flame"] * (c + r)) for c, r in self.tile_map.flame_vents]
         self.boulder_traps = [BoulderTrap(c, r, wall) for c, r in self.tile_map.boulder_holes]
         self.tesla_pairs = [TeslaPair(a, b, frozenset(self.tile_map.rails), wall)
