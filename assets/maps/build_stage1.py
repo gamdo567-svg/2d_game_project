@@ -571,8 +571,8 @@ def finish(m: Maze, entry, exit_cell, chests: int = 3, density: float = 0.25, te
 
 
 def room1() -> Room:
-    """1-1 입구 미궁 (69×49, 통로 폭 3): 미로 + 곡괭이꾼 방 둘 + 빈 넓은 방. 출구는 위 벽 먼 곳."""
-    m, entry, ex = generated(17, 12, 11, seed=1101, chambers=[(2, 3, 4, 5), (11, 7, 14, 9)], entry_i=8, plain=3)
+    """1-1 입구 미궁 (57×41, 통로 폭 3): 미로 + 곡괭이꾼 방 둘 + 빈 넓은 방. 출구는 위 벽 먼 곳."""
+    m, entry, ex = generated(14, 10, 9, seed=1101, chambers=[(2, 2, 4, 4), (9, 5, 11, 7)], entry_i=7, plain=2)
     m.place(m.chambers[0], 'M')
     m.place(m.chambers[1], 'M')
     for chb in m.chambers[:2]:
@@ -581,9 +581,9 @@ def room1() -> Room:
 
 
 def room2() -> Room:
-    """1-2 함정 회랑 (89×53, 몬스터 없음): 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나 (+ 더 놓는 장치 방)."""
-    m, entry, ex = generated(22, 13, 21, seed=1202, chambers=[(6, 3, 7, 8), (15, 5, 16, 10), (9, 9, 12, 11)],
-                             entry_i=2, plain=3)
+    """1-2 함정 회랑 (73×41, 몬스터 없음): 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나 (+ 더 놓는 장치 방)."""
+    m, entry, ex = generated(18, 10, 17, seed=1202, chambers=[(4, 2, 5, 6), (12, 3, 13, 8), (7, 6, 10, 8)],
+                             entry_i=2, plain=2)
     m.boulder_chute(m.chambers[0])
     m.boulder_chute(m.chambers[1])
     m.tesla_chamber(m.chambers[2])
@@ -591,9 +591,9 @@ def room2() -> Room:
 
 
 def room3() -> Room:
-    """1-3 수비대 막사 (77×53): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
-    m, entry, ex = generated(19, 13, 13, seed=1303,
-                             chambers=[(7, 1, 10, 3), (1, 5, 5, 8), (13, 6, 17, 9), (8, 10, 10, 11)], entry_i=9, plain=3)
+    """1-3 수비대 막사 (61×41): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
+    m, entry, ex = generated(15, 10, 10, seed=1303,
+                             chambers=[(6, 1, 9, 2), (1, 4, 4, 6), (10, 4, 13, 7), (6, 7, 8, 8)], entry_i=7, plain=2)
     m.tesla_chamber(m.chambers[0])
     m.place(m.chambers[1], 'G')
     m.place(m.chambers[2], 'H')
@@ -604,9 +604,9 @@ def room3() -> Room:
 
 
 def room4() -> Room:
-    """1-4 균열 동굴 (89×57): 큰 거미 동굴, 테슬라 방, 바위 미끄럼틀, 곡괭이꾼 문지기 방."""
-    m, entry, ex = generated(22, 14, 16, seed=1404,
-                             chambers=[(8, 5, 12, 8), (1, 9, 5, 11), (18, 2, 19, 8), (14, 11, 17, 12)], entry_i=2, plain=3)
+    """1-4 균열 동굴 (73×45): 큰 거미 동굴, 테슬라 방, 바위 미끄럼틀, 곡괭이꾼 문지기 방."""
+    m, entry, ex = generated(18, 11, 13, seed=1404,
+                             chambers=[(6, 4, 10, 6), (1, 7, 4, 8), (14, 1, 15, 6), (11, 8, 13, 9)], entry_i=2, plain=2)
     m.place(m.chambers[0], 'S', -1, -1)
     m.pillars(m.chambers[0], 5)
     m.tesla_chamber(m.chambers[1])
@@ -616,8 +616,8 @@ def room4() -> Room:
 
 
 def room5() -> Room:
-    """1-5 최후의 방 (73×49): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
-    m, entry, ex = generated(18, 12, 11, seed=1505, chambers=[(5, 6, 12, 10), (1, 1, 3, 3), (14, 1, 16, 3)], entry_i=9, plain=3)
+    """1-5 최후의 방 (57×41): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
+    m, entry, ex = generated(14, 10, 9, seed=1505, chambers=[(4, 4, 9, 8), (1, 1, 2, 2), (11, 1, 12, 2)], entry_i=7, plain=2)
     arena = m.chambers[0]
     m.place(arena, 'G', -8, 0)
     m.place(arena, 'H', 8, 0)
