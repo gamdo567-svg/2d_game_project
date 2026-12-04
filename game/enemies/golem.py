@@ -117,6 +117,7 @@ class Golem:
                  rng: random.Random | None = None, dormant: bool = False) -> None:
         self.spawn = (col, row)
         self.respawns = True  # 스테이지 방에서는 False: 죽으면 다시 나타나지 않음 (2026-11-30)
+        self.calm = False  # True 면 하던 공격만 마치고 새 행동 없이 쉼 (주인공이 쓰러짐, 2026-12-04 사용자)
         self.starts_dormant = dormant  # True 면 휴면으로 시작하고, 죽었다 다시 나타날 때도 휴면 (어그로 시스템)
         self.aggro_mark_age = -1.0  # 붉은 ! 가 뜬 뒤 흐른 시간 (음수면 없음)
         self.width, self.height = config.GOLEM_BODY  # 몸 칸 수 (가로, 세로). (col, row) 가 왼쪽 아래 = 발 칸
@@ -452,6 +453,9 @@ class Golem:
         self.target_tiles = frozenset()
 
     def _decide(self, player_tile: Tile, can_place: Callable[[int, int], bool]) -> None:
+        if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
+            self._rest()
+            return
         dist = self.distance_to(player_tile)
         if config.GOLEM_LASER_ENABLED and (self.laser_charged or dist > config.GOLEM_LASER_FAR):
             self._windup(LASER, player_tile)

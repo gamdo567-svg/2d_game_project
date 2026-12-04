@@ -65,6 +65,7 @@ class Miner:
                  rng: random.Random | None = None, dormant: bool = False) -> None:
         self.spawn = (col, row)
         self.respawns = True  # 스테이지 방에서는 False: 죽으면 다시 나타나지 않음 (2026-11-30)
+        self.calm = False  # True 면 하던 공격만 마치고 새 행동 없이 쉼 (주인공이 쓰러짐, 2026-12-04 사용자)
         self.starts_dormant = dormant
         self.width, self.height = config.MINER_BODY
         self.is_wall = is_wall
@@ -381,6 +382,9 @@ class Miner:
 
     # ----- 고르기 -----
     def _decide(self, player_tile: Tile, can_place) -> None:
+        if self.calm:  # 주인공이 쓰러짐: 새로 다가가거나 공격하지 않고 그 자리에서 쉼
+            self._rest()
+            return
         facing = self.desired_facing(player_tile)
         options = []
         if self.slam_cooldown <= 0.0 and player_tile in self.line_area(facing, config.MINER_SLAM["depth"]):

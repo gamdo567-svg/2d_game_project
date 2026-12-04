@@ -377,6 +377,8 @@ class FieldScene:
     def _start_death(self) -> None:
         self.death = DeathSequence()
         self.aggro.target = None  # 끌던 몬스터의 어그로가 풀림 (부활하면 그 방 몬스터는 처음 상태)
+        for monster in self.monsters:
+            monster.calm = True  # 하던 공격만 마치고 쉼 (2026-12-04 사용자: 쓰러진 몸을 계속 공격해 어색함)
         self.inventory_panel.open = False
         self.door_request = None
         self.sounds.emit("player_death")

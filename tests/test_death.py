@@ -161,6 +161,28 @@ class SceneDeathTest(unittest.TestCase):
         self.assertNotEqual((miner.state, miner.state_left), before)
         self.assertIsNone(room.aggro.target)
 
+    def test_monsters_finish_attack_then_rest(self):
+        """쓰러지면 몬스터는 하던 공격만 마치고 새 행동 없이 쉼 (2026-12-04 사용자: 쓰러진 몸을 계속 공격해 어색함)."""
+        room = self.room
+        miner = room.miners[0]
+        room.aggro.on_hit(miner)
+        self.player.enter_room(room.grid, 5, 2, Facing.DOWN, room.can_enter)  # 곡괭이꾼 바로 위
+        idle(self.stage, 2.0)  # 깨어나 공격을 시작
+        kill(self.player)
+        rested = False
+        inp = InputState()
+        for _ in range(round(4.5 / DT)):  # 부활(쓰러짐 + 판 4.7초) 전까지
+            inp.begin_frame()
+            self.stage.update(DT, inp)
+            if miner.state == "rest":
+                rested = True  # 하던 공격(박힌 곡괭이 뽑기까지)을 마침
+            elif rested:
+                self.fail(f"쉬다가 새 행동: {miner.state}")
+            if rested:
+                self.assertEqual(miner.attacks, [])
+        self.assertTrue(miner.calm)
+        self.assertTrue(rested)
+
     def test_g_while_dead_does_not_open_inventory_or_chest(self):
         kill(self.player)
         idle(self.stage, DT * 2)
