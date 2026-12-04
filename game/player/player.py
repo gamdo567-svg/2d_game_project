@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import math
+import random
 from pathlib import Path
 
 import os
@@ -36,7 +37,7 @@ from game.player.shadow_clone import ShadowClones
 from game.player.enchant_fx import EnchantFX
 from game.player.sword_dark import DarkField
 from game.player.sword_lightning import DARK_PALETTE, PLASMA_PALETTE, SWORD_SHAPE, BladeShape, LightningField
-from game.player.state_machine import (ATTACK, DODGE, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
+from game.player.state_machine import (ATTACK, DODGE, DRINK, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
                                        PlayerStateMachine)
 from game.world.grid import Grid
 
@@ -168,7 +169,7 @@ SHADOW_PATH = str(config.PLAYER_IMAGE_DIR / "shadow.png")
 # 입력을 기억해 두는 행동 (PLAYER_INPUT_BUFFER_TIME)
 BUFFERED_ACTIONS = (Action.ATTACK, Action.PARRY, Action.DODGE, Action.JUMP, Action.ENCHANT)
 # 전용 그림이 아직 없는 상태 -> 대신 쓸 그림 상태. 패링은 공격 모션과 함께 만들 때까지 서 있는 그림(첫 프레임).
-SPRITE_FALLBACK = {PARRY: IDLE, HURT: IDLE, ENCHANT: IDLE}  # 속성 입히기는 패링 막기 자세(그림이 없으면 서기)
+SPRITE_FALLBACK = {PARRY: IDLE, HURT: IDLE, ENCHANT: IDLE, DRINK: IDLE}  # 속성 입히기는 패링 막기 자세(그림이 없으면 서기)
 # 대신 쓰는 그림을 자기 애니메이션 프레임으로 재생하는 상태 (나머지는 첫 프레임에 멈춤)
 ANIMATED_FALLBACK = {DODGE}
 # 좌우가 비대칭인 상태: 왼쪽을 볼 때 측면을 뒤집지 않고 전용 그림(side_left)을 쓴다.
@@ -197,6 +198,15 @@ class Player:
         self._trail_clock = 0.0
         self.afterimages: list[Afterimage] = []
         self.hurt = TimedAction(config.PLAYER_HURT_TIME, 1)
+        self.drink = TimedAction(config.POTION_DRINK_TIME, 1)  # 포션 마시기 (2026-12-04)
+        self.drinking: str | None = None  # 마시는 중인 포션 종류
+        self.drink_started = False
+        self.potion_drunk: str | None = None
+        self.regens: list[list[float]] = []  # 천천히 회복 [남은 회복량, 남은 시간]
+        self._regen_carry = 0.0
+        self.heal_events: list[int] = []  # 이번 프레임에 찬 체력 (장면이 초록 숫자로)
+        self.regen_sparks: list[list[float]] = []  # 회복 중 몸에서 피어오르는 빛 [x, y(원본 픽셀, 발 밑 기준), 나이, 수명]
+        self._fx_rng = random.Random()
         self.enchant = SwordEnchant()  # 검 속성 (1·2·3 으로 룬 칸 고르기, E 입히기)
         self.inventory = Inventory.starting()  # 가방 칸 + 검의 룬 칸 3 (2026-12-03)
         self.sync_runes()
@@ -242,6 +252,7 @@ class Player:
             DODGE: self.dodge,
             HURT: self.hurt,
             ENCHANT: self.enchant,
+            DRINK: self.drink,
         }
         self._buffer: dict[Action, float] = {}  # 입력 기억: 행동 → 남은 시간
         self.fsm = PlayerStateMachine(on_state_changed=self._on_state_changed)
@@ -276,10 +287,60 @@ class Player:
         return sword.weapon if sword is not None else config.PLAYER_WEAPON
 
     def heal(self, amount: int) -> int:
-        """체력 회복 (검은 번개 흡수, 2026-12-04). 실제로 찬 양을 돌려준다."""
+        """체력 회복 (검은 번개 흡수·포션, 2026-12-04). 실제로 찬 양을 돌려준다 (heal_events 에도 남김)."""
         before = self.hp
         self.hp = min(self.max_hp, self.hp + max(0, amount))
+        if self.hp > before:
+            self.heal_events.append(self.hp - before)
         return self.hp - before
+
+    def start_drink(self, kind: str) -> bool:
+        """포션 마시기 시작 (인벤 오른쪽 클릭). 서 있거나 걷는 중이고 그 포션이 있을 때만. 포션은 다 마셔야 줄어듦."""
+        if self.state not in FREE_STATES or kind not in config.POTIONS:
+            return False
+        if not any(getattr(i, "kind", None) == kind and getattr(i, "count", 0) > 0 for i in self.inventory.bag.values()):
+            return False
+        self.drinking = kind
+        self.drink_started = True  # 장면이 소리를 내고 지움
+        self.combo.cancel_window()
+        self.fsm.trigger("drink")
+        return True
+
+    def _finish_drink(self) -> None:
+        kind, self.drinking = self.drinking, None
+        if kind is None or not self.inventory.take_potion(kind):
+            return
+        spec = config.POTIONS[kind]
+        if spec["over"] > 0.0:
+            self.regens.append([float(spec["heal"]), spec["over"]])  # 천천히 (여러 병이면 겹쳐 참)
+        else:
+            self.heal(spec["heal"])
+        self.potion_drunk = kind
+
+    def _update_regen(self, dt: float) -> None:
+        """천천히 회복: 남은 양을 남은 시간에 고르게 나눠 채우고, 몸에서 초록 빛이 피어오름."""
+        amount = 0.0
+        for regen in self.regens:
+            step = min(dt, regen[1])
+            gain = regen[0] * step / regen[1] if regen[1] > 0 else regen[0]
+            regen[0] -= gain
+            regen[1] -= step
+            amount += gain
+        self.regens = [r for r in self.regens if r[1] > 1e-6 and r[0] > 1e-6]
+        self._regen_carry += amount
+        if not self.regens and self._regen_carry > 0.0:  # 다 찼으면 소수점에 남은 몫을 반올림해 마저 (50 이 49 로 끝나지 않게)
+            self._regen_carry = float(round(self._regen_carry))
+        whole = int(self._regen_carry + 1e-9)
+        if whole:
+            self._regen_carry -= whole
+            self.heal(whole)
+        if self.regens and self._fx_rng.random() < config.POTION_REGEN_SPARK_RATE * dt:
+            self.regen_sparks.append([self._fx_rng.uniform(-9, 9), self._fx_rng.uniform(2, 30), 0.0,
+                                      self._fx_rng.uniform(0.6, 1.0)])
+        for spark in self.regen_sparks:
+            spark[1] += 22 * dt
+            spark[2] += dt
+        self.regen_sparks = [p for p in self.regen_sparks if p[2] < p[3]]
 
     def _rune_max_hp(self) -> int:
         return round(config.PLAYER_MAX_HP * self.inventory.stat_scale("vitality"))
@@ -324,6 +385,9 @@ class Player:
         self.posture.update(dt)
         self.effect_clock += dt
         self.shake_requests = []
+        self.heal_events = []
+        self.potion_drunk: str | None = None  # 이번 프레임에 다 마신 포션 (소리)
+        self._update_regen(dt)
         self.discharge_requested = False  # 이번 프레임에 검의 번개를 껐는지 (전기 방전, 장면이 처리)
         self.plasma_strike_requested = False
         self.fx.update(dt)
@@ -423,6 +487,9 @@ class Player:
             self.fsm.trigger("end_hurt")
         elif self.state == ENCHANT and self.enchant.finished:
             self.fsm.trigger("end_enchant")
+        elif self.state == DRINK and self.drink.finished:
+            self._finish_drink()  # 다 마신 순간 효과 (맞아서 끊기면 포션은 그대로)
+            self.fsm.trigger("end_drink")
         elif self.state == DODGE and self.dodge.finished and not self.mover.is_moving:
             self.fsm.trigger("end_dodge")
             self.dodge_cooldown_left = 0.0 if self._perfect_this_dodge else config.PLAYER_DODGE_COOLDOWN
@@ -625,6 +692,8 @@ class Player:
         self._prev_state = state
         if state == PARRY:
             self.parry_succeeded = False
+        if state != DRINK:
+            self.drinking = None  # 다 마시기 전에 끊기면 포션을 쓰지 않음
         if state != ENCHANT:
             self.enchant.interrupt()  # 다 차오르기 전에 끊기면 입히지 않음
             self._pending_fx = []  # 그리기 전에 끊겼으면 다음 입히기로 넘기지 않음
@@ -638,6 +707,8 @@ class Player:
         self._draw_clones(renderer)
         self._draw_flames(renderer, behind=True)
         self._draw_body(renderer)
+        self._draw_potion(renderer)  # 포션을 마시는 중이면 손에 든 병 (2026-12-04)
+        self._draw_regen(renderer)
         self._draw_flames(renderer, behind=False)
         self._draw_fx(renderer)  # 입히기 폭발·털어내기 입자는 늘 맨 위에 (동작이 끝난 뒤에도 날아감)
 
@@ -672,6 +743,55 @@ class Player:
                 span = round(math.sqrt(max(0, r * r - py * py)))
                 renderer.fill_shade(cx + (x - span) * s, bottom + (y + py) * s, cx + (x + span + 1) * s,
                                     bottom + (y + py + 1) * s, alpha)
+
+    def _draw_potion(self, renderer) -> None:
+        """포션 마시기 (2026-12-04): 서 있는 그림 위에 병을 들어 입에 대고 기울여 마셨다 내림 (병 목이 입에 오게 돌림)."""
+        if self.state != DRINK or self.drinking is None:
+            return
+        view, flip = sprite_view(self.facing)
+        (hx, hy), (mx, my) = config.POTION_HAND[view]
+        p = self.drink.progress
+        if p < 0.3:  # 들어 올림
+            t = p / 0.3
+            x, y, angle = hx + (mx - hx) * t, hy + (my - hy) * t, 70 * t
+        elif p < 0.8:  # 입에 대고 기울여 마심 (살짝 끄덕임)
+            t = (p - 0.3) / 0.5
+            x, y, angle = mx, my + math.sin(t * math.pi * 3) * 0.6, 70 + 60 * min(1.0, t * 1.6)
+        else:  # 내림
+            t = (p - 0.8) / 0.2
+            x, y, angle = mx + (hx - mx) * t, my + (hy - my) * t, 130 * (1 - t)
+        if view == "front":
+            angle *= -0.6  # 정면: 병 밑이 보는 사람 쪽 오른쪽 위로 조금만
+        s = config.RENDER_SCALE
+        vcol, vrow = self.mover.visual_position
+        left, bottom, right, _ = self.grid.tile_to_pixel_rect(vcol, vrow)
+        cx = (left + right) / 2
+        w, h = config.PLAYER_SPRITE_WIDTH, config.PLAYER_SPRITE_HEIGHT
+        if flip:
+            x, angle = w - x, -angle
+        neck = (cx + (x - w / 2) * s, bottom + (h - y) * s)  # 병 목(입) 자리
+        path = str(config.ITEM_IMAGE_DIR / f"{self.drinking}_hand.png")
+        bw, bh = config.POTION_HAND_SIZE[self.drinking]
+        rad = math.radians(angle)
+        # 병 그림의 가운데 = 목에서 병 아래쪽(돌린 방향)으로 반 길이
+        ox, oy = math.sin(rad) * bh / 2 * s, -math.cos(rad) * bh / 2 * s
+        renderer.draw_image_rotated(path, neck[0] + ox, neck[1] + oy, bw * s, bh * s, angle)
+
+    def _draw_regen(self, renderer) -> None:
+        """천천히 회복하는 동안 몸에서 피어오르는 초록 빛 알갱이 (위로 오르며 옅어짐)."""
+        if not self.regen_sparks:
+            return
+        s = config.RENDER_SCALE
+        vcol, vrow = self.mover.visual_position
+        left, bottom, right, _ = self.grid.tile_to_pixel_rect(vcol, vrow)
+        cx = (left + right) / 2
+        for x, y, age, life in self.regen_sparks:
+            t = age / life
+            colour = config.POTION_REGEN_COLORS[min(len(config.POTION_REGEN_COLORS) - 1,
+                                                    int(t * len(config.POTION_REGEN_COLORS)))]
+            px, py = cx + round(x) * s, bottom + round(y) * s
+            size = 2 * s if t > 0.4 else 3 * s
+            renderer.fill_rect(px, py, px + size, py + size, colour)
 
     def _draw_flames(self, renderer, behind: bool) -> None:
         """불 붙은 몸의 불꽃 (발 밑 가운데 기준). 몸 뒤 불꽃은 몸 전에, 나머지와 불티·연기는 몸 다음에."""

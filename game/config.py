@@ -348,9 +348,27 @@ MAGIC_PARTS = {"dark_flame": ("fire", "dark"), "dark_lightning": ("lightning", "
 INVENTORY_BAG_COLS = 10
 INVENTORY_BAG_ROWS = 6
 INVENTORY_RUNE_SLOTS = 3
-INVENTORY_ITEM_SIZE = {"rune": (2, 2), "sword": (1, 4)}  # (가로 칸, 세로 칸)
+INVENTORY_ITEM_SIZE = {"rune": (2, 2), "sword": (1, 4), "potion": (1, 2)}  # (가로 칸, 세로 칸)
 INVENTORY_START_RUNES = ("fire", "dark")  # 처음에 룬 칸 1·2 에 끼워 둠 (불 + 어둠 = 다크플레임, 2026-12-04)
 INVENTORY_START_SWORDS = ("steel_sword", "rift_sword")  # 처음에 가방에 넣어 둠 (장착은 PLAYER_WEAPON)
+# 회복 포션 (2026-12-04 사용자 결정): 인벤에서 오른쪽 클릭으로 마심, 1×2 칸에 같은 포션 5개까지 쌓임, 마시는 동작 0.5초
+# (그동안 멈춰 섬, 맞으면 끊기고 포션은 그대로). 다 마신 순간 효과: heal 을 over 초에 걸쳐 (0 이면 즉시).
+POTIONS = {
+    "potion_small": {"name": "작은 회복 포션", "heal": 10, "over": 0.0,
+                     "desc": ("붉은 약초를 달인 작은 병.", "마시면 체력 10 을 바로 회복.")},
+    "potion_large": {"name": "재생 포션", "heal": 50, "over": 10.0,
+                     "desc": ("푸른 이끼 진액이 든 둥근 병.", "마시면 10 초에 걸쳐 체력 50 을 천천히 회복.")},
+}
+POTION_STACK = 5  # 한 칸에 쌓이는 수
+POTION_DRINK_TIME = 0.5  # 마시는 동작 (초)
+INVENTORY_START_POTIONS = (("potion_small", 5), ("potion_large", 2))  # 처음에 가방에 (종류, 개수)
+POTION_HAND = {  # 마시는 동안 손에 든 병: 원본 픽셀 (몸 그림 왼쪽 위 기준) 손 자리 → 입 자리, 측면은 오른쪽을 볼 때
+    "front": ((20, 31), (16, 20)), "side": ((22, 30), (23, 20)), "back": ((22, 30), (21, 12))}
+ITEM_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "items"
+POTION_HAND_SIZE = {"potion_small": (5, 9), "potion_large": (7, 10)}  # 손에 든 병 그림 (원본 픽셀, 목이 위)
+POTION_REGEN_COLORS = ((214, 255, 200), (120, 230, 120), (60, 150, 80))  # 회복 빛 알갱이: 밝음 → 식음
+POTION_REGEN_SPARK_RATE = 22.0  # 천천히 회복하는 동안 몸에서 피어오르는 초록 빛 알갱이 (초당)
+HEAL_POPUP_MERGE = 1.0  # 이 시간 안에 잇달아 찬 체력은 한 숫자로 (천천히 회복이면 1초마다 +5)
 INVENTORY_START_BAG_RUNES = ("lightning", "vitality", "might", "guard")  # 처음에 가방에 (능력 룬 2026-12-04)
 INVENTORY_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "inventory"
 INVENTORY_WINDOW_SIZE = (760, 500)  # 화면 픽셀 (window.png 크기, 틀을 9 조각으로 늘려 만듦)
@@ -537,7 +555,6 @@ COLOR_PLASMA_BAR = (255, 90, 190)  # 플라즈마 게이지 막대
 PLASMA_BOLT_TIME = 0.55  # 큰 번개가 보이는 시간 (초). 0.45 → 0.55 (같은 날 사용자: 더 임팩트 있게, 세 번 내리침)
 PLASMA_BOLT_SHAKE = {"amplitude": 11, "duration": 0.45, "frequency": 30}  # 큰 번개 화면 흔들림 (7 → 11)
 PLASMA_SCORCH_TIME = 1.6  # 꽂힌 바닥의 그을린 자국이 남는 시간 (초)
-DRAIN_POPUP_MERGE = 0.25  # 이 시간 안에 잇달아 들어온 회복은 한 숫자로 합침 (초)
 DRAIN_MOTE_TIME = 0.6  # 흡수한 생명이 상대에게서 주인공에게 흘러가는 시간 (초)
 DRAIN_MOTE_COLORS = ((236, 214, 255), (170, 96, 250), (90, 30, 140))  # 머리 → 꼬리
 CHARGE_PER_HIT = 0.1  # 한 대에 차는 게이지 (10대면 가득). 방전할 때까지 줄지 않음

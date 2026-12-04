@@ -18,7 +18,7 @@ import copy
 
 from game import config
 from game.input.input_state import Action, InputState
-from game.player.inventory import BAG, RUNE, WEAPON, Cell, Inventory, Item, Location, Rune, Sword
+from game.player.inventory import BAG, RUNE, WEAPON, Cell, Inventory, Item, Location, Potion, Rune, Sword
 
 Rect = tuple[float, float, float, float]  # 화면 좌표 (왼, 아래, 오른, 위)
 
@@ -133,6 +133,10 @@ class InventoryPanel:
         inventory = player.inventory
         self.mouse = (input_state.mouse_x, input_state.mouse_y)
         self.hover = self.location_at(inventory, *self.mouse)
+        if input_state.mouse_right_pressed and self.drag is None and self.hover is not None and self.hover[0] == BAG:
+            found = inventory.item_at(self.hover[1])
+            if found is not None and isinstance(found[1], Potion):
+                player.start_drink(found[1].kind)  # 오른쪽 클릭: 포션 마시기 (2026-12-04)
         if input_state.mouse_pressed:
             self._press_at = self.hover
             self._start_drag(inventory)
@@ -282,10 +286,14 @@ class InventoryPanel:
 
 def text_key(item: Item) -> str:
     """글자 그림 이름에 쓰는 아이템 열쇠 (build_inventory_text.py 와 같음)."""
+    if isinstance(item, Potion):
+        return item.kind
     return f"rune_{item.kind}" if isinstance(item, Rune) else f"sword_{item.weapon}"
 
 
 def item_lines(item: Item) -> tuple[str, ...]:
+    if isinstance(item, Potion):
+        return config.POTIONS[item.kind]["desc"]
     return config.RUNE_DESCRIPTIONS[item.kind] if isinstance(item, Rune) else config.SWORD_TYPES[item.weapon]["desc"]
 
 
@@ -300,6 +308,11 @@ def _rune_path(item: Rune, small: bool = False):
 def _draw_item(renderer, item: Item, rect: Rect) -> None:
     if isinstance(item, Sword):
         _draw_sword(renderer, item, rect)
+    elif isinstance(item, Potion):  # 포션 병 + 오른쪽 아래 쌓인 수 (2개 이상일 때)
+        _image(renderer, config.ITEM_IMAGE_DIR / f"{item.kind}.png", rect)
+        if item.count > 1:
+            renderer.draw_image_at(str(_text(f"count_{item.count}")), rect[2] - 15, rect[1] + 19,
+                                   scale=1 / config.RENDER_SCALE)
     else:
         _image(renderer, _rune_path(item), rect)
 

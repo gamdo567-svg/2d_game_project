@@ -70,7 +70,23 @@ class Sword:
         return config.INVENTORY_ITEM_SIZE[self.category]
 
 
-Item = Union[Rune, Sword]
+@dataclass
+class Potion:
+    """회복 포션 (2026-12-04). kind 는 config.POTIONS 의 이름, count 는 한 칸에 쌓인 수 (POTION_STACK 까지)."""
+    kind: str
+    count: int = 1
+    category = "potion"
+
+    @property
+    def name(self) -> str:
+        return config.POTIONS[self.kind]["name"]
+
+    @property
+    def size(self) -> tuple[int, int]:
+        return config.INVENTORY_ITEM_SIZE[self.category]
+
+
+Item = Union[Rune, Sword, Potion]
 
 
 class Inventory:
@@ -92,6 +108,9 @@ class Inventory:
             inv.add(Sword(weapon))
         for kind in config.INVENTORY_START_BAG_RUNES:
             inv.add(Rune(kind))
+        for kind, count in config.INVENTORY_START_POTIONS:
+            for _ in range(count):
+                inv.add(Potion(kind))
         return inv
 
     # ----- 칸 -----
@@ -224,6 +243,8 @@ class Inventory:
             self._set(src, None)
             self.bag[anchor] = item
             return True
+        if len(blocking) == 1 and self._stack(item, self.bag[blocking[0]], src):
+            return True
         if src[0] == BAG or len(blocking) != 1:
             return False  # 가방 안끼리는 바꾸지 않음
         other_anchor = blocking[0]
@@ -238,8 +259,39 @@ class Inventory:
         self._set(src, other)
         return True
 
+    def _stack(self, item: Item, other: Item, src: Location) -> bool:
+        """같은 포션 위에 놓으면 쌓는다 (넘치는 만큼은 원래 자리에 남음). 쌓았으면 True."""
+        if not (isinstance(item, Potion) and isinstance(other, Potion) and other.kind == item.kind
+                and other is not item and other.count < config.POTION_STACK):
+            return False
+        moved = min(item.count, config.POTION_STACK - other.count)
+        other.count += moved
+        item.count -= moved
+        if item.count == 0:
+            self._set(src, None)
+        return True
+
+    def take_potion(self, kind: str) -> bool:
+        """그 포션 하나를 꺼내 쓴다 (마지막 하나면 칸이 빔). 없으면 False."""
+        for anchor, item in list(self.bag.items()):
+            if isinstance(item, Potion) and item.kind == kind:
+                item.count -= 1
+                if item.count <= 0:
+                    del self.bag[anchor]
+                return True
+        return False
+
     def add(self, item: Item) -> Location | None:
-        """가방에서 들어갈 첫 자리(위 줄부터, 왼쪽부터)에 넣는다. 자리가 없으면 None."""
+        """가방에서 들어갈 첫 자리(위 줄부터, 왼쪽부터)에 넣는다. 자리가 없으면 None.
+        포션은 같은 포션이 덜 찬 칸이 있으면 거기에 쌓는다 (POTION_STACK 까지)."""
+        if isinstance(item, Potion):
+            for anchor, other in self.bag.items():
+                if isinstance(other, Potion) and other.kind == item.kind and other.count < config.POTION_STACK:
+                    moved = min(item.count, config.POTION_STACK - other.count)
+                    other.count += moved
+                    item.count -= moved
+                    if item.count == 0:
+                        return BAG, anchor
         for r in range(self.rows):
             for c in range(self.cols):
                 if self.fits(item, (c, r)):

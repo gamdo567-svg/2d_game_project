@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pico2d import (
     SDL_BUTTON_LEFT,
+    SDL_BUTTON_RIGHT,
     SDL_KEYDOWN,
     SDL_KEYUP,
     SDL_MOUSEBUTTONDOWN,
@@ -89,6 +90,8 @@ def poll_input(state: InputState) -> None:
             state.move_mouse(*_screen_xy(event))
             if event.button == SDL_BUTTON_LEFT:
                 state.press_mouse()
+            elif event.button == SDL_BUTTON_RIGHT:
+                state.press_mouse_right()  # 인벤에서 포션 마시기 (2026-12-04)
             action = MOUSE_BINDINGS.get(event.button)
             if action is not None:
                 state.press(action)

@@ -324,6 +324,7 @@ class FieldScene:
                     self._start_effects([SpriteEffect(config.PARRY_SPARK_EFFECT, *point)])
             self._start_effects(golem.effects)
         self._update_drain(dt)
+        self._potion_effects()
         self._plasma_zap_sounds()
         self._update_traps(dt)
         if self.webs.update(dt, self.tile_map.is_wall, (self.player.col, self.player.row),
@@ -824,6 +825,20 @@ class FieldScene:
         if light:
             renderer.fill_rect(x0, y1 - 2, x, y1, light[0])
 
+    def _potion_effects(self) -> None:
+        """포션 (2026-12-04): 마시기 시작하면 '퐁·꿀꺽', 다 마시면 반짝이는 회복 소리, 찬 체력은 초록 숫자로 (잇달아 들어오면 합침)."""
+        player = self.player
+        if player.drink_started:
+            player.drink_started = False
+            self.sounds.emit("potion_drink")
+        if player.potion_drunk is not None:
+            self.sounds.emit("potion_heal")
+        for amount in player.heal_events:
+            if self.heal_popups and self.heal_popups[-1][1] < config.HEAL_POPUP_MERGE:
+                self.heal_popups[-1][0] += amount
+            else:
+                self.heal_popups.append([amount, 0.0])
+
     def _plasma_zap_sounds(self) -> None:
         """찌릿찌릿 도트 피해가 들어간 상대마다 '지직' (2026-12-04 사용자: 도트를 입을 때도 찌릿찌릿 소리)."""
         for target in [*self.dummies, *self.monsters]:
@@ -836,11 +851,7 @@ class FieldScene:
             amount = target.charge.take_drain()
             if amount <= 0:
                 continue
-            healed = self.player.heal(amount)
-            if healed and self.heal_popups and self.heal_popups[-1][1] < config.DRAIN_POPUP_MERGE:
-                self.heal_popups[-1][0] += healed  # 잇달아 들어오는 회복은 한 숫자로 (겹쳐 읽히지 않게)
-            elif healed:
-                self.heal_popups.append([healed, 0.0])
+            healed = self.player.heal(amount)  # 회복 숫자는 heal_events 로 _potion_effects 가 띄움
             col, row = _target_center(target)
             for _ in range(3):
                 self.drain_motes.append([col + self.rng_fx.uniform(-0.3, 0.3), row + self.rng_fx.uniform(-0.2, 0.4), 0.0,

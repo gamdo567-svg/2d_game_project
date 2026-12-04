@@ -237,8 +237,8 @@ class PanelTest(unittest.TestCase):
         anchor = next(a for a, i in inv.bag.items() if i == Sword("steel_sword"))
         # 검의 세 번째 칸을 잡고 아래 빈 줄로 (가방 위쪽은 처음 아이템들이 차지)
         grab = (anchor[0], anchor[1] + 2)
-        self.drag(self.cell_center(grab), self.cell_center((grab[0] + 3, grab[1] + 2)))
-        self.assertEqual(inv.get((BAG, (anchor[0] + 3, anchor[1] + 2))), Sword("steel_sword"))
+        self.drag(self.cell_center(grab), self.cell_center((grab[0] + 8, grab[1] + 2)))
+        self.assertEqual(inv.get((BAG, (anchor[0] + 8, anchor[1] + 2))), Sword("steel_sword"))
 
     def test_drag_sword_onto_weapon_slot_swaps(self):
         self.panel.open = True

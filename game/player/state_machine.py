@@ -21,8 +21,9 @@ ATTACK = "sword_attack"
 DODGE = "dodge"
 HURT = "hurt"
 ENCHANT = "enchant"  # 검에 속성 입히기 (2026-11-20)
+DRINK = "drink"  # 회복 포션 마시기 (2026-12-04)
 
-STATES: list[str] = [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT]
+STATES: list[str] = [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK]
 # 서 있거나 걷는 중에만 새 행동(점프, 패링, 공격)을 시작할 수 있다.
 FREE_STATES: list[str] = [IDLE, WALK]
 
@@ -43,8 +44,11 @@ TRANSITIONS: list[dict[str, str | list[str]]] = [
     # 검에 속성 입히기 (E): 서 있거나 걷는 중에만, 그동안 이동하지 않음
     {"trigger": "enchant", "source": FREE_STATES, "dest": ENCHANT},
     {"trigger": "end_enchant", "source": ENCHANT, "dest": IDLE},
+    # 포션 마시기 (인벤 오른쪽 클릭): 서 있거나 걷는 중에만, 그동안 이동하지 않음
+    {"trigger": "drink", "source": FREE_STATES, "dest": DRINK},
+    {"trigger": "end_drink", "source": DRINK, "dest": IDLE},
     # 맞으면 짧게 경직 (회피 무적으로 피하지 못하는 공격은 회피 중에도 맞는다)
-    {"trigger": "hurt", "source": [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT], "dest": HURT},
+    {"trigger": "hurt", "source": [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK], "dest": HURT},
     {"trigger": "end_hurt", "source": HURT, "dest": IDLE},
 ]
 

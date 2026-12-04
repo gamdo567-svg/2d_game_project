@@ -1646,6 +1646,15 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-077 회복 포션 (2026-12-04)
+
+- 사용자 결정: +10 즉시 / +50 10초에 걸쳐, 인벤 오른쪽 클릭, 1×2 칸에 5개까지, 마시는 동작 0.5초.
+- `Potion(kind, count)` (가변, 쌓임), `Inventory.add` 는 덜 찬 같은 포션에 먼저 쌓고, 같은 포션 위에 놓으면 `_stack` 이 합침, `take_potion`.
+- 주인공 상태 `DRINK` (`state_machine`): `Player.start_drink` → 0.5초 → `_finish_drink` (포션을 줄이고 즉시 회복 또는 `regens`).
+  끊기면(`_on_state_changed`) 아무것도 쓰지 않음. 회복은 모두 `Player.heal` → `heal_events` → 장면이 초록 숫자 (`HEAL_POPUP_MERGE` 로 합침).
+  검은 번개 흡수도 같은 길로 바뀜. 그림은 서 있는 그림 위에 `<포션>_hand.png` 를 `POTION_HAND` 손 → 입 자리로 옮기며 돌림.
+- 입력: `InputState.mouse_right_pressed` (SDL 오른쪽 버튼).
+
 ## D-076 플라즈마 (2026-12-04)
 
 - 사용자 결정: 불 + 전기, 찌릿찌릿 도트 → 도트가 게이지를 채움 → 납도(E 로 끔)하면 큰 번개 한 방. 수치는 Claude 제안 (`PLASMA_*`).

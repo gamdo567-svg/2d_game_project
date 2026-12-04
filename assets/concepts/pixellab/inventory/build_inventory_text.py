@@ -30,6 +30,7 @@ SHADOW = (0, 0, 0, 150)
 GOLD = ((255, 232, 160), (214, 160, 84), (150, 98, 48))  # 위 → 가운데 → 아래
 PARCHMENT = (222, 210, 186)
 SWORD_NAME = (236, 206, 150)
+POTION_NAME = {"potion_small": (255, 120, 120), "potion_large": (130, 230, 140)}
 
 
 def _mask(text: str, size: int) -> Image.Image:
@@ -111,6 +112,9 @@ def main() -> None:
     items += [(f"rune_{k}", v["name"], config.STAT_RUNE_COLOR, config.RUNE_DESCRIPTIONS[k])  # 능력 룬 (2026-12-04)
               for k, v in config.STAT_RUNES.items()]
     items += [(f"sword_{k}", v["name"], SWORD_NAME, v["desc"]) for k, v in config.SWORD_TYPES.items()]
+    items += [(k, v["name"], POTION_NAME[k], v["desc"]) for k, v in config.POTIONS.items()]  # 포션 (2026-12-04)
+    for n in range(2, config.POTION_STACK + 1):  # 쌓인 포션 수
+        images[f"count_{n}"] = text_image(str(n), 9, 2, ((255, 255, 255), (236, 230, 214), (190, 178, 160)))
     for key, name, color, lines in items:
         images[f"name_{key}"] = text_image(name, 11, 2, color)
         for k, line in enumerate(lines):

@@ -52,6 +52,7 @@ class InputState:
         self.mouse_held = False
         self.mouse_pressed = False
         self.mouse_released = False
+        self.mouse_right_pressed = False  # 오른쪽 버튼을 이번 프레임에 누름 (인벤에서 포션 마시기, 2026-12-04)
         self._blocked: set[Action] = set()  # 이번 프레임에 게임 로직에서 가린 행동 (인벤토리가 마우스 클릭을 씀)
 
     def begin_frame(self) -> None:
@@ -60,6 +61,7 @@ class InputState:
         self._released.clear()
         self.mouse_pressed = False
         self.mouse_released = False
+        self.mouse_right_pressed = False
         self._blocked.clear()
 
     def press(self, action: Action) -> None:
@@ -88,6 +90,9 @@ class InputState:
         if self.mouse_held:
             self.mouse_released = True
         self.mouse_held = False
+
+    def press_mouse_right(self) -> None:
+        self.mouse_right_pressed = True
 
     def block(self, action: Action) -> None:
         """이번 프레임 동안 그 행동을 안 누른 것으로 보이게 한다 (인벤토리를 연 동안 왼쪽 클릭은 공격이 아님)."""
