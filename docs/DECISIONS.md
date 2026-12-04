@@ -1646,6 +1646,18 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-081 분신 텔포 (2026-12-04)
+
+- 사용자 결정: 어둠 분신을 오른쪽 클릭 → 분신이 사라지고 그 자리로, 떠난 자리에 잔상, 서기·걷기·공격 후딜, 쿨타임 없음, 순간 무적,
+  분신 방향 바라보기, 텔포 소리.
+- 마우스 → 분신: 장면(`FieldScene.clone_at_screen`)이 화면 좌표를 그림과 같은 `grid.origin`(카메라·흔들림 포함, 지난 그리기 값)으로
+  분신 칸 영역(발 칸부터 위로 `click_height` 칸)과 비교, 겹치면 앞(아래 줄) 분신. 인벤토리가 열려 있으면 오른쪽 클릭은 창(포션)이 씀.
+- `Player.teleport_to_clone(col, row)`: `can_teleport`(FREE_STATES 또는 ATTACK 이고 이번 타 판정이 나옴 — 후딜 캔슬과 같은 조건)이면
+  `TeleportGhost`(떠나는 순간 칸·방향) + 떠난 자리 연기(`ShadowClones.burst`), 분신 `scatter`(도착 자리 연기), 공격이면 콤보 끊고 IDLE,
+  새 `GridMover` 로 그 칸에 섬, 거미줄 묶임 풂, `teleport_guard_left` 동안 `is_invincible`.
+- 잔상 그림은 분신처럼 `ShadowRenderer` 로 서 있는 그림을 그림자 그림으로, 옅어지며 조금 떠오름. 소리 `shadow_teleport`
+  (PixelLab, `assets/sounds/build_shadow_sfx.py`, 거리와 상관없이). 테스트 `tests/test_shadow_teleport.py`.
+
 ## D-080 주인공 사망 (2026-12-04)
 
 - 사용자 결정: 지금 방 입구에서 부활, 아무것도 잃지 않음, 쓰러짐 + YOU DIED 판, 부활 직후 무적·어그로 풀기·사망 소리.

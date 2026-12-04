@@ -43,6 +43,15 @@ from game.world.grid import Grid
 
 
 @dataclass
+class TeleportGhost:
+    """분신 텔포로 떠난 자리에 남는 그림자 잔상 (그리기 전용, 2026-12-04): 떠나는 순간의 칸·방향, 지난 시간."""
+    col: float
+    row: float
+    facing: Facing
+    age: float = 0.0
+
+
+@dataclass
 class Afterimage:
     """회피 잔상 하나 (그리기 전용): 그 순간의 그림 위치(칸, 실수)·방향·회피 그림 번호, 지난 시간."""
     col: float
@@ -258,6 +267,8 @@ class Player:
         self.hit_flash_left = 0.0
         self.death_time = 0.0  # 쓰러진 뒤 흐른 시간 (사망, 2026-12-04)
         self.revive_guard_left = 0.0  # 부활 직후 무적 남은 시간
+        self.teleport_guard_left = 0.0  # 분신 텔포 순간 무적 (2026-12-04)
+        self.teleport_ghosts: list[TeleportGhost] = []
         self.parry_succeeded = False  # 이번 패링에서 공격을 막았는지 (우선권)
         self.parry_cooldown_left = 0.0  # 다시 패링할 수 있을 때까지 남은 시간 (성공하면 0)
         self._prev_state = IDLE
@@ -296,7 +307,7 @@ class Player:
     @property
     def is_invincible(self) -> bool:
         """무적: 회피 중 내내, 부활 직후 잠깐 (몬스터를 만들면 피해 판정에서 확인한다)."""
-        return self.state == DODGE or self.revive_guard_left > 0.0
+        return self.state == DODGE or self.revive_guard_left > 0.0 or self.teleport_guard_left > 0.0
 
     @property
     def is_dead(self) -> bool:
@@ -441,6 +452,10 @@ class Player:
         self.afterimages = [g for g in self.afterimages if g.age < config.PLAYER_AFTERIMAGE_TIME]
         self.hit_flash_left = max(0.0, self.hit_flash_left - dt)
         self.revive_guard_left = max(0.0, self.revive_guard_left - dt)
+        self.teleport_guard_left = max(0.0, self.teleport_guard_left - dt)
+        for ghost in self.teleport_ghosts:
+            ghost.age += dt
+        self.teleport_ghosts = [g for g in self.teleport_ghosts if g.age < config.SHADOW_TELEPORT["ghost_time"]]
         self.perfect_text_left = max(0.0, self.perfect_text_left - dt)
         self._since_dodge += dt
         self.posture.update(dt)
@@ -579,6 +594,35 @@ class Player:
         self._update_clones(dt)
         self._emit_strike()
         self._buffer = {a: t - dt for a, t in self._buffer.items() if t - dt > 0.0}
+
+    @property
+    def can_teleport(self) -> bool:
+        """분신 텔포를 할 수 있는지: 서 있거나 걷는 중, 또는 공격 판정이 나온 뒤(후딜) (2026-12-04 사용자 결정)."""
+        if self.state in FREE_STATES:
+            return True
+        return self.state == ATTACK and self._last_strike == (self.combo.strike_id, self.combo.index)
+
+    def teleport_to_clone(self, col: int, row: int) -> bool:
+        """(col, row) 의 그림자 분신으로 순간이동 (2026-12-04 사용자 결정, 오른쪽 클릭).
+        분신은 흩어지고, 떠난 자리에는 그림자 잔상과 검은 연기, 도착하면 분신이 보던 방향을 봄, 잠깐 무적.
+        쿨타임 없음. 공격 후딜이면 콤보를 끊음 (회피와 같음). 거미줄 묶임은 풀림. 했으면 True."""
+        clone = self.clones.at_tile(col, row)
+        if clone is None or not self.can_teleport or (col, row) == (self.col, self.row):
+            return False
+        spec = config.SHADOW_TELEPORT
+        vcol, vrow = self.mover.visual_position
+        self.teleport_ghosts.append(TeleportGhost(vcol, vrow, self.facing))
+        self.clones.burst(self.col, self.row, spec["puffs"], 0.5)
+        self.clones.scatter(clone)  # 도착한 자리: 분신이 연기로 흩어짐
+        if self.state == ATTACK:
+            self.combo.interrupt()
+            self.fsm.trigger("end_attack")
+        self.combo.cancel_window()
+        self.mover = GridMover(self.grid, col, row, speed=config.PLAYER_MOVE_SPEED, can_enter=self.mover.can_enter)
+        self.facing = clone.facing
+        self.snare.clear()
+        self.teleport_guard_left = spec["guard"]
+        return True
 
     def _recovery_cancel(self) -> bool:
         """후딜 캔슬: 이번 타의 판정이 나온 뒤 회피·점프·패링을 누르면 공격을 끊고 그 행동을 한다. 했으면 True."""
@@ -818,6 +862,7 @@ class Player:
     # ----- 그리기 -----
     def draw(self, renderer) -> None:
         self._draw_clones(renderer)
+        self._draw_teleport_ghosts(renderer)
         self._draw_flames(renderer, behind=True)
         self._draw_body(renderer)
         self._draw_potion(renderer)  # 포션을 마시는 중이면 손에 든 병 (2026-12-04)
@@ -857,6 +902,20 @@ class Player:
                 span = round(math.sqrt(max(0, r * r - py * py)))
                 renderer.fill_shade(cx + (x - span) * s, bottom + (y + py) * s, cx + (x + span + 1) * s,
                                     bottom + (y + py + 1) * s, alpha)
+
+    def _draw_teleport_ghosts(self, renderer) -> None:
+        """분신 텔포로 떠난 자리의 그림자 잔상 (2026-12-04): 떠나는 순간 방향의 서 있는 그림을 그림자로, 옅어지며 살짝 떠오름."""
+        spec = config.SHADOW_TELEPORT
+        s = config.RENDER_SCALE
+        w, h = config.PLAYER_SPRITE_WIDTH, config.PLAYER_SPRITE_HEIGHT
+        for ghost in self.teleport_ghosts:
+            fade = 1.0 - ghost.age / spec["ghost_time"]
+            left, bottom, right, _ = self.grid.tile_to_pixel_rect(ghost.col, ghost.row)
+            view, flip = sprite_view(ghost.facing)
+            rise = (1.0 - fade) * 6 * s  # 흩어지며 조금 위로
+            ShadowRenderer(renderer, spec["ghost_opacity"] * fade * fade).draw_sprite_frame(
+                sprite_sheet_path(IDLE, view), 0, w, h, (left + right) / 2, bottom + rise, w * s, h * s,
+                flip_horizontal=flip)
 
     def _draw_potion(self, renderer) -> None:
         """포션 마시기 (2026-12-04): 서 있는 그림 위에 병을 들어 입에 대고 기울여 마셨다 내림 (병 목이 입에 오게 돌림)."""

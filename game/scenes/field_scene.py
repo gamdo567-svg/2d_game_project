@@ -244,6 +244,8 @@ class FieldScene:
         enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
         self.inventory_panel.update(input_state, self.player)  # 열린 동안 왼쪽 클릭은 창 조작 (공격 아님)
+        if input_state.mouse_right_pressed and not self.inventory_panel.open:
+            self._click_teleport(input_state.mouse_x, input_state.mouse_y)  # 분신을 오른쪽 클릭: 그 자리로 텔포
         self.player.update(dt, input_state)
         self._player_sounds(state0, enchant0)
         # 몬스터 소리: 이번 프레임 전 상태 (어그로가 깨우거나 맞아서 바뀌는 것까지 비교)
@@ -373,6 +375,25 @@ class FieldScene:
                 self.door_request = "back"
             elif player_tile in self.tile_map.next_doors and not self.exit_locked:
                 self.door_request = "next"
+
+    def clone_at_screen(self, x: float, y: float):
+        """화면 좌표 (x, y) 를 가리키는 그림자 분신 (발 칸부터 그림 높이만큼, 겹치면 앞(아래쪽 줄)의 것). 없으면 None."""
+        tile = self.grid.tile_size
+        hits = []
+        for clone in self.player.clones.clones:
+            left, bottom, right, _ = self.grid.tile_to_pixel_rect(clone.col, clone.row)
+            if left <= x < right and bottom <= y < bottom + tile * config.SHADOW_TELEPORT["click_height"]:
+                hits.append(clone)
+        return min(hits, key=lambda c: c.row) if hits else None
+
+    def _click_teleport(self, x: float, y: float) -> None:
+        """분신 텔포 (2026-12-04 사용자 결정: 어둠 분신을 오른쪽 클릭하면 분신이 사라지고 그 자리로)."""
+        clone = self.clone_at_screen(x, y)
+        if clone is None:
+            return
+        if self.player.teleport_to_clone(clone.col, clone.row):
+            self.sounds.emit("shadow_teleport")  # 주인공 소리라 거리와 상관없이
+            self._follow_player()
 
     def _start_death(self) -> None:
         self.death = DeathSequence()

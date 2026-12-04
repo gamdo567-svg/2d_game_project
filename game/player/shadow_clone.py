@@ -85,6 +85,14 @@ class ShadowClones:
             self.clones.remove(clone)
             self._burst(clone.col, clone.row, config.SHADOW_SCATTER_PUFFS, 0.6)
 
+    def at_tile(self, col: int, row: int) -> ShadowClone | None:
+        """(col, row) 칸에 선 분신 (없으면 None)."""
+        return next((c for c in self.clones if (c.col, c.row) == (col, row)), None)
+
+    def burst(self, col: int, row: int, count: int, alpha: float) -> None:
+        """그 칸에서 검은 연기가 피어오름 (분신 텔포로 떠난 자리)."""
+        self._burst(col, row, count, alpha)
+
     def scatter_all(self) -> None:
         for clone in list(self.clones):
             self.scatter(clone)
