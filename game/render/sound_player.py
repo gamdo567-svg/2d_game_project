@@ -13,12 +13,13 @@ import pico2d
 
 from game import config
 from game.audio.sounds import SoundEvent
+from game.audio.spatial import occlusion, pan
 
 try:  # pico2d 가 쓰는 SDL_mixer 함수 (채널마다 볼륨을 따로 정하려고 직접 부름)
     from sdl2.sdlmixer import (Mix_AllocateChannels, Mix_FadeInMusic, Mix_FadeOutMusic, Mix_HaltChannel,
-                               Mix_PlayChannel, Mix_Volume, Mix_VolumeMusic)
+                               Mix_PlayChannel, Mix_SetPanning, Mix_Volume, Mix_VolumeMusic)
 except ImportError:  # pragma: no cover
-    Mix_AllocateChannels = Mix_HaltChannel = Mix_PlayChannel = Mix_Volume = None
+    Mix_AllocateChannels = Mix_HaltChannel = Mix_PlayChannel = Mix_Volume = Mix_SetPanning = None
     Mix_FadeInMusic = Mix_FadeOutMusic = Mix_VolumeMusic = None
 
 
@@ -73,12 +74,13 @@ class SoundPlayer:
                 print(f"WARNING: 효과음을 불러오지 못했습니다: {path}")
         return self._wavs[name]
 
-    def update_loops(self, loops: dict, listener: tuple[float, float]) -> None:
+    def update_loops(self, loops: dict, listener: tuple[float, float], is_wall=None) -> None:
         """반복 소리 (예: 불타는 소리): loops 에 있으면 계속 울리며 가장 가까운 자리로 볼륨을 맞추고, 빠지면 멈춘다."""
         if not self.enabled:
             return
         for name, (col, row) in loops.items():
-            volume = self.volume_at(SoundEvent(name, col, row), listener)
+            event = SoundEvent(name, col, row)
+            volume = self.volume_at(event, listener, is_wall)
             channel = self._loop_channels.get(name)
             if channel is None:
                 wav = self._wav(name)
@@ -89,26 +91,37 @@ class SoundPlayer:
                     continue
                 self._loop_channels[name] = channel
             Mix_Volume(channel, int(128 * min(1.0, volume)))
+            self._pan(channel, event, listener)
         for name in [n for n in self._loop_channels if n not in loops]:
             Mix_HaltChannel(self._loop_channels.pop(name))
 
-    def volume_at(self, event, listener: tuple[float, float]) -> float:
-        """0~1. 소리가 난 칸과 주인공 사이 거리로 줄인 볼륨 × 소리마다 정한 크기 × 전체 볼륨."""
+    def volume_at(self, event, listener: tuple[float, float], is_wall=None) -> float:
+        """0~1. 소리가 난 칸과 주인공 사이 거리로 줄인 볼륨 × 소리마다 정한 크기 × 전체 볼륨.
+        is_wall 을 주면 사이에 낀 벽만큼 더 작게 (2026-12-04 공간 음향)."""
         gain = config.SOUND_VOLUME * config.SOUND_GAIN.get(event.name, 1.0)
         if event.col is None:
             return gain
+        if is_wall is not None:
+            gain *= occlusion((event.col, event.row), listener, is_wall)
         d = math.hypot(event.col - listener[0], event.row - listener[1])
         near, far = config.SOUND_FULL_RANGE, config.SOUND_MAX_RANGE
         if d <= near:
             return gain
         return gain * max(0.0, 1.0 - (d - near) / (far - near))
 
-    def play(self, events, listener: tuple[float, float]) -> None:
+    def _pan(self, channel: int, event, listener) -> None:
+        """좌우 크기: 소리가 난 쪽 귀가 더 크게 (위치 없는 소리는 가운데)."""
+        if Mix_SetPanning is None:
+            return
+        left, right = (255, 255) if event.col is None else pan((event.col, event.row), listener)
+        Mix_SetPanning(channel, left, right)
+
+    def play(self, events, listener: tuple[float, float], is_wall=None) -> None:
         if not self.enabled:
             return
         now = time.perf_counter()
         for event in events:
-            volume = self.volume_at(event, listener)
+            volume = self.volume_at(event, listener, is_wall)
             if volume <= 0.02 or now - self._last.get(event.name, -1.0) < config.SOUND_COOLDOWN:
                 continue
             wav = self._wav(event.name)
@@ -117,4 +130,5 @@ class SoundPlayer:
             channel = Mix_PlayChannel(-1, wav.wav, 0)
             if channel >= 0:
                 Mix_Volume(channel, int(128 * min(1.0, volume)))
+                self._pan(channel, event, listener)
                 self._last[event.name] = now

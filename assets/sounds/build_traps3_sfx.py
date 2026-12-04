@@ -2,6 +2,7 @@
 - crusher_slam: 돌 블록이 쾅 내려찍히며 쇠사슬이 철컹, 부스러기 (내려찍는 순간)
 - saw_loop: 톱날이 홈을 따라 도는 쇳소리 (가장 가까운 톱날까지 거리로 볼륨, 반복이라 끝을 줄이지 않음)
 - floor_crack: 밟은 바닥에 금이 가는 소리 / floor_collapse: 바닥이 무너져 구멍으로 떨어지는 소리
+- player_fall: 주인공이 구멍으로 떨어짐
 실행: python assets/sounds/build_traps3_sfx.py   → assets/sounds/sfx/
 """
 from __future__ import annotations
@@ -19,7 +20,9 @@ import process_sfx  # noqa: E402
 RAW = os.path.join(HERE, "raw_traps3")
 OUT = os.path.join(HERE, "sfx")
 RECIPES = {"crusher_slam": ("crusher_slam.wav", 1.2, True), "saw_loop": ("saw_loop.wav", 2.0, False),
-           "floor_crack": ("floor_crack.wav", 0.6, True), "floor_collapse": ("floor_collapse.wav", 1.2, True)}
+           "floor_crack": ("floor_crack.wav", 0.6, True), "floor_collapse": ("floor_collapse.wav", 1.2, True),
+           # 무너진 바닥 구멍으로 떨어짐 (같은 날 사용자: 떨어진 느낌): 깊이 멀어지는 바람 소리 + 아래 멀리 쿵
+           "player_fall": ("player_fall.wav", 1.0, True)}
 
 
 def main() -> None:

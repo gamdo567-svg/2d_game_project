@@ -1659,6 +1659,16 @@
 - 그림 `assets/concepts/pixellab/traps3/build_traps3.py` → `images/traps/crusher·saw·crumble_*.png` (금 가는 장은 판석에 금을 더 그음),
   그리기 `trap_draw.draw_traps3_floor`·`traps3_actors` (화면 밖은 안 그림). 소리 `build_traps3_sfx.py` (톱날은 이음매 없는 반복).
 - 테스트 `tests/test_traps3.py`.
+- (같은 날 사용자) 무너지는 바닥은 판석 그림 대신 투명한 금·구멍 그림만 바닥 위에 (`crumble_crack`·`crumble_crack2`·`crumble_pit`,
+  PixelLab 구멍의 밝은 부분은 비움). 떨어짐은 `Player.fall_into` → `fall_left` 동안 입력·행동 없이 `_draw_fall`(서 있는 그림이
+  구멍 가운데로 크기 k² 로 작아지며 옅어짐) → 끝나면 `fall_to` 칸에 새 `GridMover`, `revive_guard_left` 로 깜빡임·무적.
+
+## D-085 공간 음향 (2026-12-04)
+
+- 사용자: 벽 뒤에 있는 소리는 3D 공간음향 느낌으로 약간 작게. SDL_mixer 에는 벽 가림(저음 통과 필터)이 없어 볼륨·좌우로 흉내.
+- `game/audio/spatial.py`(순수 계산): `walls_between`(소리 → 주인공 곧은 선 위 벽 칸 수, 양 끝 0.75 칸 안은 빼서 벽에 박힌 함정 소리는
+  안 가려짐), `occlusion` = per_wall ^ 벽 수 (최소 floor), `pan`(좌우 크기). `SoundPlayer.play`·`update_loops` 가 장면의
+  `sound_is_wall`(맵 벽)을 받아 볼륨에 곱하고 `Mix_SetPanning` 으로 좌우. 수치 `SOUND_SPATIAL` [제안]. 테스트 `tests/test_spatial_audio.py`.
 
 ## D-083 몬스터 길찾기 (2026-12-04)
 

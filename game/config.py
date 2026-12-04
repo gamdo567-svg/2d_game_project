@@ -37,6 +37,9 @@ FIELD_MAP_PATH = MAP_DIR / "test_room.txt"
 MAP_IMAGE_DIR = PROJECT_ROOT / "assets" / "images" / "maps"
 # 효과음 (2026-12-01 사용자 결정: PixelLab 으로 생성, 몬스터·함정·주인공). 파일 assets/sounds/sfx/<이름>.wav
 SOUND_DIR = PROJECT_ROOT / "assets" / "sounds" / "sfx"
+# 공간 음향 (2026-12-04 사용자: 벽 뒤 소리는 3D 공간음향 느낌으로 약간 작게, [제안]): 벽 칸 하나마다 per_wall 배 (최소 floor 배),
+# 양 끝 skip 칸 안의 벽은 셈하지 않음 (벽에 박힌 함정 소리). 좌우: pan_range 칸 옆이면 반대쪽을 pan_depth 만큼 줄임
+SOUND_SPATIAL = {"per_wall": 0.55, "floor": 0.2, "skip": 0.75, "pan_range": 8.0, "pan_depth": 0.7}
 SOUND_VOLUME = 0.7  # 전체 볼륨 0~1
 SOUND_FULL_RANGE = 5.0  # 칸. 주인공에게서 이만큼 안은 제 크기
 SOUND_MAX_RANGE = 14.0  # 칸. 이보다 멀면 안 들림 (사이는 거리에 비례해 작아짐)
@@ -1292,7 +1295,9 @@ TRAP_CRUSHER = {"rest": 1.4, "warn": 0.8, "drop": 0.12, "hold": 0.5, "rise": 0.7
 TRAP_CRUSHER_SHAKE = {"amplitude": 3, "duration": 0.15, "frequency": 22}
 TRAP_SAW = {"speed": 3.0, "spin": 900.0, "damage": 15, "knock": 1, "knock_time": 0.15}  # speed 칸/초, spin 도/초
 TRAP_CRUMBLE = {"crack": 0.55, "hole": 3.5, "mend": 0.5, "damage": 15}  # 밟고 crack 초 뒤 무너짐, hole 초 뒤 메우기 시작
-TRAP_CRUMBLE_RETURN_TIME = 0.2  # 초. 떨어지면 무너지는 바닥 밖 마지막 칸으로 되돌아가는 시간
+# 떨어짐 (같은 날 사용자: 떨어지면 바로 사라져 떨어진 느낌이 나게): time 초 동안 구멍 가운데로 작아지며 빨려 들어가 사라짐
+# → 무너지는 바닥 밖 마지막 칸에 다시 나타나 guard 초 무적(깜빡임)
+TRAP_CRUMBLE_FALL = {"time": 0.55, "guard": 0.8}
 TRAP_TESLA = {"speed": 3.5, "pause": 0.0, "half": 0.25, "damage": 15}  # speed 2 → 3.5 (2026-12-01 사용자: 너무 느려 피하기 힘듦)
 # 함정 2차 그림 다시 (2026-11-30 사용자: 불이 땅에서 나옴·불 퀄, 바위 퀄·굴러가는 게 어색, 번개가 위에서 나옴)
 # 불줄기 flame_jet.png: PixelLab 이펙트, 오른쪽으로 뿜음 (게임이 방향마다 돌림). nozzle = 프레임 안 분출구 자리 (원본 픽셀)

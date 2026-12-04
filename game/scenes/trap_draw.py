@@ -412,16 +412,16 @@ def draw_traps3_floor(renderer, grid, scene) -> None:
         if not scene.on_screen(floor.col, floor.row):
             continue
         x, y = grid.tile_to_pixel(floor.col, floor.row)
+        # 바닥 위에 겹치는 투명한 그림만 (같은 날 사용자: 판석 텍스처가 일반 바닥과 이질적)
         if floor.state == "intact":
-            renderer.draw_image_centered(str(d / "crumble_slab.png"), x, y)
-        elif floor.state == "cracking":  # 금이 커지며 덜덜 떨림
+            renderer.draw_image_centered(str(d / "crumble_crack.png"), x, y)  # 가는 금 (무너질 곳 힌트)
+        elif floor.state == "cracking":  # 굵은 금이 번지며 덜덜 떨리고 어두워짐
             jitter = (1 if int(floor.progress * 30) % 2 else -1) * s * min(1.0, floor.progress * 2)
-            renderer.draw_image_centered(str(d / "crumble_crack.png"), x + jitter, y)
-            renderer.fill_shade(x - t / 2, y - t / 2, x + t / 2, y + t / 2, 0.25 * floor.progress)
+            renderer.fill_shade(x - t / 2, y - t / 2, x + t / 2, y + t / 2, 0.3 * floor.progress)
+            renderer.draw_image_centered(str(d / "crumble_crack2.png"), x + jitter, y)
         else:
-            renderer.draw_image_centered(str(d / "crumble_pit.png"), x, y)
-            if floor.state == "mending":  # 돌이 차오름
-                renderer.draw_image_centered(str(d / "crumble_slab.png"), x, y, opacity=floor.progress)
+            opacity = 1.0 - floor.progress if floor.state == "mending" else 1.0  # 메우는 중: 구멍이 옅어짐
+            renderer.draw_image_centered(str(d / "crumble_pit.png"), x, y, opacity=opacity)
     for saw in scene.saws:
         track = saw.track
         if not (scene.on_screen(*track[0], 2) or scene.on_screen(*track[-1], 2)

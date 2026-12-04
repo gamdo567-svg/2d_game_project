@@ -46,6 +46,10 @@ class Stage:
         return self.room.sounds
 
     @property
+    def sound_is_wall(self):
+        return self.room.sound_is_wall
+
+    @property
     def player_tile(self) -> tuple[float, float]:
         return self.room.player_tile
 

@@ -178,6 +178,11 @@ class FieldScene:
         return loops
 
     @property
+    def sound_is_wall(self):
+        """소리를 가리는 칸 (벽 뒤 소리는 작게, 2026-12-04): 맵의 벽."""
+        return self.tile_map.is_wall
+
+    @property
     def player_tile(self) -> tuple[float, float]:
         """소리를 듣는 자리 (주인공이 보이는 칸, 칸 가운데 기준)."""
         col, row = self.player.mover.visual_position
@@ -538,9 +543,11 @@ class FieldScene:
                 self.sounds.emit("floor_collapse", floor.col, floor.row)
                 self._start_effects([SpriteEffect(config.MINER_DUST_EFFECT, floor.col + 0.5, floor.row + 0.4)])
             attack = floor.attack()
-            if attack and tile in attack.tiles and self.player.receive_attack(attack, at=tile) == HIT:
-                if self.safe_tile is not None and not self.player.is_dead:  # 떨어짐: 들어오기 전 칸으로 되돌아감
-                    self.player.knockback_to(*self.safe_tile, config.TRAP_CRUMBLE_RETURN_TIME)
+            if (attack and tile in attack.tiles and not self.player.falling
+                    and self.player.receive_attack(attack, at=tile) == HIT):
+                if self.safe_tile is not None:  # 떨어짐: 구멍으로 빨려 들어간 뒤 들어오기 전 칸에 다시 나타남
+                    self.player.fall_into(floor.tile, self.safe_tile)
+                    self.sounds.emit("player_fall")
 
     def _update_traps2(self, dt: float, tile) -> None:
         """함정 2차 (2026-11-30): 화살(패링하면 부서짐)·불길(맞으면 불이 붙음)·바위(압력판, 맞으면 옆으로 튕김)·번개(점프로만)."""

@@ -269,6 +269,9 @@ class Player:
         self.revive_guard_left = 0.0  # 부활 직후 무적 남은 시간
         self.teleport_guard_left = 0.0  # 분신 텔포 순간 무적 (2026-12-04)
         self.teleport_ghosts: list[TeleportGhost] = []
+        self.fall_left = 0.0  # 무너진 바닥 구멍으로 떨어지는 중 남은 시간 (2026-12-04)
+        self.fall_tile: tuple[int, int] | None = None
+        self.fall_to: tuple[int, int] | None = None
         self.parry_succeeded = False  # 이번 패링에서 공격을 막았는지 (우선권)
         self.parry_cooldown_left = 0.0  # 다시 패링할 수 있을 때까지 남은 시간 (성공하면 0)
         self._prev_state = IDLE
@@ -471,6 +474,16 @@ class Player:
         if self.state == DEAD:  # 쓰러진 채 부활을 기다림 (입력·행동 없음)
             self.death_time += dt
             self.flames.update(dt, 0.0, False)
+            return
+        if self.fall_left > 0.0:  # 구멍으로 떨어지는 중 (입력·행동 없음), 끝나면 마지막 안전한 칸에 다시 나타남
+            self.fall_left -= dt
+            if self.fall_left <= 0.0:
+                self.fall_left = 0.0
+                if self.fall_to is not None:
+                    col, row = self.fall_to
+                    self.mover = GridMover(self.grid, col, row, speed=config.PLAYER_MOVE_SPEED,
+                                           can_enter=self.mover.can_enter)
+                self.revive_guard_left = config.TRAP_CRUMBLE_FALL["guard"]  # 다시 나타난 직후 깜빡이며 잠깐 무적
             return
         burn_damage = self.burn.update(dt)
         if burn_damage:  # 불 피해: 경직 없이 체력만
@@ -714,6 +727,21 @@ class Player:
         self.fsm.trigger("hurt")
         return HIT
 
+    @property
+    def falling(self) -> bool:
+        return self.fall_left > 0.0
+
+    def fall_into(self, tile: tuple[int, int], back_to: tuple[int, int]) -> None:
+        """무너진 바닥 구멍에 떨어짐 (2026-12-04 사용자: 바로 사라지지 말고 떨어진 느낌): 그 칸에서 작아지며 빨려 들어간 뒤
+        back_to 칸에 다시 나타남. 쓰러졌으면 떨어지지 않음."""
+        if self.state == DEAD:
+            return
+        self.fall_left = config.TRAP_CRUMBLE_FALL["time"]
+        self.fall_tile, self.fall_to = tile, back_to
+        self.mover = GridMover(self.grid, self.col, self.row, speed=config.PLAYER_MOVE_SPEED, can_enter=self.mover.can_enter)
+        self.combo.interrupt()
+        self._buffer.clear()
+
     def _die(self) -> None:
         """체력이 0: 쓰러짐 (2026-12-04 사용자 결정). 하던 행동·불·묶임·천천히 회복을 끊고 그 칸에 멈춘다.
         인벤토리는 그대로 (아무것도 잃지 않음). 부활은 장면이 revive 로."""
@@ -903,6 +931,18 @@ class Player:
                 renderer.fill_shade(cx + (x - span) * s, bottom + (y + py) * s, cx + (x + span + 1) * s,
                                     bottom + (y + py + 1) * s, alpha)
 
+    def _draw_fall(self, renderer, view: str, flip: bool) -> None:
+        """구멍으로 떨어짐 (2026-12-04): 구멍 가운데로 작아지며 빨려 들어가 어두워지다 사라짐 (원근으로 멀어지는 느낌)."""
+        k = self.fall_left / config.TRAP_CRUMBLE_FALL["time"]  # 1 → 0
+        size = k * k  # 처음엔 천천히, 끝으로 갈수록 빨리 작아짐 (떨어지며 빨라짐)
+        col, row = self.fall_tile or (self.col, self.row)
+        x, y = self.grid.tile_to_pixel(col, row)
+        s = config.RENDER_SCALE
+        w, h = config.PLAYER_SPRITE_WIDTH, config.PLAYER_SPRITE_HEIGHT
+        bottom = y - self.grid.tile_size / 2 * size  # 발이 구멍 가운데로 모임
+        renderer.draw_sprite_frame(sprite_sheet_path(IDLE, view), 0, w, h, x, bottom, w * s * size, h * s * size,
+                                   flip_horizontal=flip, opacity=min(1.0, 0.25 + k))
+
     def _draw_teleport_ghosts(self, renderer) -> None:
         """분신 텔포로 떠난 자리의 그림자 잔상 (2026-12-04): 떠나는 순간 방향의 서 있는 그림을 그림자로, 옅어지며 살짝 떠오름."""
         spec = config.SHADOW_TELEPORT
@@ -1037,6 +1077,9 @@ class Player:
 
         if self.state == DEAD:
             self._draw_death(renderer, center_x, bottom, view, flip)
+            return
+        if self.fall_left > 0.0:
+            self._draw_fall(renderer, view, flip)
             return
         if self.state == ATTACK:
             self._draw_attack(renderer, center_x, bottom)

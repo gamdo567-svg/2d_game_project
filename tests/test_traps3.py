@@ -102,10 +102,15 @@ class SceneCrumbleFallTest(unittest.TestCase):
             if player.hp < player.max_hp:
                 break
         self.assertLess(player.hp, player.max_hp)
-        for _ in range(round(0.5 / DT)):
+        self.assertTrue(player.falling)  # 바로 사라지지 않고 구멍으로 빨려 들어감 (같은 날 사용자)
+        self.assertEqual((player.col, player.row), player.fall_tile)  # 무너진 칸에서 빨려 들어감
+        self.assertIn(player.fall_tile, {(2, 2), (3, 2), (4, 2)})
+        for _ in range(round((config.TRAP_CRUMBLE_FALL["time"] + 0.1) / DT)):
             inp.begin_frame()
             scene.update(DT, inp)
-        self.assertEqual((player.col, player.row), (1, 2))  # 들어오기 전 칸으로
+        self.assertFalse(player.falling)
+        self.assertEqual((player.col, player.row), (1, 2))  # 들어오기 전 칸에 다시 나타남
+        self.assertGreater(player.revive_guard_left, 0.0)  # 잠깐 무적
 
     def test_new_trap_letters_load(self):
         tm = TileMap.from_text("#####\n#XZV#\n#####\n")
