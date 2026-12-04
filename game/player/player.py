@@ -37,7 +37,7 @@ from game.player.shadow_clone import ShadowClones
 from game.player.enchant_fx import EnchantFX
 from game.player.sword_dark import DarkField
 from game.player.sword_lightning import DARK_PALETTE, PLASMA_PALETTE, SWORD_SHAPE, BladeShape, LightningField
-from game.player.state_machine import (ATTACK, DODGE, DRINK, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
+from game.player.state_machine import (ATTACK, DEAD, DODGE, DRINK, ENCHANT, FREE_STATES, HURT, IDLE, JUMP, PARRY, WALK,
                                        PlayerStateMachine)
 from game.world.grid import Grid
 
@@ -94,6 +94,23 @@ class ShadowRenderer:
 def sprite_sheet_path(state: str, view: str) -> str:
     """상태·원본 방향에 해당하는 스프라이트 시트 경로. 예: idle/front.png"""
     return str(config.PLAYER_IMAGE_DIR / state / f"{view}.png")
+
+
+def death_sheet_path(view: str) -> str:
+    """쓰러지는 그림 시트 (2026-12-04 사망). 예: death/front.png (한 장 PLAYER_DEATH_FRAME 정사각)."""
+    return sprite_sheet_path(DEAD, view)
+
+
+_death_counts: dict[str, int] = {}
+
+
+def death_frame_count(view: str) -> int:
+    """쓰러지는 그림 장 수 (시트 너비 ÷ 한 장, PNG 머리에서 읽어 기억)."""
+    if view not in _death_counts:
+        with open(death_sheet_path(view), "rb") as f:
+            width = int.from_bytes(f.read(24)[16:20], "big")  # PNG IHDR 너비
+        _death_counts[view] = max(1, width // config.PLAYER_DEATH_FRAME)
+    return _death_counts[view]
 
 
 def attack_sheet_path(hit_number: int, view: str = "side") -> str:
@@ -239,6 +256,8 @@ class Player:
         self.hp = self.max_hp
         self.posture = PostureGauge()
         self.hit_flash_left = 0.0
+        self.death_time = 0.0  # 쓰러진 뒤 흐른 시간 (사망, 2026-12-04)
+        self.revive_guard_left = 0.0  # 부활 직후 무적 남은 시간
         self.parry_succeeded = False  # 이번 패링에서 공격을 막았는지 (우선권)
         self.parry_cooldown_left = 0.0  # 다시 패링할 수 있을 때까지 남은 시간 (성공하면 0)
         self._prev_state = IDLE
@@ -260,6 +279,7 @@ class Player:
             HURT: self.hurt,
             ENCHANT: self.enchant,
             DRINK: self.drink,
+            DEAD: LoopAnimation(1, 1.0),  # 그림은 death_time 으로 고름 (_draw_death)
         }
         self._buffer: dict[Action, float] = {}  # 입력 기억: 행동 → 남은 시간
         self.fsm = PlayerStateMachine(on_state_changed=self._on_state_changed)
@@ -275,8 +295,13 @@ class Player:
 
     @property
     def is_invincible(self) -> bool:
-        """무적: 회피 중 내내 (몬스터를 만들면 피해 판정에서 확인한다)."""
-        return self.state == DODGE
+        """무적: 회피 중 내내, 부활 직후 잠깐 (몬스터를 만들면 피해 판정에서 확인한다)."""
+        return self.state == DODGE or self.revive_guard_left > 0.0
+
+    @property
+    def is_dead(self) -> bool:
+        """체력이 0 이 되어 쓰러짐 (장면이 YOU DIED 판을 띄우고 부활시킴, 2026-12-04)."""
+        return self.state == DEAD
 
     @property
     def state(self) -> str:
@@ -415,6 +440,7 @@ class Player:
             ghost.age += dt
         self.afterimages = [g for g in self.afterimages if g.age < config.PLAYER_AFTERIMAGE_TIME]
         self.hit_flash_left = max(0.0, self.hit_flash_left - dt)
+        self.revive_guard_left = max(0.0, self.revive_guard_left - dt)
         self.perfect_text_left = max(0.0, self.perfect_text_left - dt)
         self._since_dodge += dt
         self.posture.update(dt)
@@ -427,11 +453,16 @@ class Player:
         self.discharge_requested = False  # 이번 프레임에 검의 번개를 껐는지 (전기 방전, 장면이 처리)
         self.plasma_strike_requested = False
         self.fx.update(dt)
+        if self.state == DEAD:  # 쓰러진 채 부활을 기다림 (입력·행동 없음)
+            self.death_time += dt
+            self.flames.update(dt, 0.0, False)
+            return
         burn_damage = self.burn.update(dt)
         if burn_damage:  # 불 피해: 경직 없이 체력만
             self.hp -= burn_damage
             if self.hp <= 0:
-                self.hp = self.max_hp  # 사망은 기획 미정 (receive_attack 과 같음)
+                self._die()
+                return
         self.flames.update(dt, self.burn.visual_time, self.burn.dark)
         self.snare.update(dt)
         self.mover.speed = config.PLAYER_MOVE_SPEED * self.snare.speed_scale
@@ -608,9 +639,14 @@ class Player:
         퍼펙트 회피: 노란색 공격(패링 불가·회피 가능)이 터지기 PLAYER_PERFECT_DODGE_WINDOW 초 안에
         그 범위 안에서 회피를 시작했으면 회피 대기 시간을 없앤다 (회피 한 번에 한 번).
         """
+        if self.state == DEAD:
+            self.last_perfect_dodge = False
+            return MISSED  # 쓰러진 뒤에는 맞지 않음
         self.last_perfect_dodge = self._check_perfect_dodge(attack)
         if (at or (self.col, self.row)) not in attack.tiles:  # at: 장면이 따로 정한 칸 (함정은 보이는 자리)
             return MISSED
+        if self.revive_guard_left > 0.0:
+            return AVOIDED  # 부활 직후 무적: 어떤 공격이든
         if attack.jumpable and self.state == JUMP and self.jump.is_airborne:
             return AVOIDED
         if attack.dodgeable and self.is_invincible:
@@ -625,13 +661,50 @@ class Player:
                 self._break_barrier()
             return BLOCKED
         self.hp -= attack.damage
+        self.clones.scatter_all()  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신 자신은 맞지 않음, 2026-11-20 사용자)
         if self.hp <= 0:
-            self.hp = self.max_hp  # 사망은 기획 미정: 지금은 그 자리에서 다시 채운다
+            self._die()
+            return HIT
         self.hit_flash_left = config.PLAYER_HIT_FLASH_TIME
         self.combo.cancel_window()
         self.fsm.trigger("hurt")
-        self.clones.scatter_all()  # 본체가 맞으면 그림자 분신이 모두 흩어짐 (분신 자신은 맞지 않음, 2026-11-20 사용자)
         return HIT
+
+    def _die(self) -> None:
+        """체력이 0: 쓰러짐 (2026-12-04 사용자 결정). 하던 행동·불·묶임·천천히 회복을 끊고 그 칸에 멈춘다.
+        인벤토리는 그대로 (아무것도 잃지 않음). 부활은 장면이 revive 로."""
+        self.hp = 0
+        self.mover = GridMover(self.grid, self.col, self.row, speed=config.PLAYER_MOVE_SPEED, can_enter=self.mover.can_enter)
+        self.combo.interrupt()
+        self.enchant.interrupt()
+        self.burn = Burn()
+        self.snare = Snare()
+        self.regens = []
+        self._buffer.clear()
+        self.strikes = []
+        self.hit_flash_left = 0.0
+        self.dodge_tail_left = 0.0
+        self.death_time = 0.0
+        self.fsm.trigger("die")
+
+    def revive(self, grid: Grid, col: int, row: int, facing: Facing, can_enter: CanEnter | None = None) -> None:
+        """방 입구 (col, row) 에서 다시 일어섬: 체력 가득, 검 속성 풀림, 쿨타임·패링 게이지 비움,
+        잠깐 무적 (config.PLAYER_DEATH revive_guard). 인벤토리·방벽은 그대로."""
+        self.enter_room(grid, col, row, facing, can_enter)
+        self.hp = self.max_hp
+        self.enchant.interrupt()
+        self.enchant.active = None
+        self.burn = Burn()
+        self.flames = BurnFlames(config.BURN_BODY_PLAYER)
+        self.snare = Snare()
+        self.posture = PostureGauge()
+        self.dodge_cooldown_left = 0.0
+        self.parry_cooldown_left = 0.0
+        self._buffer.clear()
+        self.death_time = 0.0
+        self.revive_guard_left = config.PLAYER_DEATH["revive_guard"]
+        if self.state == DEAD:
+            self.fsm.trigger("revive")
 
     def knockback_to(self, col: int, row: int, duration: float = config.SPIDER_LEAP["push_time"]) -> None:
         """밀려남 (2026-11-21 균열 거미 도약·방패병 돌진에 맞음): (col, row) 로 duration 초에 짧게 미끄러진다.
@@ -886,6 +959,8 @@ class Player:
         self._draw_afterimages(renderer)
         if self.hit_flash_left > 0.0 and int(self.hit_flash_left / 0.05) % 2 == 0:
             return  # 맞은 직후 깜빡임: 0.05초마다 그렸다 안 그렸다
+        if self.revive_guard_left > 0.0 and int(self.revive_guard_left / config.PLAYER_REVIVE_BLINK) % 2 == 0:
+            return  # 부활 직후 무적 동안 깜빡임
         view, flip = sprite_view(self.facing)
         vcol, vrow = self.mover.visual_position
         left, bottom, right, _ = self.grid.tile_to_pixel_rect(vcol, vrow)
@@ -901,6 +976,9 @@ class Player:
                 config.PLAYER_SHADOW_WIDTH * config.RENDER_SCALE, shadow_h,
             )
 
+        if self.state == DEAD:
+            self._draw_death(renderer, center_x, bottom, view, flip)
+            return
         if self.state == ATTACK:
             self._draw_attack(renderer, center_x, bottom)
             return
@@ -938,6 +1016,23 @@ class Player:
                 height * config.RENDER_SCALE,
                 flip_horizontal=flip,
             ))
+
+    def _draw_death(self, renderer, center_x: float, bottom: float, view: str, flip: bool) -> None:
+        """쓰러지는 동작 (2026-12-04, PixelLab): 장들을 fall_time 동안 같은 간격으로, 끝나면 마지막 장(쓰러진 채).
+        그림이 없으면 서 있는 첫 장."""
+        path = death_sheet_path(view)
+        if not os.path.exists(path):
+            w, h = config.PLAYER_SPRITE_WIDTH, config.PLAYER_SPRITE_HEIGHT
+            renderer.draw_sprite_frame(sprite_sheet_path(IDLE, view), 0, w, h, center_x, bottom,
+                                       w * config.RENDER_SCALE, h * config.RENDER_SCALE, flip_horizontal=flip)
+            return
+        size = config.PLAYER_DEATH_FRAME
+        count = death_frame_count(view)
+        k = min(1.0, self.death_time / config.PLAYER_DEATH["fall_time"])
+        frame = min(count - 1, int(k * count))
+        scale = config.RENDER_SCALE
+        renderer.draw_sprite_frame(path, frame, size, size, center_x, bottom - config.PLAYER_DEATH_FOOT * scale,
+                                   size * scale, size * scale, flip_horizontal=flip)
 
     @property
     def dodge_frame(self) -> int | None:

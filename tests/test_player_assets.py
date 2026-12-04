@@ -7,7 +7,7 @@ from game import config
 from game.player.player import (LEFT_SHEET_STATES, SHADOW_PATH, SPRITE_FALLBACK, attack_hand_sheet_path,
                                attack_sheet_path, sprite_sheet_path, weapon_sheet_path,
                                weapon_view_art_path)
-from game.player.state_machine import DODGE, ATTACK, IDLE, JUMP, STATES, WALK
+from game.player.state_machine import DEAD, DODGE, ATTACK, IDLE, JUMP, STATES, WALK
 
 VIEWS = ("front", "back", "side")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -104,7 +104,7 @@ class PlayerAssetTest(unittest.TestCase):
     def test_sheets_exist_with_expected_size(self):
         frames = FRAMES
         # 상태를 추가하면 FRAMES 도 갱신 (전용 그림이 없는 상태는 SPRITE_FALLBACK, 공격은 따로 검사)
-        self.assertEqual(set(frames) | set(SPRITE_FALLBACK) | {ATTACK}, set(STATES))
+        self.assertEqual(set(frames) | set(SPRITE_FALLBACK) | {ATTACK, DEAD}, set(STATES))  # 사망 그림은 test_death
         for state in FRAMES:
             expected_width = frame_width(state) * frames[state]
             for view in views_of(state):

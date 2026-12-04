@@ -480,7 +480,8 @@ class GolemVsPlayerTest(unittest.TestCase):
         self.assertEqual(self.player.receive_attack(EnemyAttack(here, 10, dodgeable=False)), HIT)
         self.player.hp = 5
         self.player.receive_attack(EnemyAttack(here, 10))
-        self.assertEqual(self.player.hp, config.PLAYER_MAX_HP)  # 0 이 되면 다시 채움 (사망 미정)
+        self.assertEqual(self.player.hp, 0)  # 0 이 되면 쓰러짐 (2026-12-04 사망)
+        self.assertTrue(self.player.is_dead)
 
     def test_player_strike_hits_golem(self):
         self.golem.state_left = 99  # 쉬게 둠

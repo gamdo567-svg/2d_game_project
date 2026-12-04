@@ -696,10 +696,30 @@ DAMAGE_POPUP_TIME = 0.6  # 초. 피해 숫자가 떠 있는 시간
 DAMAGE_POPUP_RISE = 0.5  # 칸. 그동안 떠오르는 높이
 
 # ----- 주인공 체력·피격 -----
-# [임시값] 2026-11-17 사용자 결정: 체력 100, 맞으면 짧게 경직 + 깜빡임. 체력이 0 이 되면 (사망은 기획 미정) 그 자리에서 다시 채운다.
+# [임시값] 2026-11-17 사용자 결정: 체력 100, 맞으면 짧게 경직 + 깜빡임.
 PLAYER_MAX_HP = 100
 PLAYER_HURT_TIME = 0.3  # 초. 맞았을 때 경직
 PLAYER_HIT_FLASH_TIME = 0.15  # 초
+
+# ----- 주인공 사망 (2026-12-04 사용자 결정) -----
+# 체력이 0 이 되면 쓰러짐 → YOU DIED 판 → 지금 방 입구(들어온 문 앞, 첫 방은 시작 자리)에서 부활.
+# 아무것도 잃지 않음 (인벤토리 그대로, 체력 가득, 검 속성은 풀림). 그 방 몬스터는 처음 상태로, 부활 직후 잠깐 무적.
+# 시간은 [제안] 값.
+PLAYER_DEATH = {
+    "fall_time": 1.2,  # 쓰러지는 동작 (그림 장들을 같은 간격으로)
+    "banner_time": 3.5,  # YOU DIED 판을 보여 주는 최대 시간 (지나면 저절로 부활)
+    "banner_skip_after": 1.0,  # 판이 뜨고 이만큼 지나면 공격·점프·G·Space 로 넘길 수 있음
+    "banner_fade_time": 0.8,  # 판이 떠오르며 화면이 어두워지는 시간
+    "banner_shade": 0.6,  # 판이 떠 있는 동안 화면 어둠
+    "fade_out_time": 0.6,  # 새까맣게
+    "fade_in_time": 0.6,  # 부활 뒤 밝아짐
+    "revive_guard": 2.0,  # 부활 직후 무적 (깜빡임)
+}
+PLAYER_REVIVE_BLINK = 0.08  # 초. 부활 직후 무적 동안 깜빡이는 간격
+PLAYER_DEATH_FRAME = 68  # 쓰러지는 그림 한 장 (원본 픽셀, 정사각). 발이 아래에서 PLAYER_DEATH_FOOT 줄 위
+PLAYER_DEATH_FOOT = 9
+PLAYER_DEATH_TEXT_COLOR = ((255, 120, 100), (200, 40, 32), (110, 14, 14))  # YOU DIED 글자 (위 → 아래)
+DEATH_TEXT_DY = 1  # 화면 픽셀. YOU DIED 글자를 판 안쪽 가운데에 맞춤
 
 # ----- 패링 게이지 (PRE-PRD 2.2, 2026-11-17 사용자 결정) -----
 POSTURE_PARRIED_GAIN = 0.25  # 패링당하면 전체의 25% 참

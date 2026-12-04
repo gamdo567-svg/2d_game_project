@@ -2,12 +2,13 @@ import unittest
 
 from transitions import MachineError
 
-from game.player.state_machine import ATTACK, DODGE, DRINK, ENCHANT, HURT, IDLE, JUMP, PARRY, STATES, WALK, PlayerStateMachine
+from game.player.state_machine import (ATTACK, DEAD, DODGE, DRINK, ENCHANT, HURT, IDLE, JUMP, PARRY, STATES, WALK,
+                                       PlayerStateMachine)
 
 
 class PlayerStateMachineTest(unittest.TestCase):
     def test_states(self):
-        self.assertEqual(STATES, [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK])
+        self.assertEqual(STATES, [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK, DEAD])
 
     def test_starts_idle(self):
         self.assertEqual(PlayerStateMachine().state, IDLE)

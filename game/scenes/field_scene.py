@@ -40,6 +40,8 @@ from game.physics.collision import can_enter
 from game.ui.inventory_panel import InventoryPanel
 from game.scenes.door_draw import draw_doors
 from game.scenes.trap_draw import draw_trap_floor, draw_trap_projectiles, draw_trap_walls, trap_actors
+from game.player.death import BANNER, DeathSequence
+from game.player.facing import Facing
 from game.player.player import Player, parry_spark_point
 from game.player.inventory import Potion, Rune, Sword
 from game.world.camera import Camera
@@ -112,14 +114,8 @@ class FieldScene:
         self.loot_fx: list[dict] = []  # 상자에서 튀어나와 가방으로 날아가는 아이템 (그림)
         self.chest_rng = random.Random()
         self.fx_clock = 0.0  # 그림용 시계 (G 표시가 위아래로 까딱임)
-        # 몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)
-        self.golems = [Golem(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.golems]
-        self.spiders = [Spider(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.spiders]
-        self.sentinels = [Sentinel(col, row, self.tile_map.is_wall, dormant=True)
-                          for col, row in self.tile_map.sentinels]
-        self.miners = [Miner(col, row, self.tile_map.is_wall, dormant=True) for col, row in self.tile_map.miners]
-        for monster in self.monsters:
-            monster.respawns = respawn
+        self.respawn = respawn
+        self._spawn_monsters()
         spike = config.TRAP_SPIKE
         self.spikes = [SpikeTrap(c, r, spike["offset"] * ((c + r) % 2)) for c, r in self.tile_map.spikes]
         # 박자 물결 (2026-11-30 1스테이지 미로): 같은 종류 함정은 자리(col + row)마다 조금씩 늦게 작동해 줄지어 놓으면 물결처럼 이어짐
@@ -135,6 +131,9 @@ class FieldScene:
         self.webs = WebField()  # 균열 거미가 깐 바닥 거미줄·날아가는 일자 거미줄
         self.aggro = AggroTracker()
         self.player = Player(grid, *start, can_enter=self.can_enter)
+        # 죽으면 다시 서는 자리 (2026-12-04 사망): 처음은 시작 자리, 스테이지는 들어온 문 앞 (Stage._arrive 가 바꿈)
+        self.entry: tuple[int, int, Facing] = (*start, self.player.facing)
+        self.death: DeathSequence | None = None  # 주인공이 쓰러져 부활을 기다리는 동안
         self.camera = Camera(config.SCREEN_WIDTH, config.SCREEN_HEIGHT, grid.width_px, grid.height_px)
         self.effects: list[SpriteEffect] = []  # 재생 중인 이펙트 (그리기 전용)
         self.drain_motes: list[list[float]] = []  # 검은 번개로 흡수한 생명 [시작 col, row, 나이, 굽음] (2026-12-04)
@@ -183,6 +182,17 @@ class FieldScene:
                     if not self.tile_map.is_wall(c, r))
 
     # ----- 로직 -----
+    def _spawn_monsters(self) -> None:
+        """맵의 몬스터를 처음 상태로 세움 (주인공이 죽었다 부활할 때 그 방 몬스터도 다시, 2026-12-04).
+        몬스터는 휴면으로 시작하고, 주인공은 한 번에 한 마리만 끈다 (2026-11-20 어그로 시스템)."""
+        wall = self.tile_map.is_wall
+        self.golems = [Golem(col, row, wall, dormant=True) for col, row in self.tile_map.golems]
+        self.spiders = [Spider(col, row, wall, dormant=True) for col, row in self.tile_map.spiders]
+        self.sentinels = [Sentinel(col, row, wall, dormant=True) for col, row in self.tile_map.sentinels]
+        self.miners = [Miner(col, row, wall, dormant=True) for col, row in self.tile_map.miners]
+        for monster in self.monsters:
+            monster.respawns = self.respawn
+
     @property
     def monsters(self) -> list:
         """골렘·균열 거미·무너진 방패병·녹슨 곡괭이꾼 (공격 판정·어그로·감전을 함께 다룸)."""
@@ -225,6 +235,9 @@ class FieldScene:
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
         self._update_hp_lag(dt)
+        if self.death is not None:  # 쓰러져 부활을 기다림: 세상은 멈추고 주인공·이펙트만
+            self._update_death(dt, input_state)
+            return
         state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
         enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
@@ -345,6 +358,9 @@ class FieldScene:
         if self.player.hp < hp0:
             self.sounds.emit("player_hurt")
             self.note_player_hurt()  # HUD 잔상이 잠깐 머묾
+        if self.player.is_dead:  # 체력이 0: 쓰러짐 → YOU DIED → 방 입구에서 부활 (2026-12-04 사용자 결정)
+            self._start_death()
+            return
         if locked0 and not self.exit_locked:
             self.sounds.emit("door_open")  # 몬스터를 다 잡아 출구 쇠창살이 열림
         self.door_request = None  # 문 칸에 다 들어섰으면 스테이지에 알림
@@ -353,6 +369,41 @@ class FieldScene:
                 self.door_request = "back"
             elif player_tile in self.tile_map.next_doors and not self.exit_locked:
                 self.door_request = "next"
+
+    def _start_death(self) -> None:
+        self.death = DeathSequence()
+        self.aggro.target = None  # 끌던 몬스터의 어그로가 풀림 (부활하면 그 방 몬스터는 처음 상태)
+        self.inventory_panel.open = False
+        self.door_request = None
+        self.sounds.emit("player_death")
+
+    def _update_death(self, dt: float, input_state: InputState) -> None:
+        death = self.death
+        phase0 = death.phase
+        skip = any(input_state.was_pressed(a) for a in (Action.ATTACK, Action.JUMP, Action.INTERACT, Action.DODGE))
+        death.update(dt, skip)
+        if death.phase == BANNER and phase0 != BANNER:
+            self.sounds.emit("you_died")
+        self.player.update(dt, input_state)
+        self._update_effects(dt)
+        if death.revive_now:
+            self._revive()
+        if death.done:
+            self.death = None
+
+    def _revive(self) -> None:
+        """방 입구에서 부활: 그 방 몬스터·거미줄을 처음 상태로, 주인공은 체력 가득·잠깐 무적 (아무것도 잃지 않음).
+        함정·상자(이미 연 상자는 열린 채)는 그대로."""
+        self._spawn_monsters()
+        self.aggro = AggroTracker()
+        self.webs = WebField()
+        self.effects = []
+        self.drain_motes, self.plasma_bolts, self.plasma_sparks, self.plasma_scorches = [], [], [], []
+        col, row, facing = self.entry
+        self.player.revive(self.grid, col, row, facing, self.can_enter)
+        self.hp_lag = None
+        self.door_request = None
+        self._follow_player()
 
     def _near(self, col: float, row: float) -> bool:
         """화면에 보일 만큼 가까운지 (멀리서 구르는 바위로 화면이 흔들리지 않게)."""
@@ -665,6 +716,28 @@ class FieldScene:
 
         self._draw_hud(renderer)
         self.inventory_panel.draw(renderer, self.player)
+        if self.death is not None:
+            self._draw_death(renderer)
+
+    def _draw_death(self, renderer) -> None:
+        """사망 화면 (2026-12-04): 어두워지며 HUD 와 같은 쇠·청동 판에 붉은 도트 글자 'YOU DIED' 가 떠오름."""
+        death = self.death
+        w, h = config.SCREEN_WIDTH, config.SCREEN_HEIGHT
+        if death.shade > 0.0:
+            renderer.fill_shade(0, 0, w, h, death.shade)
+        alpha = death.banner_alpha
+        if alpha <= 0.0:
+            return
+        y = h / 2 - (1.0 - death.banner_rise) ** 2 * 24  # 아래에서 살짝 떠오름
+        panel = config.HUD_DIR / "stage_banner.png"
+        if os.path.exists(panel):
+            renderer.draw_image_centered(str(panel), w / 2, y, scale=1 / config.RENDER_SCALE, opacity=alpha)
+        text = config.HUD_DIR / "you_died.png"
+        if os.path.exists(text):
+            renderer.draw_image_centered(str(text), w / 2, y + config.DEATH_TEXT_DY, opacity=alpha,
+                                         scale=1 / config.RENDER_SCALE)
+        else:
+            renderer.draw_text_centered(w / 2, y, "YOU DIED", config.PLAYER_DEATH_TEXT_COLOR[1], 28)
 
     def _draw_spike(self, renderer, spike, base_only: bool = False) -> None:
         """가시 함정: 칸 바닥 가운데에 그 단계 그림 (base_only 면 들어간 판만, 바닥 층)."""

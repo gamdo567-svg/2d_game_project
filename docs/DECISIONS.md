@@ -1646,6 +1646,23 @@
   한국어 도트 글꼴이 저장소에 없고 새 글꼴을 들이지 않으려고. 설명 글을 바꾸면 스크립트를 다시 돌림 (테스트가 파일 확인).
   `Renderer.draw_image_at`(왼쪽 위 맞춤) 추가.
 
+## D-080 주인공 사망 (2026-12-04)
+
+- 사용자 결정: 지금 방 입구에서 부활, 아무것도 잃지 않음, 쓰러짐 + YOU DIED 판, 부활 직후 무적·어그로 풀기·사망 소리.
+- 상태 머신에 `DEAD` (`die` 는 모든 상태에서, `revive` 는 IDLE 로). 체력이 0 이 되는 곳은 `Player.receive_attack`(모든 몬스터·함정 공격)과
+  불 피해 두 곳뿐이라 둘 다 `_die()` 를 부름 (예전 "다시 채움" 은 없앰). 쓰러진 뒤에는 공격이 `MISSED`, 입력·행동 없음.
+- 흐름은 순수 로직 `game/player/death.py` `DeathSequence` (FALL → BANNER → FADE_OUT → 부활 → FADE_IN, 시간은 `PLAYER_DEATH` [제안]).
+  `FieldScene` 이 체력 0 을 보면 시작하고, 그동안 **세상(몬스터·함정)은 멈추고** 주인공·이펙트만 돎 (쓰러진 주인공을 계속 때리는 모습 방지).
+  판은 1초 뒤부터 공격·점프·회피·G 로 넘김.
+- 부활 자리 `FieldScene.entry`: 처음은 맵 시작 자리, `Stage._arrive` 가 들어온 문 앞으로 바꿈. 부활하면 그 방 몬스터를 `_spawn_monsters` 로
+  처음부터 다시 세우고(잡은 몬스터도 다시 — "처음 상태"), 어그로·거미줄·이펙트를 비움. 함정·상자(연 상자는 연 채)·다른 방은 그대로.
+  `Player.revive`: 체력 가득, 검 속성·불·묶임·패링 게이지·쿨타임 비움, 인벤토리·방벽은 그대로, `revive_guard` 2초 무적
+  (`is_invincible` 에 포함 + `receive_attack` 이 어떤 공격이든 AVOIDED) + 깜빡임.
+- 그림: PixelLab `animate_image_pixminimax` 8장 (서 있는 그림 → 휘청 → 무릎 → 엎어짐), 정면·측면은 얼굴이 드러나 "후드가 늘 얼굴을 가림" 으로
+  다시 만듦, 후면 맨살 팔은 소매 색 — `assets/concepts/pixellab/player_death/build_death_sheet.py` → `images/player/dead/` (68 칸, 발은 아래 9 줄).
+  쓰러지는 동안 등 칼은 그리지 않음. YOU DIED 판은 방 이름 판 그림 + 도트 글자 `images/hud/you_died.png` (`build_death_text.py`).
+- 소리 `player_death`·`you_died` (PixelLab, `assets/sounds/build_death_sfx.py`). 테스트 `tests/test_death.py`.
+
 ## D-079 방벽 포션 (2026-12-04)
 
 - 사용자 결정: 어떤 공격이든 한 번 막는 둥근 방벽. 모든 공격(몬스터·함정)이 `Player.receive_attack` 으로 들어오므로 거기서

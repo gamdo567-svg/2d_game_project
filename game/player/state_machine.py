@@ -1,6 +1,6 @@
 """주인공 상태 머신 (Python transitions 라이브러리 사용).
 
-현재 구현한 상태는 idle, walk, jump, parry, sword_attack, dodge, hurt, enchant(검 속성 입히기) 여덟 가지다.
+현재 구현한 상태는 idle, walk, jump, parry, sword_attack, dodge, hurt, enchant(검 속성 입히기), drink(포션), dead(사망)이다.
 PRE-PRD 2.7 의 stun 은
 해당 기능을 개발할 때 STATES 와 TRANSITIONS 에 추가한다.
 
@@ -22,8 +22,9 @@ DODGE = "dodge"
 HURT = "hurt"
 ENCHANT = "enchant"  # 검에 속성 입히기 (2026-11-20)
 DRINK = "drink"  # 회복 포션 마시기 (2026-12-04)
+DEAD = "dead"  # 사망: 쓰러져 부활을 기다림 (2026-12-04)
 
-STATES: list[str] = [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK]
+STATES: list[str] = [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK, DEAD]
 # 서 있거나 걷는 중에만 새 행동(점프, 패링, 공격)을 시작할 수 있다.
 FREE_STATES: list[str] = [IDLE, WALK]
 
@@ -50,6 +51,9 @@ TRANSITIONS: list[dict[str, str | list[str]]] = [
     # 맞으면 짧게 경직 (회피 무적으로 피하지 못하는 공격은 회피 중에도 맞는다)
     {"trigger": "hurt", "source": [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK], "dest": HURT},
     {"trigger": "end_hurt", "source": HURT, "dest": IDLE},
+    # 체력이 0 이 되면 어떤 상태에서든 쓰러짐, 부활하면 서 있기로 (2026-12-04 사용자 결정)
+    {"trigger": "die", "source": [IDLE, WALK, JUMP, PARRY, ATTACK, DODGE, HURT, ENCHANT, DRINK], "dest": DEAD},
+    {"trigger": "revive", "source": DEAD, "dest": IDLE},
 ]
 
 

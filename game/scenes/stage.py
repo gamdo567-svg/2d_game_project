@@ -106,6 +106,7 @@ class Stage:
             facing = self.player.facing
         self.player.enter_room(room.grid, col, row, facing, room.can_enter)
         room.player = self.player
+        room.entry = (col, row, facing)  # 이 방에서 죽으면 여기서 부활 (2026-12-04)
         room.door_request = None
         room._follow_player()
         self.index = index

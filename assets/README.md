@@ -45,6 +45,9 @@
 | `images/items/potion_small.png`, `potion_large.png`, `potion_barrier.png` | PixelLab 이미지 생성 (2026-12-04, 같은 시드 777), 원본 `concepts/pixellab/potions/` | PixelLab 이용 약관 (구독) | 포션 아이콘 (가방 1×2 칸). D-077 |
 | `images/items/*_hand.png` | Claude Code 가 코드로 직접 찍음 (2026-12-04, `concepts/pixellab/potions/build_potions.py`) | 프로젝트 소유 | 마시는 동안 손에 든 작은 병. D-077 |
 | `sounds/sfx/potion_drink.wav`, `potion_heal.wav`, `barrier_up.wav`, `barrier_break.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_potion/`, `build_potion_sfx.py`) | PixelLab 이용 약관 (구독) | 포션 마시기·회복. D-077 |
+| `images/player/dead/front.png`, `side.png`, `back.png` | PixelLab animate_image_pixminimax (2026-12-04), 원본 `concepts/pixellab/player_death/`, `build_death_sheet.py` | PixelLab 이용 약관 (구독) | 주인공 쓰러지는 동작 8장. D-080 |
+| `images/hud/you_died.png` | 직접 생성 (맑은 고딕 굵게 1 비트 도트 글자, `concepts/pixellab/player_death/build_death_text.py`) | 프로젝트 자체 제작 | YOU DIED 글자. D-080 |
+| `sounds/sfx/player_death.wav`, `you_died.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_death/`, `build_death_sfx.py`) | PixelLab 이용 약관 (구독) | 쓰러짐·YOU DIED 종소리. D-080 |
 | `images/chests/{wood,iron}_{closed,open}.png` | PixelLab 이미지 생성 (2026-12-04, 시드 88, 나무는 기존 소품 색을 팔레트로, 열린 그림은 뚜껑만 inpaint), 원본 `concepts/pixellab/chests/` | PixelLab 이용 약관 (구독) | 상자. `build_chests.py`. D-078 |
 | `sounds/sfx/chest_open.wav`, `loot_pickup.wav` | PixelLab 효과음 생성 (2026-12-04, 원본 `sounds/raw_chest/`, `build_chest_sfx.py`) | PixelLab 이용 약관 (구독) | 상자 열기·아이템 획득. D-078 |
 | `images/inventory/bag_grid.png`, `images/inventory/text/*.png` | Claude Code 가 계산으로 만듦 (2026-12-04, `concepts/pixellab/inventory/build_inventory_text.py`). 글자 모양은 Windows 맑은 고딕 굵게(글꼴 파일은 저장소에 넣지 않음)를 1 비트로 찍어 키움 | 프로젝트 소유 (글꼴로 찍은 글자 그림) | 가방 격자, 제목·칸 번호·아이템 이름·설명 글자. D-072 |
