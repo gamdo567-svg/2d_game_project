@@ -727,6 +727,7 @@ PLAYER_DEATH = {
     "fade_in_time": 1.0,  # 부활 뒤 밝아짐 (0.6 → 1.0)
     "revive_guard": 2.0,  # 부활 직후 무적 (깜빡임)
 }
+DRAW_CULL_MONSTER = 6  # 칸. 화면에서 이만큼 밖의 몬스터는 그리지 않음 (끌린 몬스터는 늘 그림, 2026-12-04 큰 미로)
 PLAYER_REVIVE_BLINK = 0.08  # 초. 부활 직후 무적 동안 깜빡이는 간격
 PLAYER_DEATH_FRAME = 68  # 쓰러지는 그림 한 장 (원본 픽셀, 정사각). 발이 아래에서 PLAYER_DEATH_FOOT 줄 위
 PLAYER_DEATH_FOOT = 9

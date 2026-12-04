@@ -17,10 +17,12 @@ check() 는 입구에서 출구로 이어지는지, 어떤 길로 가도 함정 
 from __future__ import annotations
 
 import os
+import random
 import sys
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..')))
 
 
 class Room:
@@ -64,167 +66,444 @@ def room0() -> Room:
     return m
 
 
+# ---------------------------------------------------------------------------
+# 2026-12-04 사용자: 스테이지가 너무 작고 풀기·함정 피하기가 너무 쉬움 → 크기 약 3배, 갈림길·막다른 길 많이, 출구를 멀고 숨게,
+# 함정을 겹쳐 배치, 방은 5개 그대로. 손으로 깎던 방(예전 room1~room5, git 기록)을 씨앗을 고정한 미로 생성기로 바꿈:
+# - 칸 3개 = 미로 한 칸 (바닥 2 + 벽 1) → 통로 폭 2. 무작위 깊이 우선 미로(막다른 길이 많음)에 고리를 조금 더해 갈림길을 만듦.
+# - 방(몬스터 방·테슬라 방·바위 미끄럼틀·최후의 전투장)은 미로 칸 여러 개를 터서 만듦.
+# - 입구는 아래 벽, 출구는 위 벽에서 입구로부터 가장 먼 칸 (미로를 한참 돌아가야 닿음).
+# - 함정: "어떤 길로 가도 지나야 하는 함정 구간 수"(check 와 같은 0-1 BFS)가 min_traps 가 될 때까지, 그 수가 가장 적은 길 위의
+#   통로 이음목에 겹친 함정 묶음(가시 + 불길, 도끼 + 가시, 두 줄 도끼, 불길 + 화살 …)을 하나씩 더함.
+# - 상자는 입구에서 먼 막다른 길 끝에, 그 막다른 길 들머리에도 함정 묶음 (보상을 지킴).
+# 씨앗이 같으면 늘 같은 맵 (tests/test_stage.py 가 파일과 생성기 결과가 같은지 확인).
+
+CELL = 3  # 미로 한 칸 = 바닥 2 + 벽 1
+
+
+class Maze:
+    """미로 칸 (i, j) 의 바닥은 칸 (1+3i ~ 2+3i, 1+3j ~ 2+3j). 이웃 칸 사이 이음목은 벽 줄의 2칸."""
+
+    def __init__(self, cw: int, ch: int, min_traps: int, seed: int) -> None:
+        self.cw, self.ch = cw, ch
+        self.rng = random.Random(seed)
+        self.room = Room(CELL * cw + 1, CELL * ch + 1, min_traps)
+        self.links: dict[tuple, set] = {(i, j): set() for i in range(cw) for j in range(ch)}
+        self.chambers: list[tuple[int, int, int, int]] = []  # (i0, j0, i1, j1) 칸 범위 (터진 방)
+        self.trapped: set = set()  # 함정 묶음을 놓은 이음목 (a, b)
+        for i in range(cw):
+            for j in range(ch):
+                c, r = 1 + CELL * i, 1 + CELL * j
+                self.room.carve(c, r, c + 1, r + 1)
+
+    # ----- 칸 · 이음목 -----
+    def neighbors(self, cell):
+        i, j = cell
+        for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (i + di, j + dj)
+            if n in self.links:
+                yield n
+
+    def link(self, a, b) -> None:
+        if b in self.links[a]:
+            return
+        self.links[a].add(b)
+        self.links[b].add(a)
+        for t in self.gap(a, b):
+            self.room.g[t[1]][t[0]] = '.'
+
+    @staticmethod
+    def gap(a, b) -> list:
+        """두 이웃 칸 사이 벽 줄의 2칸."""
+        (i, j), (k, l) = sorted((a, b))
+        if j == l:  # 가로 이웃
+            c = CELL * (i + 1)
+            return [(c, 1 + CELL * j), (c, 2 + CELL * j)]
+        r = CELL * (j + 1)
+        return [(1 + CELL * i, r), (2 + CELL * i, r)]
+
+    def in_chamber(self, cell) -> bool:
+        return any(i0 <= cell[0] <= i1 and j0 <= cell[1] <= j1 for i0, j0, i1, j1 in self.chambers)
+
+    # ----- 만들기 -----
+    def carve_maze(self, start) -> None:
+        """무작위 깊이 우선: 막다른 길이 많은 미로."""
+        seen, stack = {start}, [start]
+        while stack:
+            cur = stack[-1]
+            options = [n for n in self.neighbors(cur) if n not in seen]
+            if not options:
+                stack.pop()
+                continue
+            nxt = self.rng.choice(options)
+            self.link(cur, nxt)
+            seen.add(nxt)
+            stack.append(nxt)
+
+    def add_loops(self, fraction: float) -> None:
+        """막힌 이웃 벽 일부를 터서 고리 길(갈림길)을 만듦. 막다른 길은 그대로 남게 막다른 칸은 건드리지 않음."""
+        walls = [(a, b) for a in self.links for b in self.neighbors(a) if a < b and b not in self.links[a]
+                 and len(self.links[a]) > 1 and len(self.links[b]) > 1]
+        self.rng.shuffle(walls)
+        for a, b in walls[:int(len(walls) * fraction)]:
+            self.link(a, b)
+
+    def open_chamber(self, i0: int, j0: int, i1: int, j1: int) -> None:
+        """칸 (i0, j0) ~ (i1, j1) 을 한 방으로 틈 (안의 벽·기둥 자리를 모두 바닥으로)."""
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                if i < i1:
+                    self.link((i, j), (i + 1, j))
+                if j < j1:
+                    self.link((i, j), (i, j + 1))
+                if i < i1 and j < j1:
+                    self.room.g[CELL * (j + 1)][CELL * (i + 1)] = '.'
+        self.chambers.append((i0, j0, i1, j1))
+
+    def chamber_rect(self, ch) -> tuple[int, int, int, int]:
+        i0, j0, i1, j1 = ch
+        return 1 + CELL * i0, 1 + CELL * j0, 2 + CELL * i1, 2 + CELL * j1
+
+    def distances(self, start) -> dict:
+        dist, queue = {start: 0}, deque([start])
+        while queue:
+            cur = queue.popleft()
+            for n in self.links[cur]:
+                if n not in dist:
+                    dist[n] = dist[cur] + 1
+                    queue.append(n)
+        return dist
+
+    def doors(self, entry_i: int) -> tuple:
+        """입구(아래 벽)와 출구(위 벽, 입구에서 가장 먼 맨 위 줄 칸)를 냄."""
+        entry = (entry_i, 0)
+        self.room.put(1 + CELL * entry_i, 0, '<')
+        dist = self.distances(entry)
+        top = [(i, self.ch - 1) for i in range(self.cw) if not self.in_chamber((i, self.ch - 1))]
+        exit_cell = max(top, key=lambda c: (dist.get(c, -1), c))
+        self.room.put(1 + CELL * exit_cell[0], self.room.h - 1, '>')
+        return entry, exit_cell
+
+    def dead_ends(self) -> list:
+        return [c for c, ls in self.links.items() if len(ls) == 1 and not self.in_chamber(c)]
+
+    # ----- 함정 -----
+    def _wall_trap_ok(self, c: int, r: int, d) -> bool:
+        """벽 칸 (c, r) 에 박은 함정이 d 쪽으로 쏘는지 (게임과 같은 open_direction)."""
+        from game.combat.traps import open_direction
+        g = self.room.g
+        if not (0 < c < self.room.w - 1 and 0 < r < self.room.h - 1) or g[r][c] != '#':
+            return False
+        is_wall = lambda cc, rr: not (0 <= cc < self.room.w and 0 <= rr < self.room.h) or g[rr][cc] in WALLISH  # noqa: E731
+        return open_direction(c, r, is_wall) == d
+
+    def place_combo(self, a, b) -> bool:
+        """이음목 a-b 에 겹친 함정 묶음 하나 (가능한 것 중 무작위). 놓았으면 True."""
+        g = self.room.g
+        (i, j), (k, l) = sorted((a, b))
+        horizontal = j == l  # 가로로 지나가는 통로 (함정 줄은 세로)
+        if horizontal:
+            x = CELL * (i + 1)
+            lanes = [x - 1, x, x + 1]  # 지나가는 쪽으로 세 줄
+            across = [1 + CELL * j, 2 + CELL * j]
+            cross = lambda p, q: (p, q)  # noqa: E731  (지나가는 쪽 p, 가로지르는 쪽 q) → 칸
+            side_walls = [(across[1] + 1, (0, -1)), (across[0] - 1, (0, 1))]  # 위 벽은 아래로, 아래 벽은 위로 쏨
+        else:
+            y = CELL * (j + 1)
+            lanes = [y - 1, y, y + 1]
+            across = [1 + CELL * i, 2 + CELL * i]
+            cross = lambda p, q: (q, p)  # noqa: E731
+            side_walls = [(across[1] + 1, (-1, 0)), (across[0] - 1, (1, 0))]
+        tiles = [cross(p, q) for p in lanes for q in across]
+        if any(g[r][c] != '.' for c, r in tiles):
+            return False
+
+        def wall_trap(p, ch):
+            for q, d in self.rng.sample(side_walls, 2):
+                c, r = cross(p, q)
+                if self._wall_trap_ok(c, r, d):
+                    return (c, r, ch)
+            return None
+
+        recipes = []
+        mid = lanes[1]
+        # ① 가시 바닥 + 가운데 줄 불길
+        f = wall_trap(mid, 'F')
+        if f:
+            recipes.append([t + ('^',) for t in tiles] + [f])
+        # ② 도끼 + 양옆 가시 (가로 통로: 도끼가 위아래로 쓸며 통로를 가로지름)
+        if horizontal:
+            recipes.append([cross(mid, across[0]) + ('A',)] + [cross(p, q) + ('^',) for p in (lanes[0], lanes[2])
+                                                               for q in across])
+        else:  # 세로 통로: 두 줄 도끼 (박자가 어긋나 번갈아 지나감) + 가운데 줄 가시
+            recipes.append([cross(mid, across[0]) + ('A',), cross(mid, across[1]) + ('A',)])
+        # ③ 불길 두 줄 (앞뒤로 엇갈려) + 가운데 가시
+        f0, f2 = wall_trap(lanes[0], 'F'), wall_trap(lanes[2], 'F')
+        if f0 and f2:
+            recipes.append([f0, f2] + [cross(mid, q) + ('^',) for q in across])
+        # ④ 화살 + 불길
+        ar = wall_trap(lanes[0], 'L')
+        if ar and f2:
+            recipes.append([ar, f2])
+        # ⑤ 화살 두 줄 + 가시
+        a2 = wall_trap(lanes[2], 'L')
+        if ar and a2:
+            recipes.append([ar, a2] + [cross(mid, q) + ('^',) for q in across])
+        if not recipes:
+            return False
+        for c, r, ch in self.rng.choice(recipes):
+            g[r][c] = ch
+        self.trapped.add((a, b))
+        return True
+
+    def route(self, start, goal) -> tuple[int, list]:
+        """check 와 같은 0-1 BFS: (지나야 하는 함정 구간 수, 그 길의 칸들)."""
+        dist, prev = trap_bfs(self.room, start)
+        if goal not in dist:
+            return -1, []
+        path, cur = [], goal
+        while cur is not None:
+            path.append(cur)
+            cur = prev.get(cur)
+        return dist[goal], path[::-1]
+
+    def tile_cell(self, t):
+        c, r = t
+        if c % CELL == 0 or r % CELL == 0:
+            return None
+        return (c - 1) // CELL, (r - 1) // CELL
+
+    def fill_traps(self, start, goal, budget: int = 80) -> None:
+        """어떤 길로 가도 min_traps 구간은 지나도록, 가장 쉬운 길 위 이음목에 함정 묶음을 더함."""
+        for _ in range(budget):
+            n, path = self.route(start, goal)
+            if n < 0:
+                raise RuntimeError('출구에 못 감')
+            if n >= self.room.min_traps:
+                return
+            cells = []
+            for t in path:
+                cell = self.tile_cell(t)
+                if cell is not None and (not cells or cells[-1] != cell):
+                    cells.append(cell)
+            pairs = [(a, b) for a, b in zip(cells, cells[1:]) if b in self.links[a]
+                     and not self.in_chamber(a) and not self.in_chamber(b)
+                     and (a, b) not in self.trapped and (b, a) not in self.trapped]
+            # 입구·출구 바로 앞은 비워 둠 (들어서자마자 맞지 않게), 이미 함정 가까이는 피함
+            pairs = [p for p in pairs if not self._near_trap(p)] or pairs
+            self.rng.shuffle(pairs)
+            if not any(self.place_combo(a, b) for a, b in pairs[:12]):
+                raise RuntimeError(f'함정 둘 곳이 없음 ({n}/{self.room.min_traps})')
+        raise RuntimeError('함정 채우기 실패')
+
+    def _near_trap(self, pair) -> bool:
+        a, b = pair
+        for x, y in self.trapped:
+            for u in (a, b):
+                for v in (x, y):
+                    if abs(u[0] - v[0]) + abs(u[1] - v[1]) <= 1:
+                        return True
+        return False
+
+    def guard_dead_ends(self, cells: list) -> None:
+        """막다른 길(상자) 들머리 이음목에 함정 묶음."""
+        for cell in cells:
+            (n,) = self.links[cell]
+            if (cell, n) not in self.trapped and not self.in_chamber(n):
+                self.place_combo(cell, n)
+
+    # ----- 방 꾸미기 -----
+    def tesla_chamber(self, ch) -> bool:
+        """방 양옆 벽에 레일을 깔고 가운데 줄에 코일 한 쌍 (번개가 방을 위아래로 쓸고 지나감). 옆 벽 이음목은 레일로 막힘."""
+        c0, r0, c1, r1 = self.chamber_rect(ch)
+        g = self.room.g
+        for c in (c0 - 1, c1 + 1):
+            if c <= 0 or c >= self.room.w - 1:
+                return False
+        for r in range(r0, r1 + 1):
+            g[r][c0 - 1] = '='
+            g[r][c1 + 1] = '='
+        mid = (r0 + r1) // 2
+        g[mid][c0 - 1] = 'T'
+        g[mid][c1 + 1] = 'T'
+        return True
+
+    def boulder_chute(self, ch) -> bool:
+        """방 위 벽 가운데에 바위 구멍 (바위가 방을 세로로 굴러 내려옴), 바위 길 양옆 한 줄에는 가시 (겹친 함정)."""
+        c0, r0, c1, r1 = self.chamber_rect(ch)
+        mid = (c0 + c1) // 2
+        g = self.room.g
+        if g[r1 + 1][mid] != '#' or not self._wall_trap_ok(mid, r1 + 1, (0, -1)):
+            return False
+        g[r1 + 1][mid] = 'K'
+        for r in range(r0 + 2, r1 - 1, 3):  # 비켜서는 줄에 드문드문 가시
+            for c in (c0, c1):
+                if g[r][c] == '.':
+                    g[r][c] = '^'
+        return True
+
+    def pillars(self, ch, count: int) -> None:
+        """방 안 기둥 자리에 기둥 몇 개 (막는 소품)."""
+        i0, j0, i1, j1 = ch
+        spots = [(CELL * (i + 1), CELL * (j + 1)) for i in range(i0, i1) for j in range(j0, j1)]
+        self.rng.shuffle(spots)
+        for c, r in spots[:count]:
+            if self.room.g[r][c] == '.':
+                self.room.g[r][c] = 'I'
+
+    def place(self, ch, glyph: str, dx: int = 0, dy: int = 0) -> None:
+        """방 가운데(에서 dx, dy)에 몬스터 글자."""
+        c0, r0, c1, r1 = self.chamber_rect(ch)
+        c, r = (c0 + c1) // 2 + dx, (r0 + r1) // 2 + dy
+        size = {'S': (3, 3), 'G': (1, 2), 'H': (1, 2)}.get(glyph, (1, 1))
+        for cc in range(c, c + size[0]):
+            for rr in range(r, r + size[1]):
+                assert self.room.g[rr][cc] == '.', (glyph, cc, rr, self.room.g[rr][cc])
+        self.room.g[r][c] = glyph
+
+
+WALLISH = set('#LFKT=IBCwx')  # 지나갈 수 없는 글자 (open_direction 검사용)
+
+
+def generated(cw: int, ch: int, min_traps: int, seed: int, chambers: list, entry_i: int, chests: int = 3) -> tuple:
+    """미로 방 하나: 미로 → 고리 → 터진 방 → 문 → (방 꾸미기는 부른 쪽) . (Maze, 입구 칸, 출구 칸) 을 돌려줌."""
+    m = Maze(cw, ch, min_traps, seed)
+    m.carve_maze((entry_i, 0))
+    m.add_loops(0.10)
+    for rect in chambers:
+        m.open_chamber(*rect)
+    entry, exit_cell = m.doors(entry_i)
+    return m, entry, exit_cell
+
+
+def finish(m: Maze, entry, exit_cell, chests: int = 3) -> Room:
+    """상자(입구에서 먼 막다른 길 끝, 나무 → 철 순) + 그 들머리 함정, 그리고 가장 쉬운 길에 함정을 채움."""
+    dist = m.distances(entry)
+    ends = sorted((c for c in m.dead_ends() if c not in (entry, exit_cell) and c[1] > 0),
+                  key=lambda c: (-dist.get(c, 0), c))
+    picked = []
+    for c in ends:
+        if all(abs(c[0] - p[0]) + abs(c[1] - p[1]) > 6 for p in picked):
+            picked.append(c)
+        if len(picked) == chests:
+            break
+    for k, (i, j) in enumerate(picked):
+        m.room.put(1 + CELL * i, 1 + CELL * j, 'x' if k == 0 else 'w')
+    m.guard_dead_ends(picked)
+    start = (1 + CELL * entry[0], 0)
+    goal = (1 + CELL * exit_cell[0], m.room.h - 1)
+    m.fill_traps(start, goal)
+    return m.room
+
+
 def room1() -> Room:
-    """1-1 입구 고리 복도 (28×20): 가운데 막힌 블록을 2칸 복도가 빙 두름. 위로 가는 길은 셋 —
-    왼쪽 복도(가시 바닥) / 가운데 가시 방(엇갈려 솟는 가시) / 오른쪽 복도(옆 벽 화살 둘). 왼쪽 복도 옆 홈에 연습용 허수아비.
-    위 복도에서 문 둘로 곡괭이꾼 방 → 출구."""
-    m = Room(28, 20, min_traps=1)
-    m.carve(10, 1, 17, 3)              # 들어온 홀
-    m.put(13, 0, '<')                  # 1-0 시험장에서 들어옴 (2026-12-01)
-    m.carve(4, 4, 23, 5)               # 고리: 아래
-    m.carve(4, 4, 5, 14)               # 고리: 왼쪽
-    m.carve(22, 4, 23, 14)             # 고리: 오른쪽
-    m.carve(4, 13, 23, 14)             # 고리: 위
-    m.fill(4, 9, 5, 10, '^')           # 왼쪽 길: 가시 바닥
-    m.put(24, 8, 'L')                  # 오른쪽 길: 바깥 벽 화살 → 복도를 가로질러
-    m.put(24, 11, 'L')
-    m.carve(10, 7, 17, 11)             # 가운데 가시 방 (문 둘)
-    m.carve(13, 6, 14, 6)
-    m.carve(13, 12, 14, 12)
-    m.fill(10, 8, 17, 10, '^')
-    m.carve(1, 7, 2, 11)               # 허수아비 홈
-    m.carve(3, 9, 3, 9)
-    m.put(1, 10, 'D')
-    m.carve(8, 15, 8, 15)              # 곡괭이꾼 방 문 둘
-    m.carve(19, 15, 19, 15)
-    m.carve(5, 16, 22, 18)             # 곡괭이꾼 방
-    m.put(14, 17, 'M')
-    m.put(10, 17, 'I')
-    m.put(18, 17, 'I')
-    m.put(14, 19, '>')
-    return m
+    """1-1 입구 미궁 (85×61): 미로 + 곡괭이꾼 방 둘. 출구는 위 벽 먼 곳."""
+    m, entry, ex = generated(28, 20, 12, seed=1101, chambers=[(4, 6, 7, 8), (19, 12, 22, 14)], entry_i=13)
+    m.place(m.chambers[0], 'M')
+    m.place(m.chambers[1], 'M')
+    for chb in m.chambers:
+        m.pillars(chb, 2)
+    return finish(m, entry, ex)
 
 
 def room2() -> Room:
-    """1-2 함정 회랑 (44×24, 몬스터 없음): 불길 통로(위 벽 분출구 다섯, 물결) → 쉼터 → 바위 경사로(3칸, 3초마다 바위가 굴러옴, 양옆 비켜서는 홈)
-    → 꼭대기에서 갈림: 서쪽 도끼 다리 / 동쪽 화살 갤러리 → 북쪽 큰 복도에서 만나 가시 바닥을 지나 출구."""
-    m = Room(44, 24, min_traps=6)
-    m.put(3, 0, '<')
-    m.carve(1, 1, 6, 4)                # 들어온 곳
-    m.carve(7, 2, 22, 3)               # 불길 통로
-    for c in (9, 12, 15, 18, 21):
-        m.put(c, 4, 'F')
-    m.carve(23, 1, 28, 6)              # 쉼터
-    m.carve(24, 7, 26, 17)             # 바위 경사로
-    m.put(25, 18, 'K')
-    m.carve(23, 10, 23, 11)            # 비켜서는 홈 (바위가 지나가는 줄 밖)
-    m.carve(27, 13, 27, 14)
-    m.carve(15, 16, 23, 17)            # 서쪽: 도끼 다리로
-    m.carve(15, 18, 15, 20)            # 1칸 다리 (도끼가 가로질러 흔들림)
-    m.put(15, 19, 'A')
-    m.carve(27, 16, 38, 17)            # 동쪽: 화살 갤러리
-    for c in (29, 32, 35):
-        m.put(c, 18, 'L')
-    m.carve(37, 18, 38, 20)
-    m.carve(4, 21, 40, 22)             # 북쪽 큰 복도
-    m.fill(9, 21, 12, 22, '^')         # 가시 바닥 (엇갈려 솟음)
-    m.carve(41, 19, 42, 22)            # 북동쪽 막다른 홈
-    m.carve(1, 18, 3, 22)              # 북서쪽 출구 앞 방
-    m.put(2, 23, '>')
-    return m
+    """1-2 함정 회랑 (109×67, 몬스터 없음): 미로 곳곳에 겹친 함정, 바위 미끄럼틀 둘, 테슬라 방 하나."""
+    m, entry, ex = generated(36, 22, 24, seed=1202, chambers=[(9, 5, 10, 13), (25, 8, 26, 17), (15, 15, 20, 18)],
+                             entry_i=4)
+    m.boulder_chute(m.chambers[0])
+    m.boulder_chute(m.chambers[1])
+    m.tesla_chamber(m.chambers[2])
+    return finish(m, entry, ex, chests=4)
 
 
 def room3() -> Room:
-    """1-3 수비대 막사 (34×24): 들어오면 가운데 홀을 위아래로 쓰는 테슬라 번개를 건너야 함. 홀 위 문 둘 → 왼쪽 막사(골렘)·
-    오른쪽 막사(방패병, 돌진할 만큼 넓게) — 막사마다 문이 둘(홀·북쪽 복도). 북쪽 복도 양쪽 끝에 불길, 가운데 곡괭이꾼 방 → 출구."""
-    m = Room(34, 24, min_traps=2)
-    m.put(17, 0, '<')
-    m.carve(15, 1, 19, 2)              # 들어온 곳
-    m.carve(9, 3, 25, 10)              # 가운데 홀 (테슬라)
-    for r in range(3, 11):
-        m.put(8, r, '=')
-        m.put(26, r, '=')
-    m.put(8, 6, 'T')
-    m.put(26, 6, 'T')
-    m.carve(12, 11, 12, 11)            # 홀 → 막사 문
-    m.carve(22, 11, 22, 11)
-    m.carve(2, 12, 14, 17)             # 왼쪽 막사 (골렘)
-    m.put(7, 14, 'G')
-    m.put(3, 16, 'B')
-    m.put(13, 13, 'C')
-    m.carve(20, 12, 32, 17)            # 오른쪽 막사 (방패병)
-    m.put(26, 14, 'H')
-    m.put(31, 16, 'B')
-    m.carve(4, 18, 4, 18)              # 막사 → 북쪽 복도 문
-    m.carve(30, 18, 30, 18)
-    m.carve(2, 19, 32, 20)             # 북쪽 복도
-    m.put(7, 21, 'F')                  # 복도 위 벽 불길 (왼쪽 길·오른쪽 길에 하나씩)
-    m.put(27, 21, 'F')
-    m.carve(13, 21, 21, 22)            # 곡괭이꾼 방
-    m.put(17, 21, 'M')
-    m.put(17, 23, '>')
-    return m
+    """1-3 수비대 막사 (97×67): 테슬라 방, 골렘 막사·방패병 막사(돌진할 만큼 넓게), 곡괭이꾼 방, 사이사이 미로와 함정."""
+    m, entry, ex = generated(32, 22, 14, seed=1303,
+                             chambers=[(12, 3, 18, 6), (3, 10, 8, 14), (22, 11, 28, 15), (13, 17, 17, 19)], entry_i=15)
+    m.tesla_chamber(m.chambers[0])
+    m.place(m.chambers[1], 'G')
+    m.place(m.chambers[2], 'H')
+    m.place(m.chambers[3], 'M')
+    for chb in m.chambers[1:]:
+        m.pillars(chb, 3)
+    return finish(m, entry, ex)
 
 
 def room4() -> Room:
-    """1-4 균열 동굴 (40×26): 남쪽 복도(위 벽 화살 넷, 물결) → 동쪽 굴(양옆 벽 불길) → 거미 동굴 (기둥, 동쪽 막다른 굴)
-    → 서쪽 테슬라 방(번개가 좌우로 쓸고 지나감) → 서쪽 굴 → 북쪽 복도(위 벽 불길 셋) → 곡괭이꾼 문지기 방 → 출구."""
-    m = Room(40, 26, min_traps=8)
-    m.put(4, 0, '<')
-    m.carve(2, 1, 7, 3)                # 들어온 곳
-    m.carve(8, 2, 30, 3)               # 남쪽 복도
-    for c in (11, 15, 19, 23):
-        m.put(c, 4, 'L')
-    m.carve(31, 2, 33, 10)             # 동쪽 굴
-    m.put(30, 6, 'F')
-    m.put(34, 8, 'F')
-    m.carve(14, 11, 34, 19)            # 거미 동굴
-    m.put(22, 14, 'S')
-    for c, r in ((17, 17), (30, 13), (18, 12)):
-        m.put(c, r, 'I')
-    m.carve(35, 13, 38, 17)            # 동쪽 막다른 굴
-    m.carve(13, 14, 13, 16)            # 동굴 → 테슬라 방
-    m.carve(3, 11, 12, 19)             # 테슬라 방 (번개가 좌우로)
-    for c in range(3, 13):
-        m.put(c, 10, '=')
-        m.put(c, 20, '=')
-    m.put(7, 10, 'T')
-    m.put(7, 20, 'T')
-    m.carve(1, 14, 2, 21)              # 서쪽 굴
-    m.carve(1, 22, 24, 23)             # 북쪽 복도
-    for c in (8, 14, 20):
-        m.put(c, 24, 'F')
-    m.carve(25, 21, 33, 23)            # 문지기 방 (곡괭이꾼)
-    m.put(30, 22, 'M')
-    m.carve(30, 24, 30, 24)
-    m.put(30, 25, '>')
-    return m
+    """1-4 균열 동굴 (109×73): 큰 거미 동굴, 테슬라 방, 바위 미끄럼틀, 곡괭이꾼 문지기 방."""
+    m, entry, ex = generated(36, 24, 18, seed=1404,
+                             chambers=[(14, 9, 21, 14), (3, 15, 8, 19), (29, 4, 30, 14), (24, 19, 28, 21)], entry_i=3)
+    m.place(m.chambers[0], 'S', -1, -1)
+    m.pillars(m.chambers[0], 5)
+    m.tesla_chamber(m.chambers[1])
+    m.boulder_chute(m.chambers[2])
+    m.place(m.chambers[3], 'M')
+    return finish(m, entry, ex)
 
 
 def room5() -> Room:
-    """1-5 최후의 방 (32×22): 구불구불한 가시 길목 → 큰 전투장 (기둥 넷, 양옆 벽 불길이 가운데 줄을 엇갈려 막음)
-    골렘·거미·방패병·곡괭이꾼. 다 잡으면 위 출구가 열림."""
-    m = Room(32, 22, min_traps=1)
-    m.put(16, 0, '<')
-    m.carve(15, 1, 17, 1)
-    m.carve(18, 1, 25, 2)              # 구불구불한 길목
-    m.carve(24, 3, 25, 3)
-    m.fill(19, 1, 21, 2, '^')
-    m.carve(2, 4, 29, 18)              # 전투장
-    for c, r in ((7, 8), (24, 8), (7, 14), (24, 14)):
-        m.put(c, r, 'I')
-    m.put(1, 11, 'F')                  # 양옆 벽 불길
-    m.put(30, 11, 'F')
-    m.put(9, 12, 'G')
-    m.put(22, 12, 'H')
-    m.put(14, 9, 'S')
-    m.put(20, 6, 'M')
-    m.carve(16, 19, 16, 20)
-    m.put(16, 21, '>')
-    return m
+    """1-5 최후의 방 (91×61): 미로를 지나 위쪽 큰 전투장 (기둥, 양옆 벽 불길) — 골렘·거미·방패병·곡괭이꾼."""
+    m, entry, ex = generated(30, 20, 12, seed=1505, chambers=[(8, 12, 21, 18), (2, 3, 4, 6), (25, 3, 27, 6)], entry_i=15)
+    arena = m.chambers[0]
+    m.place(arena, 'G', -8, 0)
+    m.place(arena, 'H', 8, 0)
+    m.place(arena, 'S', -1, -6)
+    m.place(arena, 'M', 0, 5)
+    m.pillars(arena, 6)
+    c0, r0, c1, r1 = m.chamber_rect(arena)
+    for r in range(r0 + 2, r1 - 1, 4):  # 양옆 벽 불길 (안쪽으로)
+        for c, d in ((c0 - 1, (1, 0)), (c1 + 1, (-1, 0))):
+            if m._wall_trap_ok(c, r, d):
+                m.room.put(c, r, 'F')
+    return finish(m, entry, ex)
 
 
 ROOMS = [room0, room1, room2, room3, room4, room5]  # stage1_0 … stage1_5
-# 상자 (2026-12-04 사용자 요청: 상자 시스템 만들어 배치). 방 번호 → [(칸, 줄, 글자)], w = 나무(포션 위주), x = 철(룬·검 하나는 꼭).
-# 막다른 굴·쉼터·전투 방 구석에 두어 찾아가는 보상이 되게. 놓는 칸은 바닥이어야 함 (아래 main 이 확인).
+# 상자 (2026-12-04 사용자 요청: 상자 시스템 만들어 배치). 1-0 시험장만 손으로 놓고, 1-1 ~ 1-5 는 생성기가 먼 막다른 길 끝에 놓음
+# (finish: 첫째는 철 x, 나머지는 나무 w). 놓는 칸은 바닥이어야 함.
 CHESTS = {
     0: [(5, 6, 'w'), (14, 6, 'x')],     # 시험장: 하나씩
-    1: [(1, 8, 'w'), (21, 17, 'x')],    # 허수아비 홈 안쪽 / 곡괭이꾼 방 구석
-    2: [(42, 19, 'w'), (1, 21, 'x')],   # 화살 갤러리 끝 막다른 홈 / 출구 앞 굴
-    3: [(32, 12, 'w'), (2, 12, 'x')],   # 방패병 막사 / 골렘 막사 구석
-    4: [(3, 11, 'w'), (38, 17, 'x')],   # 테슬라 방 아래 구석 / 거미 동굴 오른쪽 끝
-    5: [(29, 18, 'w'), (2, 18, 'x')],   # 최후의 방 위 양쪽 구석
 }
+
+
+def trap_bfs(room: Room, start) -> tuple[dict, dict]:
+    """함정 구간 0-1 BFS (check 와 같은 규칙): 칸 → 지나온 함정 구간 수, 칸 → 앞 칸."""
+    sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..')))
+    from game.scenes.field_scene import FieldScene
+    from game.world.tile_map import TileMap
+    tm = TileMap.from_text(room.text())
+    scene = FieldScene(tile_map=tm, respawn=False)
+    groups: dict = {}
+    zones = ([set(a.path) for a in scene.arrow_traps]
+             + [set(f.tiles) for f in scene.flame_vents] + [set(b.path_area()) for b in scene.boulder_traps]
+             + [set(a.tiles) for a in scene.axes]
+             + [{t for k in range(p.lo, p.hi + 1) for t in p.line_tiles(k)} for p in scene.tesla_pairs])
+    for i, tiles in enumerate(zones):
+        for t in tiles:
+            groups.setdefault(t, set()).add(i)
+    for s in scene.spikes:  # 붙어 있는 가시는 한 구간
+        groups.setdefault((s.col, s.row), set()).add('spikes')
+    body = set()
+    for mo in scene.monsters:
+        body |= mo.tiles
+    dist, prev = {start: 0}, {start: None}
+    queue = deque([start])
+    while queue:
+        cur = queue.popleft()
+        c, r = cur
+        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (c + dc, r + dr)
+            if not tm.in_bounds(*n) or tm.is_wall(*n) or n in body:
+                continue
+            cost = 1 if groups.get(n, set()) - groups.get(cur, set()) else 0
+            d = dist[cur] + cost
+            if d < dist.get(n, 1 << 30):
+                dist[n] = d
+                prev[n] = cur
+                if cost:
+                    queue.append(n)
+                else:
+                    queue.appendleft(n)
+    return dist, prev
 
 
 def build(index: int) -> Room:
@@ -240,42 +519,11 @@ def check(index: int, room: Room) -> list[str]:
     """입구(또는 P) → 출구가 이어지는지, 어떤 길로 가도 함정 구간을 min_traps 번 이상 지나는지 (0-1 BFS:
     함정 위험 칸에 들어설 때 그 칸이 방금 있던 칸과 다른 함정이면 1)."""
     sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..')))
-    from game.scenes.field_scene import FieldScene
     from game.world.tile_map import TileMap
     tm = TileMap.from_text(room.text())
-    scene = FieldScene(tile_map=tm, respawn=False)
     start = tm.player_start or tm.back_doors[0]
     goal = tm.next_doors[0]
-    groups: dict = {}
-    zones = ([set(a.path) for a in scene.arrow_traps]
-             + [set(f.tiles) for f in scene.flame_vents] + [set(b.path_area()) for b in scene.boulder_traps]
-             + [set(a.tiles) for a in scene.axes]
-             + [{t for k in range(p.lo, p.hi + 1) for t in p.line_tiles(k)} for p in scene.tesla_pairs])
-    for i, tiles in enumerate(zones):
-        for t in tiles:
-            groups.setdefault(t, set()).add(i)
-    for s in scene.spikes:  # 붙어 있는 가시는 한 구간
-        groups.setdefault((s.col, s.row), set()).add('spikes')
-    body = set()
-    for mo in scene.monsters:
-        body |= mo.tiles
-    dist = {start: 0}
-    queue = deque([start])
-    while queue:
-        cur = queue.popleft()
-        c, r = cur
-        for dc, dr in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            n = (c + dc, r + dr)
-            if not tm.in_bounds(*n) or tm.is_wall(*n) or n in body:
-                continue
-            cost = 1 if groups.get(n, set()) - groups.get(cur, set()) else 0
-            d = dist[cur] + cost
-            if d < dist.get(n, 1 << 30):
-                dist[n] = d
-                if cost:
-                    queue.append(n)
-                else:
-                    queue.appendleft(n)
+    dist, _ = trap_bfs(room, start)
     problems = []
     if goal not in dist:
         problems.append('출구에 못 감')

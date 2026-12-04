@@ -644,6 +644,8 @@ class FieldScene:
         for k, spot in enumerate(info["torches"]):
             x = grid.origin_x + spot["x"] * scale
             flame_y = grid.origin_y + (map_height - spot["flame_y"]) * scale
+            if not (-200 <= x <= config.SCREEN_WIDTH + 200 and -200 <= flame_y <= config.SCREEN_HEIGHT + 200):
+                continue  # 화면 밖 횃불 (빛 고리 반지름보다 넉넉히)
             bottom = grid.origin_y + (map_height - spot["bottom"]) * scale
             opacity = torch_glow_opacity(self.time, k)
             renderer.draw_image_centered(config.MAP_TORCH_GLOW, x, flame_y, opacity=opacity)
@@ -686,6 +688,19 @@ class FieldScene:
         renderer.draw_sheet_frame(self.map_walltop, self.tile_map.rows - 1 - row, 1, width, band,
                                   grid.origin_x + grid.width_px / 2, top_of_row + height / 2, grid.width_px, height)
 
+    def on_screen(self, col: float, row: float, margin: float = 2.0) -> bool:
+        """칸 (col, row) 이 화면에서 margin 칸 안에 있는지 (2026-12-04 큰 미로: 화면 밖 함정·몬스터·횃불은 그리지 않음)."""
+        t = self.grid.tile_size
+        x = self.grid.origin_x + col * t
+        y = self.grid.origin_y + row * t
+        m = margin * t
+        return -m - t <= x <= config.SCREEN_WIDTH + m and -m - t <= y <= config.SCREEN_HEIGHT + m
+
+    def _monster_visible(self, monster) -> bool:
+        """몬스터 그림·예고 칸을 그릴지: 화면 가까이 있거나 끌린 몬스터 (레이저·도약 예고는 멀리 닿을 수 있음)."""
+        col, row = monster.visual_position
+        return monster is self.aggro.target or self.on_screen(col, row, config.DRAW_CULL_MONSTER)
+
     def draw(self, renderer) -> None:
         grid = self.grid
         renderer.fill_screen(config.COLOR_BACKGROUND)
@@ -696,9 +711,12 @@ class FieldScene:
                 renderer.fill_tile(grid, col, row, config.COLOR_WALL, inset=3)
 
         self._draw_webs(renderer)  # 바닥 거미줄
-        for spike in self.spikes:  # 바닥 가시 함정 (솟은 가시는 인물과 함께 정렬해 다시 그림)
+        spikes = [s for s in self.spikes if self.on_screen(s.col, s.row)]
+        axes = [a for a in self.axes if self.on_screen(a.col, a.row, config.TRAP_AXE["reach"] + 2)]
+        monsters = [m for m in self.monsters if self._monster_visible(m)]
+        for spike in spikes:  # 바닥 가시 함정 (솟은 가시는 인물과 함께 정렬해 다시 그림)
             self._draw_spike(renderer, spike, base_only=True)
-        for axe in self.axes:  # 도끼 날 그림자 (바닥)
+        for axe in axes:  # 도끼 날 그림자 (바닥)
             self._draw_axe_shadow(renderer, axe)
         draw_trap_floor(renderer, grid, self)  # 함정 2차: 압력판·예고 칸·벽 구멍·바위 그림자
         draw_doors(renderer, grid, self)  # 스테이지 방 문 (어두운 통로·닫힌 쇠창살)
@@ -707,24 +725,25 @@ class FieldScene:
         self._repaint_walls(renderer)
         self._draw_torches(renderer)
         draw_trap_walls(renderer, grid, self)  # 벽에 박힌 함정 그림·바위 굴
-        for monster in self.monsters:
+        for monster in monsters:
             monster.draw_warning(renderer, grid)  # 공격 예고 칸·레이저·도약 그림자는 바닥에
         self._draw_plasma_scorch(renderer)  # 큰 번개가 그을린 바닥 (2026-12-04)
         for effect in self.effects:  # 바닥 이펙트 (금·솟은 바닥 판·돌): 인물보다 먼저
             if not effect.spec.get("on_top"):
                 self._draw_effect(renderer, effect)
         # 위쪽 행(멀리 있는 것)부터 그려서 아래쪽 행이 앞에 보이게 한다
-        actors = [(dummy.row, dummy.draw) for dummy in self.dummies]
-        actors += [(c.row, lambda r, g, c=c: self._draw_chest(r, c)) for c in self.chests]
-        actors += [(m.visual_position[1], m.draw) for m in self.monsters]
+        actors = [(dummy.row, dummy.draw) for dummy in self.dummies if self.on_screen(dummy.col, dummy.row)]
+        actors += [(c.row, lambda r, g, c=c: self._draw_chest(r, c)) for c in self.chests if self.on_screen(c.col, c.row)]
+        actors += [(m.visual_position[1], m.draw) for m in monsters]
         actors.append((self.player.mover.visual_position[1], lambda r, g: self.player.draw(r)))
-        actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in self.spikes if s.frame > 0]
-        actors += [(a.row + a.swing - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in self.axes]
+        actors += [(s.row + 0.01, lambda r, g, s=s: self._draw_spike(r, s)) for s in spikes if s.frame > 0]
+        actors += [(a.row + a.swing - 0.01, lambda r, g, a=a: self._draw_axe(r, a)) for a in axes]
         actors += trap_actors(self)  # 함정 2차: 화살·불기둥·바위·전기 기둥과 번개
         # 솟은 벽 윗면 띠: 줄 R 의 띠는 위 칸(R+1)에 선 인물보다 나중에, 줄 R 인물보다 먼저 (벽 뒤 인물의 발을 가림)
         if self.map_walltop and os.path.exists(self.map_walltop):
             actors += [(row + 0.5, lambda r, g, row=row: self._draw_walltop_band(r, row))
-                       for row in range(self.tile_map.rows - 1)]
+                       for row in range(self.tile_map.rows - 1)
+                       if -2 * grid.tile_size <= grid.origin_y + row * grid.tile_size <= config.SCREEN_HEIGHT + grid.tile_size]
         for _, draw in sorted(actors, key=lambda a: -a[0]):
             draw(renderer, grid)
         self._draw_web_shots(renderer)

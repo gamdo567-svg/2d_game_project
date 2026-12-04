@@ -176,6 +176,10 @@ def trap_actors(scene) -> list:
         for rock in boulder.rocks:
             actors.append((rock.center[1] - 1.0, lambda r, g, b=rock: _draw_boulder(r, g, b)))
     for pair in scene.tesla_pairs:
+        (ac, ar), (bc, br) = pair.coil_tiles
+        if not (scene.on_screen(ac, ar, 2) or scene.on_screen(bc, br, 2)
+                or scene.on_screen((ac + bc) / 2, (ar + br) / 2, max(abs(bc - ac), abs(br - ar)) / 2 + 2)):
+            continue  # 화면 밖 코일·번개 (2026-12-04 큰 미로)
         for which, (_, row) in enumerate(pair.coil_tiles):
             actors.append((row, lambda r, g, p=pair, i=which: _draw_coil(r, g, p, i)))
         if pair.horizontal:  # 가로 번개는 그 줄의 인물 발 앞을 지나감 (세로 번개는 바닥 층에서 그림)
