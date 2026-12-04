@@ -235,9 +235,11 @@ class FieldScene:
     def update(self, dt: float, input_state: InputState) -> None:
         self.time += dt
         self._update_hp_lag(dt)
-        if self.death is not None:  # 쓰러져 부활을 기다림: 세상은 멈추고 주인공·이펙트만
+        if self.death is not None:
+            # 쓰러져 부활을 기다림: 세상(몬스터·함정)은 그대로 움직이고 (2026-12-04 사용자: 바로 멈춰 어색함),
+            # 입력은 YOU DIED 판 넘기기에만 씀 (쓰러진 자리 옆 상자가 G 로 열리거나 인벤이 열리지 않게)
             self._update_death(dt, input_state)
-            return
+            input_state = InputState()
         state0, hp0, locked0 = self.player.state, self.player.hp, self.exit_locked
         enchant0 = (self.player.enchant.active, self.player.enchant.pending)
         self.player.snare.slowed = self.webs.covers((self.player.col, self.player.row))  # 거미줄 위면 느려짐
@@ -305,7 +307,8 @@ class FieldScene:
         for dummy in self.dummies:
             dummy.update(dt)
         player_tile = (self.player.col, self.player.row)
-        self.aggro.update(player_tile, self.aggro_monsters)
+        if not self.player.is_dead:  # 쓰러져 있는 동안은 새로 깨어나는 몬스터 없음
+            self.aggro.update(player_tile, self.aggro_monsters)
         motion = self.player.mover.move_direction  # 넓은 거미줄이 앞을 내다봄 (서 있으면 (0, 0))
         for golem in self.monsters:
             can_place = (lambda c, r, m=golem: self._monster_can_place(m, c, r))
@@ -359,7 +362,8 @@ class FieldScene:
             self.sounds.emit("player_hurt")
             self.note_player_hurt()  # HUD 잔상이 잠깐 머묾
         if self.player.is_dead:  # 체력이 0: 쓰러짐 → YOU DIED → 방 입구에서 부활 (2026-12-04 사용자 결정)
-            self._start_death()
+            if self.death is None:
+                self._start_death()
             return
         if locked0 and not self.exit_locked:
             self.sounds.emit("door_open")  # 몬스터를 다 잡아 출구 쇠창살이 열림
@@ -384,8 +388,6 @@ class FieldScene:
         death.update(dt, skip)
         if death.phase == BANNER and phase0 != BANNER:
             self.sounds.emit("you_died")
-        self.player.update(dt, input_state)
-        self._update_effects(dt)
         if death.revive_now:
             self._revive()
         if death.done:

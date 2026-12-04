@@ -149,6 +149,24 @@ class SceneDeathTest(unittest.TestCase):
         self.assertEqual(new_miner.hp, config.MINER_MAX_HP)  # 처음 상태 (휴면으로 섰다가 가까우면 다시 깨어남)
         self.assertEqual(self.stage.index, 1)
 
+    def test_world_keeps_running_while_dead(self):
+        """쓰러져 있는 동안에도 몬스터·함정이 멈추지 않음 (2026-12-04 사용자: 바로 멈춰 어색함). 새로 깨어나는 몬스터는 없음."""
+        room = self.room
+        miner = room.miners[0]
+        room.aggro.on_hit(miner)
+        kill(self.player)
+        idle(self.stage, DT * 2)
+        before = (miner.state, miner.state_left)
+        idle(self.stage, 0.5)
+        self.assertNotEqual((miner.state, miner.state_left), before)
+        self.assertIsNone(room.aggro.target)
+
+    def test_g_while_dead_does_not_open_inventory_or_chest(self):
+        kill(self.player)
+        idle(self.stage, DT * 2)
+        run_scene(self.room, DT * 3, press=Action.INVENTORY)
+        self.assertFalse(self.room.inventory_panel.open)
+
     def test_skip_banner_with_attack(self):
         kill(self.player)
         idle(self.stage, D["fall_time"] + D["banner_skip_after"] + 0.1)
